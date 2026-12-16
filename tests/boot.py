@@ -78,14 +78,17 @@ with tempfile.TemporaryDirectory() as tmp:
         press("f8")
         wait_for("INSTALLED",600)
         qmp("screendump",filename=str((out/"complete.ppm").absolute()))
-        qmp("system_powerdown")
-        proc.wait(100)
+        # INSTALLED is emitted only after sync and successful unmounts.
+        # End this VM and start a separate OVMF process with no CD drive.
+        qmp("quit")
+        proc.wait(30)
         stream.close()
         sock.close()
         Path(mon).unlink(missing_ok=True)
         command[command.index("-cdrom"):command.index("-serial")]=[]
         command.extend(["-drive","file=work/test-update.raw,format=raw,if=none,readonly=on,id=update",
                         "-device","virtio-blk-pci,drive=update,serial=TUXOSUPDATE"])
+        (out/"kernel.txt").rename(out/"live-kernel.txt")
         serial=out/"installed.txt"
         command[command.index("-serial")+3]="file:"+str(serial)
         proc=subprocess.Popen(command)
