@@ -101,6 +101,9 @@ def install(r,layout,version,work):
         (defs/fname).write_text(body)
     target=next(d for d in disks(layout) if d["id"]==r["disk"])
     dev=target["path"]
+    # Until interactive authorization is qualified, only accept the disposable CI disk.
+    if dev!="/dev/vda" or r["disk"].split("|")[3]!="TUXOSTEST" or not Path("/sys/firmware/qemu_fw_cfg").exists():
+        raise PermissionError("VM test disk required")
     with contextlib.ExitStack() as mounts:
         args=["systemd-repart","--empty=force","--definitions="+str(defs),"--offline=yes"]
         run(*args,"--dry-run=yes",dev)

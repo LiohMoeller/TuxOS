@@ -1,0 +1,178 @@
+import QtQuick
+import QtQuick.Controls as C
+import QtQuick.Layouts
+import org.kde.kirigami as K
+
+K.ApplicationWindow {
+    id: win
+    width: Math.min(820, Screen.width)
+    height: Math.min(690, Screen.height)
+    minimumWidth: 420
+    minimumHeight: 380
+    property int lang: initialLanguage
+    property int pageNo: 0
+    property var words: catalog[lang]
+    property string heading: words[pageNo]
+    property var inventory: ({disks:[],layout:[],minimum:0})
+    property bool manual: false
+    property bool keyboardOK: true
+    property int stageNo: 0
+    property string issue: ""
+    property var chosen: drives.currentIndex < 0 ? null : inventory.disks[drives.currentIndex]
+    property var request: ({user:user.text, name:full.text, host:host.text, password:pass.text,
+        disk:chosen ? chosen.id : "", zone:zone.currentText, layout:keys.currentText,
+        region:region.currentText, erase:erase.checked})
+    title: "TuxOS · " + heading
+    onClosing: event => {event.accepted = pageNo !== 6 || issue.length > 0}
+    function scan() {
+        inventory = bridge.scan()
+        drives.currentIndex = -1
+        erase.checked = false
+    }
+    function next() {
+        if (pageNo === 1 && !(keyboardOK = bridge.keyboard(keys.currentText))) return
+        if (pageNo === 2) scan()
+        if (pageNo === 4) erase.checked = false
+        if (pageNo === 5) {
+            if (!erase.checked || !bridge.valid(request)) return
+            pageNo = 6
+            bridge.submit(request)
+            pass.clear()
+            repeatPass.clear()
+        } else if (pageNo === 7) bridge.reboot()
+        else pageNo++
+    }
+    Connections {
+        target: bridge
+        function onStage(n) { stageNo = n }
+        function onResult(ok,detail) { if (ok) pageNo=7; else issue=words[29]+" · "+detail }
+    }
+    component Field: C.TextField {
+        Layout.fillWidth: true
+        Accessible.name: placeholderText
+        selectByMouse: true
+    }
+    component Note: C.Label {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+    }
+    component Choice: C.ComboBox {
+        Layout.fillWidth: true
+        implicitContentWidthPolicy: C.ComboBox.ContentItemImplicitWidth
+    }
+    onPageNoChanged: if (pageNo===1 && !Qt.application.arguments.includes("--smoke")) keyboardOK=bridge.keyboard(keys.currentText)
+    pageStack.initialPage: K.ScrollablePage {
+        title: "TuxOS   /   " + (pageNo+1) + " · 8"
+        ColumnLayout {
+            width: Math.min(parent.width,590)
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: K.Units.largeSpacing
+            K.Icon { source: "tuxos"; visible: pageNo===0 || pageNo===7; implicitWidth: 104; implicitHeight: 104 }
+            K.Heading { text: heading; level: 1; Layout.fillWidth:true; wrapMode:Text.Wrap }
+            ColumnLayout {
+                visible: pageNo===0
+                Layout.fillWidth: true
+                Note { text: words[8]; font.pointSize: K.Theme.defaultFont.pointSize+2 }
+                Note { text: words[9]; Layout.topMargin: K.Units.gridUnit }
+                Choice {
+                    model: languages
+                    currentIndex: lang
+                    onActivated: index => {
+                        lang=index
+                        region.currentIndex=[0,3,5,7,9,10,11,12][index]
+                        if (!manual) keys.currentIndex=keyboards.indexOf(mapping[region.currentIndex])
+                    }
+                }
+            }
+            ColumnLayout {
+                visible: pageNo===1
+                Layout.fillWidth: true
+                Note { text: words[10] }
+                Choice {
+                    id: keys
+                    model: keyboards
+                    currentIndex: keyboards.indexOf(mapping[Math.max(0,region.currentIndex)])
+                    onActivated: { manual=true; keyboardOK=bridge.keyboard(currentText) }
+                }
+                Field { placeholderText: words[11] }
+                Note { visible: !keyboardOK; text: words[38]; color: K.Theme.negativeTextColor }
+            }
+            ColumnLayout {
+                visible: pageNo===2
+                Layout.fillWidth: true
+                Note { text: words[12] }
+                Choice {
+                    id: region
+                    model: regions
+                    currentIndex: regions.indexOf(initialRegion)>=0 ? regions.indexOf(initialRegion) : [0,3,5,7,9,10,11,12][lang]
+                    onActivated: index => {
+                        if (!manual) {
+                            keys.currentIndex=keyboards.indexOf(mapping[index])
+                            keyboardOK=bridge.keyboard(keys.currentText)
+                        }
+                    }
+                }
+                Note { text: words[13] }
+                Choice { id:zone; model: times; currentIndex: times.indexOf(initialZone) }
+            }
+            ColumnLayout {
+                visible: pageNo===3
+                Layout.fillWidth: true
+                Note { text: words[14] }
+                Choice { id:drives; model:inventory.disks; textRole:"label"; currentIndex:-1 }
+                Note { text: chosen ? chosen.label : "—" }
+                Note { text: words[37]+"   "+Math.ceil(inventory.minimum/1073741824)+" GiB" }
+                C.Button { text: words[15]; icon.name:"view-refresh"; onClicked: scan() }
+            }
+            ColumnLayout {
+                visible: pageNo===4
+                Layout.fillWidth: true
+                Field { id:full; placeholderText:words[16] }
+                Field { id:user; placeholderText:words[17] }
+                Field { id:host; placeholderText:words[18]; text:"tuxos" }
+                Field { id:pass; placeholderText:words[19]; echoMode:TextInput.Password }
+                C.ProgressBar { id:quality; Layout.fillWidth:true; to:100; value:pass.text.length ? bridge.strength(pass.text) : 0 }
+                Field { id:repeatPass; placeholderText:words[20]; echoMode:TextInput.Password }
+                Note { text: words[21] }
+            }
+            ColumnLayout {
+                visible: pageNo===5
+                Layout.fillWidth: true
+                Note { text: languages[lang]+" · "+region.currentText+" · "+keys.currentText+" · "+zone.currentText }
+                Note { text: user.text+"@"+host.text+"   ·   LUKS2 /home/"+user.text }
+                Note { text: chosen ? chosen.label : "" }
+                Note { text: inventory.layout.map(p=>p[1]+"   "+p[2]+" MiB"+(p[3]===null?" +":"")).join("\n") }
+                Note { text: words[22]; color:K.Theme.negativeTextColor; font.bold:true }
+                C.CheckBox { id:erase; text: words[25]; icon.name:"drive-harddisk" }
+            }
+            ColumnLayout {
+                visible: pageNo>=6
+                Layout.fillWidth: true
+                Note { text: issue || words[29+Math.max(1,stageNo)] }
+                C.ProgressBar { Layout.fillWidth:true; from:0; to:7; value:stageNo; indeterminate:stageNo===0 && !issue }
+                Note { visible: pageNo===7; text: words[26] }
+            }
+        }
+        footer: C.ToolBar {
+            implicitHeight: 58
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: K.Units.smallSpacing
+                C.Button { visible:pageNo!==6 || !!issue; text:words[pageNo>=6?28:39]; onClicked:win.close() }
+                Item { Layout.fillWidth:true }
+                C.Button { visible:pageNo>0 && pageNo<6; text:words[23]; icon.name:"go-previous"; onClicked:pageNo-- }
+                C.Button {
+                    highlighted:true
+                    visible:pageNo!==6
+                    text:words[pageNo===5?25:pageNo===7?27:24]
+                    icon.name:pageNo===7?"system-reboot":"go-next"
+                    enabled:pageNo===3 ? !!chosen : pageNo===4 ?
+                        quality.value>0 && pass.text===repeatPass.text && bridge.valid(Object.assign({},request,{erase:true})) :
+                        pageNo===5 ? erase.checked : pageNo===2 ? keyboardOK : true
+                    onClicked:next()
+                }
+            }
+        }
+    }
+}

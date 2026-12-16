@@ -5,7 +5,7 @@ on:
     - cron: '15 4 * * 1'
   push:
     branches: [main]
-    paths-ignore: ['README*', 'docs/**']
+    paths-ignore: ['README*', 'docs/**', 'installer/**', 'tests/test_*.py', '.github/workflows/installer.yml', '.github/workflows/sysupdated.yml', 'tools/**']
 permissions:
   contents: read
 jobs:

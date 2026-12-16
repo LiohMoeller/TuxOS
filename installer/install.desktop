@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Install TuxOS
+Name[de]=TuxOS installieren
+Name[fr]=Installer TuxOS
+Name[it]=Installa TuxOS
+Name[es]=Instalar TuxOS
+Name[nl]=TuxOS installeren
+Name[pt_BR]=Instalar TuxOS
+Name[ja]=TuxOS をインストール
+Exec=/usr/bin/python3 -I /opt/installer/main.py
+Icon=tuxos
+Categories=System;Qt;KDE;

@@ -1,0 +1,49 @@
+import copy
+import unittest
+from pathlib import Path
+from installer.model import eligible,plan,definitions,minimum,validate,REGIONS,LAYOUTS,MIB
+
+class Storage(unittest.TestCase):
+    def setUp(self):
+        self.layout=plan(3*1024*MIB,32*MIB,"20261216091500")
+        self.disk={"type":"disk","path":"/dev/nvme0n1","tran":"nvme","size":64*1024*MIB,"ro":False,"rm":False,
+                   "mountpoints":[None],"maj:min":"259:0","children":[{"type":"part","mountpoints":[None],"maj:min":"259:1"}]}
+
+    def ok(self,d,busy=()):
+        return eligible(d,minimum(self.layout),busy)
+
+    def test_excludes_origin_and_mounts(self):
+        self.assertTrue(self.ok(self.disk))
+        for device in ["259:0","259:1"]:
+            self.assertFalse(self.ok(self.disk,{device}))
+        for prop,value in [("rm",True),("ro",True),("tran","usb"),("size",minimum(self.layout)-1),("path","/dev/loop0")]:
+            self.assertFalse(self.ok(dict(self.disk,**{prop:value})))
+        for change in [dict(mountpoints=["/"]),dict(type="raid"),dict(children=[{"type":"crypt"}])]:
+            d=copy.deepcopy(self.disk)
+            d["children"][0].update(change)
+            self.assertFalse(self.ok(d))
+
+    def test_partitions_grow(self):
+        bigger=plan(5*1024*MIB,210*MIB,"20261216101500")
+        for i in (1,2):
+            self.assertGreater(bigger[i][2],self.layout[i][2])
+            self.assertEqual(bigger[i][2],bigger[i+2][2])
+        self.assertGreaterEqual(bigger[1][2],7*1024)
+        self.assertIsNone(bigger[-1][3])
+        self.assertEqual(len(dict(definitions(bigger))),7)
+
+    def test_input(self):
+        from secrets import token_urlsafe
+        req=dict(erase=True,disk="x",zone="Europe/Zurich",user="testuser",name="Test",host="tuxos",password=token_urlsafe(20),region="de_CH",layout="ch")
+        for locale in REGIONS:
+            validate(dict(req,region=locale),{"Europe/Zurich"})
+        for k,v in dict(user="root",name="a\nb",host="--help",password="x"*20,region="../",layout="ch;ls",erase=1,zone="../etc").items():
+            with self.subTest(k=k), self.assertRaises(ValueError):
+                validate(dict(req,**{k:v}),{"Europe/Zurich"})
+
+    def test_catalog(self):
+        rows=Path("installer/strings").read_text().splitlines()
+        self.assertEqual(len(rows),8)
+        for row in rows:
+            self.assertEqual(len(row.split("|")),40)
+            self.assertTrue(all(row.split("|")))
