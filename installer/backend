@@ -107,6 +107,7 @@ def install(r,layout,version,work):
     with contextlib.ExitStack() as mounts:
         args=["systemd-repart","--empty=force","--definitions="+str(defs),"--offline=yes"]
         run(*args,"--dry-run=yes",dev)
+        # Re-read device identities after the planning pass.
         if target not in disks(layout):
             raise ValueError("disk changed")
         progress(2)

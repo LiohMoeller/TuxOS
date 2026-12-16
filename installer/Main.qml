@@ -24,6 +24,16 @@ K.ApplicationWindow {
         region:region.currentText, erase:erase.checked})
     title: "TuxOS · " + heading
     onClosing: event => {event.accepted = pageNo !== 6 || issue.length > 0}
+    function selectLanguage(index) {
+        lang=index
+        region.currentIndex=[0,3,5,7,9,10,11,12][index]
+        if (!manual) keys.currentIndex=keyboards.indexOf(mapping[region.currentIndex])
+    }
+    function selectLayout(index) {
+        keys.currentIndex=index
+        manual=true
+        if (!Qt.application.arguments.includes("--smoke")) keyboardOK=bridge.keyboard(keys.currentText)
+    }
     function scan() {
         inventory = bridge.scan()
         drives.currentIndex = -1
@@ -65,8 +75,8 @@ K.ApplicationWindow {
     pageStack.initialPage: K.ScrollablePage {
         title: "TuxOS   /   " + (pageNo+1) + " · 8"
         ColumnLayout {
-            width: Math.min(parent.width,590)
-            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.leftMargin: K.Units.largeSpacing
+            anchors.rightMargin: K.Units.largeSpacing
             spacing: K.Units.largeSpacing
             K.Icon { source: "tuxos"; visible: pageNo===0 || pageNo===7; implicitWidth: 104; implicitHeight: 104 }
             K.Heading { text: heading; level: 1; Layout.fillWidth:true; wrapMode:Text.Wrap }
@@ -76,13 +86,10 @@ K.ApplicationWindow {
                 Note { text: words[8]; font.pointSize: K.Theme.defaultFont.pointSize+2 }
                 Note { text: words[9]; Layout.topMargin: K.Units.gridUnit }
                 Choice {
+                    objectName: "languages"
                     model: languages
                     currentIndex: lang
-                    onActivated: index => {
-                        lang=index
-                        region.currentIndex=[0,3,5,7,9,10,11,12][index]
-                        if (!manual) keys.currentIndex=keyboards.indexOf(mapping[region.currentIndex])
-                    }
+                    onActivated: index => selectLanguage(index)
                 }
             }
             ColumnLayout {
@@ -91,9 +98,10 @@ K.ApplicationWindow {
                 Note { text: words[10] }
                 Choice {
                     id: keys
+                    objectName: "layouts"
                     model: keyboards
                     currentIndex: keyboards.indexOf(mapping[Math.max(0,region.currentIndex)])
-                    onActivated: { manual=true; keyboardOK=bridge.keyboard(currentText) }
+                    onActivated: index => selectLayout(index)
                 }
                 Field { placeholderText: words[11] }
                 Note { visible: !keyboardOK; text: words[38]; color: K.Theme.negativeTextColor }

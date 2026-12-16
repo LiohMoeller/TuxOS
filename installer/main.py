@@ -3,7 +3,7 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from model import LANGUAGES, REGIONS, LAYOUTS, validate
-from PyQt6.QtCore import QObject, pyqtSlot, pyqtSignal, QLocale, QProcess, QUrl, QTimer
+from PyQt6.QtCore import QMetaObject, Q_ARG, Qt, QObject, pyqtSlot, pyqtSignal, QLocale, QProcess, QUrl, QTimer
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtQml import QQmlApplicationEngine
 
@@ -109,6 +109,21 @@ def launch():
                         if window.property("heading")!=props["catalog"][language][page]:
                             app.exit(2)
                             return
+            try:
+                combo=window.findChild(QObject,"layouts")
+                for key in ("ch","ch(fr)"):
+                    QMetaObject.invokeMethod(window,"selectLayout",Qt.ConnectionType.DirectConnection,
+                                             Q_ARG("QVariant",LAYOUTS.index(key)))
+                    for lang in range(8):
+                        QMetaObject.invokeMethod(window,"selectLanguage",Qt.ConnectionType.DirectConnection,
+                                                 Q_ARG("QVariant",lang))
+                        app.processEvents()
+                        if combo.property("currentText") != key:
+                            raise RuntimeError("manual layout was lost")
+            except Exception as e:
+                print(e,file=sys.stderr)
+                app.exit(3)
+                return
             app.exit(0)
         QTimer.singleShot(150,check)
     return app.exec()
