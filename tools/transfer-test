@@ -36,20 +36,24 @@ sha256sum tuxos_*.raw >SHA256SUMS
 gpg --batch --detach-sign -o SHA256SUMS.gpg SHA256SUMS
 sysupdate() { /usr/lib/systemd/systemd-sysupdate --definitions=/tmp/defs "$@"; }
 reject() {
-    if sysupdate acquire "$v2"; then echo 'Bad input accepted'; exit 1; fi
+    if sysupdate acquire "$v2" > /tmp/attempt 2>&1; then echo 'Bad input accepted'; exit 1; fi
+    cat /tmp/attempt
+    grep -F "$1" /tmp/attempt
     cmp "tuxos_$v1.raw" "/tmp/target/tuxos_$v1.raw"
     test ! -e "/tmp/target/tuxos_$v2.raw"
 }
 mv SHA256SUMS.gpg /tmp/good
-reject
+reject 'Failed to retrieve signature file'
 echo bad >SHA256SUMS.gpg
-reject
+reject 'Signature verification failed'
 cp /tmp/good SHA256SUMS.gpg
 cp tuxos_$v2.raw /tmp/original
 truncate -s 123 tuxos_$v2.raw
-reject
+reject 'Checksum of downloaded resource does not match'
 cp /tmp/original tuxos_$v2.raw
 sysupdate list
+sysupdate vacuum
+cmp tuxos_$v1.raw /tmp/target/tuxos_$v1.raw
 sysupdate acquire "$v2"
 mv /tmp/feed /tmp/disconnected
 cd /tmp
