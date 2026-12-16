@@ -104,3 +104,21 @@ class Boundary(TestCase):
         self.assertEqual(len(plans),1)
         self.assertIn("--dry-run=yes",plans[0])
         self.assertNotIn(self.request["password"],repr(self.calls.call_args_list))
+
+    def test_home_binding_required_before_any_copy(self):
+        import json
+        machine=secrets.token_hex(16)
+        other=secrets.token_hex(16)
+        record=dict(userName="testuser",binding={machine:dict(uid=60123)},signature=[{}])
+        state=self.work/"state"
+        state.mkdir()
+        root=self.work/"target"
+        root.mkdir()
+        for change,identifier in [({},other),({}, "0"*32),({}, "../../"),
+                                   (dict(signature=[]),machine),(dict(secret={}),machine),
+                                   (dict(userName="someone"),machine),(dict(binding={}),machine)]:
+            with self.subTest(rejected=list(change.keys())):
+                (state/"testuser.identity").write_text(json.dumps(dict(record,**change)))
+                with self.assertRaises(ValueError):
+                    helper.install_identity(root,state,"testuser",identifier)
+                self.assertEqual(list(root.iterdir()),[])

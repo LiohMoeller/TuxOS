@@ -17,16 +17,12 @@ Für den letzten Schritt müssen qemu-system-x86, OVMF mit 4-MiB-Firmware und de
 ## Integrität
 
 ```sh
-cd dist
-pub=$(mktemp)
-trap 'rm -f "$pub"' EXIT
-openssl x509 -in test.pem -fingerprint -sha256 -noout
-openssl x509 -in test.pem -pubkey -noout > "$pub"
-openssl dgst -sha256 -verify "$pub" -signature SHA256SUMS.sig SHA256SUMS
-sha256sum --strict -c SHA256SUMS
+tools/verify-media dist "$FINGERPRINT"
 ```
 
-Prüfe den Fingerabdruck unabhängig vom Download. Der Testschlüssel bescheinigt nur die Konsistenz des betreffenden Builds. Das Verzeichnis work/ota enthält Systemimage, Hashbaum, UKI, SHA256SUMS und dessen OpenPGP-Signatur. Prüfen mit `gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS` aus dem Projektverzeichnis.
+Setze FINGERPRINT auf den vollständigen SHA256-Fingerabdruck aus einer unabhängig überprüften Quelle. Im CI-Test ist das der Wert aus dem zugehörigen Buildprotokoll. Python ab 3.11 und OpenSSL sind erforderlich. Das Werkzeug prüft das Zertifikat, die RSA-Signatur des Manifests, den exakten Dateisatz im Manifest, sämtliche SHA256-Prüfsummen sowie Version, Zielarchitektur und Commit. Brich bei einem Fehler ab. Ein mitgelieferter Testschlüssel allein belegt keine Herkunft.
+
+Das Verzeichnis work/ota enthält Systemimage, Hashbaum, UKI, SHA256SUMS und dessen OpenPGP-Signatur. Prüfen mit `gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS` aus dem Projektverzeichnis.
 
 ## CI
 
