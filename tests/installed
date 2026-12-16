@@ -7,7 +7,7 @@ test ! -d /opt/installer
 if getent passwd live >/dev/null; then exit 1; fi
 findmnt -rn -M /usr -O ro
 veritysetup status tuxos-usr
-cryptsetup isLuks --type luks2 /home/tuxqa.home
+/usr/lib/tuxos/verify-home /home/tuxqa.home
 test ! -e /home/tuxqa/.local/share
 systemctl is-active systemd-homed
 getent passwd tuxqa >/dev/null

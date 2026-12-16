@@ -54,3 +54,38 @@ class Boundary(TestCase):
         values=dict(line.split("=",1) for line in (etc/"default/keyboard").read_text().splitlines())
         self.assertEqual((values["XKBLAYOUT"],values["XKBVARIANT"]),('"ch"','"fr"'))
         self.assertNotIn(self.request["password"],"".join(f.read_text() for f in etc.rglob("*") if f.is_file() and not f.is_symlink()))
+
+    def test_untrusted_signature_stops_before_planning(self):
+        from subprocess import CalledProcessError
+        from contextlib import redirect_stdout
+        import io
+        with mock.patch.object(helper,"MEDIA",self.work),mock.patch.object(helper,"disks") as scan, \
+                mock.patch.object(helper.os,"chdir"),redirect_stdout(io.StringIO()):
+            self.calls.side_effect=CalledProcessError(1,["openssl"])
+            with self.assertRaises(CalledProcessError):
+                helper.install(self.request,[],"",self.work)
+            scan.assert_not_called()
+            self.assertEqual(list(self.work.iterdir()),[])
+            self.assertEqual(self.calls.call_count,1)
+
+    def test_disk_replacement_between_plan_and_write(self):
+        from contextlib import redirect_stdout
+        import io
+        serial="|TUXOSTEST|"
+        first=dict(id="/dev/vda|252:0|123"+serial+"64000",path="/dev/vda")
+        other=dict(id="/dev/vda|252:0|124"+serial+"64000",path="/dev/vda")
+        self.request["disk"]=first["id"]
+        def read(p):
+            if p.name=="hash": return "0"*64
+            if p.name=="sys_vendor": return "QEMU"
+            raise AssertionError("unrecognized file")
+        self.calls.side_effect=None
+        with mock.patch.object(helper,"MEDIA",self.work),mock.patch.object(helper.os,"chdir"), \
+                mock.patch.object(helper,"disks",side_effect=[[first],[other]]), \
+                mock.patch.object(Path,"read_text",read),redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(ValueError,"disk changed"):
+                helper.install(self.request,[],"",self.work)
+        plans=[c.args for c in self.calls.call_args_list if c.args[0]=="systemd-repart"]
+        self.assertEqual(len(plans),1)
+        self.assertIn("--dry-run=yes",plans[0])
+        self.assertNotIn(self.request["password"],repr(self.calls.call_args_list))

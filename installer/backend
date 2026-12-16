@@ -59,7 +59,7 @@ def account(r,root):
         home1.CreateHome(json.dumps(record),timeout=600)
         if Path("/home",user).is_mount():
             home1.DeactivateHome(user,timeout=180)
-        run("cryptsetup","isLuks","--type","luks2",home/(user+".home"))
+        run("/usr/lib/tuxos/verify-home",home/(user+".home"))
         dest=root/"var/lib/systemd/home"
         dest.mkdir(parents=True,exist_ok=True,mode=0o700)
         for f in ("local.private","local.public",user+".identity"):

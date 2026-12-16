@@ -1,0 +1,28 @@
+#!/usr/bin/python3 -I
+"""Verify the encrypted partition inside a systemd-homed GPT image."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+def read(*args):
+    return subprocess.check_output(args,text=True).strip()
+
+def verify(image):
+    table=json.loads(read("sfdisk","--json",image))["partitiontable"]
+    part,=table["partitions"]
+    sector=table["sectorsize"]
+    offset=part["start"]*sector
+    length=part["size"]*sector
+    if (table["label"]!="gpt" or table["unit"]!="sectors" or sector not in (512,4096)
+            or min(offset,length)<=0 or offset+length>image.stat().st_size):
+        raise ValueError("Invalid homed partition bounds")
+    device=read("losetup","--find","--show","--read-only","--offset",str(offset),
+                "--sizelimit",str(length),image)
+    try:
+        subprocess.run(["cryptsetup","isLuks","--type","luks2",device],check=True)
+    finally:
+        subprocess.run(["losetup","--detach",device],check=True)
+
+if __name__=="__main__":
+    verify(Path(sys.argv[1]))
