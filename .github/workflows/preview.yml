@@ -1,0 +1,22 @@
+name: TuxOS Sid
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 4 * * 1'
+  push:
+    branches: [main]
+    paths-ignore: ['README*', 'docs/**']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build Debian Sid desktop
+        run: |
+          df -h .
+          docker run --rm --privileged -v "$PWD:/src" -w /src debian:sid bash scripts/build
