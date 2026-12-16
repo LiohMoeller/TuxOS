@@ -16,7 +16,11 @@ uki() {
         --secureboot-private-key="$keys/key" --secureboot-certificate=dist/test.pem --output="$2"
     sbverify --cert dist/test.pem "$2"
 }
-uki "root=LABEL=TUXOS_ROOT rw rootwait tuxos.slot=$VERSION tuxos.hash=$hash splash" work/iso/tuxos.efi
+installed_options=splash
+if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then
+    installed_options="console=ttyS0,115200 console=tty0"
+fi
+uki "root=LABEL=TUXOS_ROOT rw rootwait tuxos.slot=$VERSION tuxos.hash=$hash $installed_options" work/iso/tuxos.efi
 uki "boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0" work/iso/tuxos-live.efi
 sbsign --key "$keys/key" --cert dist/test.pem --output work/iso/bootx64.efi /usr/lib/systemd/boot/efi/systemd-bootx64.efi
 bash live/optical
@@ -32,6 +36,8 @@ xorriso -as mkisofs -iso-level 3 -r -V TUXOS -o "$iso" \
     -append_partition 2 0xef work/esp.img -appended_part_as_gpt \
     -e '--interval:appended_partition_2:all::' -no-emul-boot work/iso
 xorriso -indev "$iso" -report_el_torito plain -report_system_area plain
+openssl x509 -in dist/test.pem -noout -fingerprint -sha256
+gpg --batch --with-colons --fingerprint | awk -F: '$1=="fpr"{print $10}' >dist/update.fingerprint
 stat -c '%n %s bytes' "$iso"
 (cd dist && sha256sum * | tee SHA256SUMS)
 openssl dgst -sha256 -sign "$keys/key" -out dist/SHA256SUMS.sig dist/SHA256SUMS

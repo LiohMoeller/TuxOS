@@ -61,3 +61,11 @@ jobs:
           path: dist/
           retention-days: 2
           compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-ota-test-set
+          path: |
+            work/ota/
+            work/update-key.gpg
+          retention-days: 2
+          compression-level: 0
