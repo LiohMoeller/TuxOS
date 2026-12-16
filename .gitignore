@@ -1,8 +1,4 @@
-/work/
-/out/
-/mkosi.output/
-/mkosi.cache/
+work/
+dist/
 __pycache__/
 *.pyc
-*.key
-*.pem

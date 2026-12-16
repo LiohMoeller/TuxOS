@@ -4,6 +4,8 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends mkosi debian-archive-keyring ca-certificates curl python3 systemd systemd-repart dosfstools mtools squashfs-tools xorriso cryptsetup-bin systemd-ukify systemd-boot-efi sbsigntool openssl gnupg gpgv git rsync zstd
 mkdir -p work
+export VERSION=$(date -u +%Y%m%d%H%M%S)
+echo "$VERSION" >work/version
 mkosi --version
 mkosi summary
 mkosi build
