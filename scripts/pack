@@ -17,16 +17,15 @@ uki() {
     sbverify --cert dist/test.pem "$2"
 }
 uki "root=LABEL=TUXOS_ROOT rw rootwait tuxos.slot=$VERSION tuxos.hash=$hash splash" work/iso/tuxos.efi
-uki "boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0" work/esp/EFI/Linux/tuxos-live.efi
+uki "boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0" work/iso/tuxos-live.efi
 sbsign --key "$keys/key" --cert dist/test.pem --output work/iso/bootx64.efi /usr/lib/systemd/boot/efi/systemd-bootx64.efi
-cp work/iso/bootx64.efi work/esp/EFI/BOOT/BOOTX64.EFI
+bash live/optical
 sbverify --cert dist/test.pem work/iso/bootx64.efi
-printf 'timeout 3\neditor no\n' > work/esp/loader/loader.conf
-truncate -s "$(( $(du -sm work/esp | cut -f1) + 12 ))M" work/esp.img
-mkfs.vfat -F32 work/esp.img
+truncate -s 16M work/esp.img
+mkfs.vfat -F16 work/esp.img
 mcopy -si work/esp.img work/esp/* ::
 cp work/version work/hash dist/test.pem work/iso/
-(cd work/iso && sha256sum version hash tuxos.efi bootx64.efi live/* >SHA256SUMS)
+(cd work/iso && sha256sum version hash tuxos.efi bootx64.efi tuxos-live.efi live/* >SHA256SUMS)
 openssl dgst -sha256 -sign "$keys/key" -out work/iso/SHA256SUMS.sig work/iso/SHA256SUMS
 iso=dist/TuxOS-$VERSION.iso
 xorriso -as mkisofs -iso-level 3 -r -V TUXOS -o "$iso" \

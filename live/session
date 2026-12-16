@@ -5,6 +5,7 @@ base=/run/live/rootfs/filesystem.squashfs
 grep -q "^/dev/mapper/.* $base " /proc/mounts || grep -q "^/dev/dm-.* $base " /proc/mounts || panic "No verified TuxOS base"
 mkdir -p "$rootmnt/opt"
 cp -a /tuxos-installer "$rootmnt/opt/installer" || panic "Installer missing"
+if grep -q TUXOS-CI /sys/class/dmi/id/product_name; then touch "$rootmnt/opt/installer/ci"; fi
 chroot "$rootmnt" /bin/sh -e <<'LIVE' || panic "Cannot prepare live session"
 useradd -m -d /var/lib/tuxos-live -s /bin/bash live
 mkdir -p /var/lib/tuxos-live/Desktop
@@ -23,5 +24,8 @@ StandardOutput=tty
 TTYPath=/dev/ttyS0
 PROBE
 ln -s ../tuxos-live-probe.service /etc/systemd/system/graphical.target.wants/tuxos-live-probe.service
+if test -e /opt/installer/guest.py && test -e /opt/installer/ci; then
+    sed "s/main.py$/main.py --exercise/" /opt/installer/install.desktop >/etc/xdg/autostart/tuxos-test.desktop
+fi
 chown -R live:live /var/lib/tuxos-live
 LIVE

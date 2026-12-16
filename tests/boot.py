@@ -1,6 +1,7 @@
 """Boot an ephemeral VM. The only writable guest disk is created here."""
 import pathlib, tempfile, time, subprocess, socket, json, sys
 from pathlib import Path
+import secrets, string
 
 out = Path("evidence")
 out.mkdir(exist_ok=True)
@@ -13,7 +14,7 @@ with tempfile.TemporaryDirectory() as tmp:
     serial = out/"serial.txt"
     serial.touch()
     proc = subprocess.Popen(["qemu-system-x86_64","-machine","q35,accel=kvm","-cpu","host",
-        "-m","6144","-smp","2","-display","none","-vga","virtio","-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd","-drive","if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd",
+        "-smbios","type=1,manufacturer=QEMU,product=TUXOS-CI","-m","6144","-smp","2","-display","none","-vga","virtio","-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd","-drive","if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd",
         "-nic","user,model=virtio-net-pci","-drive",f"file={disk},format=raw,if=none,id=ssd","-device","virtio-blk-pci,drive=ssd,serial=TUXOSTEST",
         "-cdrom",str(iso),"-boot","once=d","-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"])
     try:
@@ -34,6 +35,9 @@ with tempfile.TemporaryDirectory() as tmp:
         qmp("qmp_capabilities")
         for n in range(240):
             if proc.poll() is not None: raise RuntimeError("VM exited")
+            if "Start PXE" in serial.read_text(errors="replace"):
+                qmp("screendump",filename=str((out/"firmware.ppm").absolute()))
+                raise RuntimeError("UEFI fell through to PXE")
             if n in (15,55,120,239):
                 qmp("screendump",filename=str((out/f"boot-{n}.ppm").absolute()))
             if "TUXOS_PLASMA_READY" in serial.read_text(errors="replace"):
@@ -41,6 +45,30 @@ with tempfile.TemporaryDirectory() as tmp:
                 break
             time.sleep(1)
         else: raise TimeoutError("Plasma readiness probe failed")
+        def press(key):
+            qmp("send-key",keys=[{"type":"qcode","data":key}],**{"hold-time":60})
+            time.sleep(.14)
+        def wait_for(marker, timeout=60):
+            for _ in range(timeout):
+                output=serial.read_text(errors="replace")
+                if "QA_"+marker in output: return
+                if any(msg in output for msg in ("QA_FAIL","QA_INPUT_ERROR","QA_NAV_ERROR","QA_DISK_ERROR")): break
+                time.sleep(1)
+            qmp("screendump",filename=str((out/"error.ppm").absolute()))
+            raise RuntimeError("Did not reach "+marker)
+        wait_for("WIZARD")
+        qmp("screendump",filename=str((out/"welcome.ppm").absolute()))
+        press("f6")
+        wait_for("ACCOUNT")
+        password="".join(secrets.choice(string.ascii_lowercase+string.digits) for _ in range(24))
+        for key in password: press(key)
+        press("f7")
+        wait_for("CONFIRM")
+        qmp("screendump",filename=str((out/"review.ppm").absolute()))
+        press("spc")
+        press("f8")
+        wait_for("INSTALLED",600)
+        qmp("screendump",filename=str((out/"complete.ppm").absolute()))
     finally:
         proc.terminate()
         proc.wait(15)

@@ -9,13 +9,20 @@ on:
 permissions:
   contents: read
 jobs:
+  bridge:
+    uses: ./.github/workflows/sysupdated.yml
   desktop:
+    needs: bridge
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: sysupdated
+      - run: tar xf bridge.tar
       - id: day
         run: echo "utc=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v5
@@ -28,7 +35,7 @@ jobs:
         run: |
           df -h .
           if [ "$GITHUB_EVENT_NAME" = push ]; then mkdir -p cache; fi
-          docker run --rm --privileged -v "$PWD:/src" -w /src debian:sid bash scripts/build
+          docker run --rm --privileged -e TUXOS_VM_TEST=1 -v "$PWD:/src" -w /src debian:sid bash scripts/build
       - uses: actions/cache/save@v5
         if: always() && github.event_name == 'push' && steps.base.outputs.cache-hit != 'true' && hashFiles('cache/base.tar') != ''
         with:

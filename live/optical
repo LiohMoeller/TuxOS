@@ -1,0 +1,25 @@
+#!/bin/bash
+# Keep the El Torito image within the 16-bit sector count. The live UKI is on ISO9660.
+set -euo pipefail
+(cd work/iso && sha256sum tuxos-live.efi | sed 's|  tuxos|  /tuxos|' >../live.sha256)
+cat > work/grub.cfg <<'GRUB'
+set timeout=3
+set default=0
+menuentry "TuxOS ausprobieren oder installieren" {
+    search --no-floppy --file --set=root /tuxos-live.efi
+    if hashsum --hash sha256 --check (memdisk)/boot/grub/live.sha256; then
+        chainloader /tuxos-live.efi
+        boot
+    else
+        echo "Invalid TuxOS UKI"
+        sleep 30
+    fi
+}
+menuentry "Neustart" { reboot }
+menuentry "Herunterfahren" { halt }
+GRUB
+grub-mkstandalone -O x86_64-efi --locales="" --fonts="" --themes="" \
+    --modules="part_gpt part_msdos fat iso9660 normal search search_fs_file chain hashsum gcry_sha256 reboot halt sleep" \
+    -o work/optical.efi boot/grub/grub.cfg=work/grub.cfg boot/grub/live.sha256=work/live.sha256
+sbsign --key "$keys/key" --cert dist/test.pem --output work/esp/EFI/BOOT/BOOTX64.EFI work/optical.efi
+sbverify --cert dist/test.pem work/esp/EFI/BOOT/BOOTX64.EFI

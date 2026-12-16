@@ -3,10 +3,22 @@ for n in $(seq 1 90); do
         test -S /run/user/$(id -u live)/wayland-0 &&
         ip route show default | grep -q default && systemctl is-active plasmalogin; then
         echo TUXOS_PLASMA_READY
-        exit 0
+        break
     fi
     sleep 2
 done
 systemctl --failed
 journalctl -b -u plasmalogin -n 20 --no-pager
-exit 1
+test -e /opt/installer/ci || exit 0
+previous=""
+for i in $(seq 1 600); do
+    state=$(runuser -u live -- head -c 96 /var/lib/tuxos-live/.tuxos-ci 2>/dev/null || true)
+    if test "$state" != "$previous"; then
+        case "$state" in
+            WIZARD|ACCOUNT|DISK_ERROR|NAV_ERROR|INPUT_ERROR|CONFIRM|STEP[1-7]|INSTALLED) echo "QA_$state";;
+            FAIL*) echo "QA_$state" | tr -cd 'A-Za-z0-9 _.-'; echo;;
+        esac
+        previous="$state"
+    fi
+    sleep 1
+done

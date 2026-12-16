@@ -96,6 +96,9 @@ def launch():
     for k,v in props.items(): engine.rootContext().setContextProperty(k,v)
     engine.load(QUrl.fromLocalFile(str(HERE/"Main.qml")))
     if not engine.rootObjects(): return 1
+    if "--exercise" in sys.argv and (HERE/"guest.py").is_file():
+        import guest
+        guest.exercise(engine.rootObjects()[0],controller)
     if "--smoke" in sys.argv:
         window=engine.rootObjects()[0]
         def check():

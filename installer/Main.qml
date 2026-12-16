@@ -128,7 +128,7 @@ K.ApplicationWindow {
                 visible: pageNo===3
                 Layout.fillWidth: true
                 Note { text: words[14] }
-                Choice { id:drives; model:inventory.disks; textRole:"label"; currentIndex:-1 }
+                Choice { id:drives; objectName:"drives"; model:inventory.disks; textRole:"label"; currentIndex:-1 }
                 Note { text: chosen ? chosen.label : "—" }
                 Note { text: words[37]+"   "+Math.ceil(inventory.minimum/1073741824)+" GiB" }
                 C.Button { text: words[15]; icon.name:"view-refresh"; onClicked: scan() }
@@ -136,12 +136,12 @@ K.ApplicationWindow {
             ColumnLayout {
                 visible: pageNo===4
                 Layout.fillWidth: true
-                Field { id:full; placeholderText:words[16] }
-                Field { id:user; placeholderText:words[17] }
+                Field { id:full; objectName:"full"; placeholderText:words[16] }
+                Field { id:user; objectName:"user"; placeholderText:words[17] }
                 Field { id:host; placeholderText:words[18]; text:"tuxos" }
-                Field { id:pass; placeholderText:words[19]; echoMode:TextInput.Password }
+                Field { id:pass; objectName:"pass"; placeholderText:words[19]; echoMode:TextInput.Password }
                 C.ProgressBar { id:quality; Layout.fillWidth:true; to:100; value:pass.text.length ? bridge.strength(pass.text) : 0 }
-                Field { id:repeatPass; placeholderText:words[20]; echoMode:TextInput.Password }
+                Field { id:repeatPass; objectName:"repeatPass"; placeholderText:words[20]; echoMode:TextInput.Password }
                 Note { text: words[21] }
             }
             ColumnLayout {
@@ -152,7 +152,7 @@ K.ApplicationWindow {
                 Note { text: chosen ? chosen.label : "" }
                 Note { text: inventory.layout.map(p=>p[1]+"   "+p[2]+" MiB"+(p[3]===null?" +":"")).join("\n") }
                 Note { text: words[22]; color:K.Theme.negativeTextColor; font.bold:true }
-                C.CheckBox { id:erase; text: words[25]; icon.name:"drive-harddisk" }
+                C.CheckBox { id:erase; objectName:"erase"; text: words[25]; icon.name:"drive-harddisk" }
             }
             ColumnLayout {
                 visible: pageNo>=6
