@@ -86,7 +86,7 @@ class Controller(QObject):
 
 def launch():
     app=QApplication(sys.argv)
-    app.setApplicationName("TuxOS")
+    app.setApplicationName("TuxOS Installer")
     app.setDesktopFileName("install")
     app.setWindowIcon(QIcon.fromTheme("tuxos"))
     engine=QQmlApplicationEngine()
