@@ -6,7 +6,7 @@ import org.kde.kirigami as K
 K.ApplicationWindow {
     id: win
     width: Math.min(820, Screen.width)
-    height: Math.min(690, Screen.height)
+    height: Math.min(625, Screen.height)
     minimumWidth: 420
     minimumHeight: 380
     property int lang: initialLanguage
@@ -78,7 +78,7 @@ K.ApplicationWindow {
             anchors.leftMargin: K.Units.largeSpacing
             anchors.rightMargin: K.Units.largeSpacing
             spacing: K.Units.largeSpacing
-            K.Icon { source: "tuxos"; visible: pageNo===0 || pageNo===7; implicitWidth: 104; implicitHeight: 104 }
+            K.Icon { source: "tuxos"; visible: pageNo===0 || pageNo===7; implicitWidth: 128; implicitHeight: 128 }
             K.Heading { text: heading; level: 1; Layout.fillWidth:true; wrapMode:Text.Wrap }
             ColumnLayout {
                 visible: pageNo===0

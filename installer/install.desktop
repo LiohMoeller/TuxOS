@@ -9,5 +9,5 @@ Name[nl]=TuxOS installeren
 Name[pt_BR]=Instalar TuxOS
 Name[ja]=TuxOS をインストール
 Exec=/usr/bin/python3 -I /opt/installer/main.py
-Icon=tuxos
+Icon=tuxos-installer
 Categories=System;Qt;KDE;

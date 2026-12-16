@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+trap 'echo QA_FAIL_INSTALLED' EXIT
 test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
 test ! -e /run/live/medium/version
 test ! -d /opt/installer
@@ -26,7 +27,7 @@ for n in $(seq 1 150); do
         findmnt -rn -M /home/tuxqa
         runuser -u tuxqa -- flatpak remotes --user --columns=name | grep -x flathub || { sleep 1; continue; }
         echo QA_UNLOCKED
-        exit 0
+        exec /bin/sh -e /etc/systemd/system/qa-update
     fi
     sleep 1
 done

@@ -24,6 +24,14 @@ gpg --batch --passphrase '' --quick-gen-key "TuxOS QA $VERSION" ed25519 sign 1d
 gpg --export > work/update-key.gpg
 trap 'rm -rf "$keys"' EXIT
 mkdir -p dist
+git -c safe.directory="$PWD" log -1 --format="%H %s" >dist/commit.txt
+git -c safe.directory="$PWD" log -20 --pretty=format:"%h %s" >dist/changes.txt
+python3 - "$VERSION" >dist/build.json <<'PYTHON'
+import json,sys,subprocess
+print(json.dumps(dict(version=sys.argv[1],distribution="debian",suite="sid",architecture="amd64",
+                       commit=open("dist/commit.txt").read().split()[0],
+                       mkosi=subprocess.check_output(["mkosi","--version"],text=True).strip()),indent=2))
+PYTHON
 openssl req -new -x509 -newkey rsa:3072 -nodes -days 3 -subj "/CN=TuxOS CI $VERSION/" -keyout "$keys/key" -out dist/test.pem
 openssl x509 -in dist/test.pem -pubkey -noout > work/public.pem
 bash scripts/configure

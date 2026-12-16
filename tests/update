@@ -1,0 +1,46 @@
+#!/bin/sh
+# Runs in the installed test VM only, after the real password login.
+set -eu
+trap 'echo QA_FAIL_UPDATE' EXIT
+test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
+test "$(lsblk -dnro SERIAL /dev/vdb)" = TUXOSUPDATE
+. /usr/lib/os-release
+inbox=/var/lib/tuxos/inbox
+mount -t squashfs -o ro,nosuid,nodev,noexec /dev/vdb "$inbox"
+expected=$(cat "$inbox/version")
+stamp=/var/lib/tuxos/first-version
+home=/home/tuxqa
+if [ ! -f "$stamp" ]; then
+    echo "$IMAGE_VERSION" > "$stamp"
+    runuser -u tuxqa -- sh -c 'umask 077; echo TuxOS > "$HOME/keep"; echo Test > "$HOME/.config/qa-settings"'
+    test "$IMAGE_VERSION" != "$expected"
+    updatectl list
+    /usr/lib/systemd/systemd-sysupdate list
+    systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
+    test ! -e "/efi/EFI/Linux/tuxos_$expected.efi"
+    umount "$inbox"
+    systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate --offline update "$expected"
+    test -f "/efi/EFI/Linux/tuxos_$IMAGE_VERSION.efi"
+    grep -qx "IMAGE_VERSION=$IMAGE_VERSION" /usr/lib/os-release
+    echo QA_STAGED
+    sync
+    trap - EXIT
+    systemctl reboot
+else
+    grep -qx TuxOS "$home/keep"
+    grep -qx Test "$home/.config/qa-settings"
+    previous=$(cat "$stamp")
+    if [ ! -e /var/lib/tuxos/return ]; then
+        test "$IMAGE_VERSION" = "$expected"
+        echo QA_UPDATED
+        bootctl set-oneshot "tuxos_$previous.efi"
+        touch /var/lib/tuxos/return
+        sync
+        trap - EXIT
+        systemctl reboot
+    else
+        test "$IMAGE_VERSION" = "$previous"
+        trap - EXIT
+        echo QA_ROLLED_BACK
+    fi
+fi

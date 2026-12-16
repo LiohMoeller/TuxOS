@@ -102,7 +102,8 @@ def install(r,layout,version,work):
     target=next(d for d in disks(layout) if d["id"]==r["disk"])
     dev=target["path"]
     # Until interactive authorization is qualified, only accept the disposable CI disk.
-    if dev!="/dev/vda" or r["disk"].split("|")[3]!="TUXOSTEST" or "QEMU" not in Path("/sys/class/dmi/id/sys_vendor").read_text():
+    if (dev!="/dev/vda" or r["disk"].split("|")[3]!="TUXOSTEST"
+        or "QEMU" not in Path("/sys/class/dmi/id/sys_vendor").read_text()):
         raise PermissionError("VM test disk required")
     with contextlib.ExitStack() as mounts:
         args=["systemd-repart","--empty=force","--definitions="+str(defs),"--offline=yes"]
@@ -134,7 +135,8 @@ def install(r,layout,version,work):
         if Path("/opt/installer/ci").is_file() and Path("/opt/installer/installed").is_file():
             config=root/"etc/systemd/system"
             shutil.copyfile("/opt/installer/installed",config/"qa-probe")
-            (config/"qa.service").write_text("[Unit]\nAfter=plasmalogin.service systemd-homed.service\n[Service]\nExecStart=/bin/sh -ex /etc/systemd/system/qa-probe\nStandardOutput=tty\nTTYPath=/dev/ttyS1\n")
+            shutil.copyfile("/opt/installer/update",config/"qa-update")
+            (config/"qa.service").write_text("[Unit]\nAfter=plasmalogin.service systemd-homed.service\n[Service]\nExecStart=/bin/sh -e /etc/systemd/system/qa-probe\nStandardOutput=tty\nTTYPath=/dev/ttyS1\n")
             wants=config/"graphical.target.wants"
             wants.mkdir(exist_ok=True)
             (wants/"qa.service").symlink_to("../qa.service")
@@ -187,5 +189,7 @@ if __name__=="__main__":
     except Exception as e:
         import traceback
         # Never report command arguments, request content or D-Bus exception text.
-        print("error",traceback.extract_tb(e.__traceback__)[0 if len(traceback.extract_tb(e.__traceback__))==1 else 1].lineno,type(e).__name__,Path(e.cmd[0]).name if isinstance(e,subprocess.CalledProcessError) else "-",flush=True)
+        frame=next((f for f in reversed(traceback.extract_tb(e.__traceback__)) if f.filename==__file__ and f.name!="run"),None)
+        command=Path(e.cmd[0]).name if isinstance(e,subprocess.CalledProcessError) else "-"
+        print("error",frame.lineno if frame else 0,type(e).__name__,command,flush=True)
         sys.exit(1)

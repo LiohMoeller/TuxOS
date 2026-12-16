@@ -13,7 +13,8 @@ fetch() {
 fetch https://dl.flathub.org/repo/flathub.flatpakrepo 3371dd250e61d9e1633630073fefda153cd4426f72f4afa0c3373ae2e8fea03a "$root/usr/share/tuxos/flathub.flatpakrepo"
 fetch https://raw.githubusercontent.com/LiohMoeller/Tuxphone/515d9aeb963b5c2b546b0682fa17d46fc8305579/mobile/solar-system.jpg 45fb299eed093c5eeb232e723221bc72fd5db989ac01a49274279b6d74332d0c work/space.jpg
 jpegtran -rotate 90 -outfile "$root/usr/share/tuxos/space.jpg" work/space.jpg
-fetch https://raw.githubusercontent.com/LiohMoeller/Tuxphone-Installer/958d44eea0029ee3e5a95129bdba29a6e6c63d57/tuxphone/icons/saturn.svg 357339be6031c2a13928a9dad3281b2646bf3bc946d0153235e37941a67149ff "$root/usr/share/icons/hicolor/scalable/apps/tuxos.svg"
+fetch https://raw.githubusercontent.com/LiohMoeller/Tuxphone-Installer/958d44eea0029ee3e5a95129bdba29a6e6c63d57/tuxphone/icons/saturn.svg 357339be6031c2a13928a9dad3281b2646bf3bc946d0153235e37941a67149ff "$root/usr/share/icons/hicolor/scalable/apps/tuxos-installer.svg"
+install -m644 branding/tuxos.svg "$root/usr/share/icons/hicolor/scalable/apps/tuxos.svg"
 fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha4/tuxupdate_0.1.0.alpha4_amd64.deb 5aede8946449b2df60e1cfead7a11f4082580622f0e3455b637b5a4141e86a7c "$root/tmp/tuxupdate.deb"
 mkdir -p "$root/usr/lib/sysupdate.d" "$root/var/lib/tuxos/inbox"
 cp ota/*.transfer "$root/usr/lib/sysupdate.d/"
@@ -26,7 +27,7 @@ install -Dm755 live/session "$root/etc/initramfs-tools/scripts/live-bottom/tuxos
 install -Dm755 live/check "$root/etc/initramfs-tools/scripts/live-realpremount/tuxos"
 cp -a installer "$root/tmp/"
 cp work/public.pem "$root/tmp/installer/"
-if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then cp tests/guest.py tests/installed "$root/tmp/installer/"; fi
+if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then cp tests/guest.py tests/installed tests/update "$root/tmp/installer/"; fi
 mount -t proc proc "$root/proc"
 mount --rbind /dev "$root/dev"
 mount --rbind /sys "$root/sys"

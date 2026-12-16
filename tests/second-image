@@ -1,0 +1,19 @@
+#!/bin/bash
+# Invoked from pack in the same signing scope. Same Sid tree, different image version.
+set -euo pipefail
+v2=$(date -u +%Y%m%d%H%M%S)
+[[ $v2 > $VERSION ]]
+dir=work/next
+mkdir -p "$dir"
+sed -i "s/$VERSION/$v2/g" "$root/usr/lib/os-release"
+payload="$dir/tuxos_$v2.usr.raw"
+verity="$dir/tuxos_$v2.verity.raw"
+mksquashfs "$root" "$payload" -noappend -no-progress -comp zstd -b 1M -Xcompression-level 13 -mem 1400M -wildcards -e "boot/*"
+veritysetup format "$payload" "$verity" --root-hash-file=work/next-hash
+digest=$(cat work/next-hash)
+veritysetup verify "$payload" "$verity" "$digest"
+uki "root=LABEL=TUXOS_ROOT rw rootwait tuxos.slot=$v2 tuxos.hash=$digest splash" "$dir/tuxos_$v2.efi"
+sed -i "s/$v2/$VERSION/g" "$root/usr/lib/os-release"
+(cd "$dir" && sha256sum tuxos_* >SHA256SUMS && gpg --batch --detach-sign -o SHA256SUMS.gpg SHA256SUMS)
+printf '%s\n' "$v2" > "$dir/version"
+mksquashfs "$dir" work/test-update.raw -noappend -no-progress -noD -noI

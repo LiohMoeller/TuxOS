@@ -22,6 +22,9 @@ echo tuxos >/etc/hostname
 echo '127.0.1.1 tuxos' >>/etc/hosts
 pam-auth-update --enable systemd-homed --force
 for stack in auth account session password; do grep pam_systemd_home "/etc/pam.d/common-$stack"; done
+for service in plasmalogin-greeter plasmalogin-autologin; do
+    install -m644 /usr/lib/pam.d/"$service" /etc/pam.d/"$service"
+done
 sed 's/user_readenv=1/user_readenv=0/' /usr/lib/pam.d/plasmalogin >/etc/pam.d/plasmalogin
 passwd -l root
 mkdir -p /etc/systemd/{journald.conf.d,coredump.conf.d,sleep.conf.d,system.conf.d} /etc/xdg/autostart

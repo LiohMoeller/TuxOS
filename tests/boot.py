@@ -36,9 +36,13 @@ with tempfile.TemporaryDirectory() as tmp:
         qmp("qmp_capabilities")
         for n in range(150):
             if proc.poll() is not None: raise RuntimeError("VM exited")
+            if "QA_FAIL" in serial.read_text(errors="replace"): raise RuntimeError("Guest failed")
             if "Start PXE" in (out/"kernel.txt").read_text(errors="replace"):
                 qmp("screendump",filename=str((out/"firmware.ppm").absolute()))
                 raise RuntimeError("UEFI fell through to PXE")
+            if n==110 and "QA_LIVE_BOOT" not in serial.read_text(errors="replace"):
+                qmp("screendump",filename=str((out/"early-error.ppm").absolute()))
+                raise RuntimeError("No live service")
             if n in (15,55,120,149):
                 qmp("screendump",filename=str((out/f"boot-{n}.ppm").absolute()))
             if "TUXOS_PLASMA_READY" in serial.read_text(errors="replace"):
@@ -49,16 +53,20 @@ with tempfile.TemporaryDirectory() as tmp:
         def press(key):
             qmp("send-key",keys=[{"type":"qcode","data":key}],**{"hold-time":60})
             time.sleep(.14)
-        def wait_for(marker, timeout=60):
+        def wait_for(marker, timeout=60, occurrence=1):
             for _ in range(timeout):
                 output=serial.read_text(errors="replace")
-                if "QA_"+marker in output: return
+                if output.count("QA_"+marker) >= occurrence: return
                 if any(msg in output for msg in ("QA_FAIL","QA_INPUT_ERROR","QA_NAV_ERROR","QA_DISK_ERROR")): break
                 time.sleep(1)
             qmp("screendump",filename=str((out/"error.ppm").absolute()))
             raise RuntimeError("Did not reach "+marker)
         wait_for("WIZARD")
         qmp("screendump",filename=str((out/"welcome.ppm").absolute()))
+        for index,code in [(2,"fr"),(3,"it"),(4,"es"),(5,"nl"),(6,"pt-BR"),(7,"ja"),(0,"de"),(1,"en")]:
+            press("f9")
+            wait_for("LANG"+str(index),12)
+            qmp("screendump",filename=str((out/f"installer-{code}.ppm").absolute()))
         press("f6")
         wait_for("ACCOUNT")
         password="".join(secrets.choice(string.ascii_lowercase+string.digits) for _ in range(24))
@@ -76,6 +84,8 @@ with tempfile.TemporaryDirectory() as tmp:
         sock.close()
         Path(mon).unlink(missing_ok=True)
         command[command.index("-cdrom"):command.index("-serial")]=[]
+        command.extend(["-drive","file=work/test-update.raw,format=raw,if=none,readonly=on,id=update",
+                        "-device","virtio-blk-pci,drive=update,serial=TUXOSUPDATE"])
         serial=out/"installed.txt"
         command[command.index("-serial")+3]="file:"+str(serial)
         proc=subprocess.Popen(command)
@@ -88,13 +98,15 @@ with tempfile.TemporaryDirectory() as tmp:
         stream=sock.makefile("rwb",buffering=0)
         assert "QMP" in json.loads(stream.readline())
         qmp("qmp_capabilities")
-        wait_for("GREETER",180)
-        time.sleep(5)
-        qmp("screendump",filename=str((out/"greeter.ppm").absolute()))
-        for key in password: press(key)
-        press("ret")
-        wait_for("UNLOCKED",160)
-        qmp("screendump",filename=str((out/"installed.ppm").absolute()))
+        for attempt, result in enumerate(("STAGED", "UPDATED", "ROLLED_BACK"), 1):
+            wait_for("GREETER",180,attempt)
+            time.sleep(5)
+            qmp("screendump",filename=str((out/f"greeter-{attempt}.ppm").absolute()))
+            for key in password: press(key)
+            press("ret")
+            wait_for("UNLOCKED",160,attempt)
+            qmp("screendump",filename=str((out/f"installed-{attempt}.ppm").absolute()))
+            wait_for(result,600)
     finally:
         proc.terminate()
         proc.wait(15)

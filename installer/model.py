@@ -69,5 +69,5 @@ def validate(r, zones):
         raise ValueError("host")
     if len(r["name"])>80 or ":" in r["name"] or not r["name"].strip():
         raise ValueError("name")
-    if not 12 <= len(r["password"]) or len(r["password"].encode())>255 or len(set(r["password"]))<5:
+    if len(r["password"]) < 12 or len(r["password"].encode())>255 or len(set(r["password"]))<5:
         raise ValueError("password")

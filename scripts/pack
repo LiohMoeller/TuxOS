@@ -5,7 +5,7 @@ root=$PWD/work/desktop
 mkdir -p dist work/iso/live work/esp/EFI/{BOOT,Linux} work/esp/loader
 chroot "$root" dpkg-query -W >dist/packages.tsv
 base=work/iso/live/filesystem.squashfs
-mksquashfs "$root" "$base" -noappend -no-progress -comp zstd -b 1M -Xcompression-level 12 -mem 1400M -wildcards -e "boot/*"
+mksquashfs "$root" "$base" -noappend -no-progress -comp zstd -b 1M -Xcompression-level 13 -mem 1400M -wildcards -e "boot/*"
 veritysetup format "$base" "$base.verity" --root-hash-file=work/hash
 hash=$(cat work/hash)
 veritysetup verify "$base" "$base.verity" "$hash"
@@ -43,3 +43,4 @@ ln work/iso/tuxos.efi "work/ota/tuxos_$VERSION.efi"
 (cd work/ota && sha256sum tuxos_* > SHA256SUMS && gpg --batch --detach-sign -o SHA256SUMS.gpg SHA256SUMS)
 gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS
 (cd work/ota && sha256sum --strict -c SHA256SUMS)
+if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then source tests/second-image; fi
