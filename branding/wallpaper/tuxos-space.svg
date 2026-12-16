@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2400" viewBox="0 0 3840 2400" preserveAspectRatio="xMidYMid meet">
+  <title>TuxOS desktop space</title>
+  <desc>A widescreen composition with a warm ringed planet, deep blue nebula and stars. Safe composition for both 16:9 and 16:10 screens.</desc>
+  <defs>
+    <radialGradient id="space" cx="72%" cy="53%" r="82%">
+      <stop offset="0" stop-color="#263c61"/>
+      <stop offset=".43" stop-color="#101f3a"/>
+      <stop offset="1" stop-color="#070d1a"/>
+    </radialGradient>
+    <radialGradient id="mist"><stop offset="0" stop-color="#3f7194" stop-opacity=".3"/><stop offset="1" stop-color="#244568" stop-opacity="0"/></radialGradient>
+    <radialGradient id="planet" cx="30%" cy="25%" r="75%">
+      <stop offset="0" stop-color="#ffe6ae"/><stop offset=".33" stop-color="#dfa95a"/><stop offset=".7" stop-color="#855337"/><stop offset="1" stop-color="#2c2634"/>
+    </radialGradient>
+    <linearGradient id="ring"><stop offset="0" stop-color="#ffdd96" stop-opacity=".05"/><stop offset=".45" stop-color="#ffda92" stop-opacity=".88"/><stop offset="1" stop-color="#8c9db9" stop-opacity=".22"/></linearGradient>
+    <clipPath id="globe"><circle cx="2880" cy="1230" r="440"/></clipPath>
+  </defs>
+  <rect width="3840" height="2400" fill="url(#space)"/>
+  <ellipse cx="2450" cy="1150" rx="1800" ry="1150" fill="url(#mist)"/>
+  <g fill="#d4e5fb">
+    <circle cx="200" cy="260" r="3"/><circle cx="600" cy="580" r="2"/><circle cx="1030" cy="315" r="3"/>
+    <circle cx="1440" cy="740" r="2"/><circle cx="1790" cy="250" r="4"/><circle cx="2040" cy="1760" r="2"/>
+    <circle cx="2380" cy="450" r="3"/><circle cx="3400" cy="300" r="3"/><circle cx="3580" cy="1770" r="2"/>
+    <circle cx="410" cy="1780" r="3"/><circle cx="1120" cy="1890" r="2"/><circle cx="1670" cy="1510" r="2"/>
+    <circle cx="3240" cy="2010" r="3"/><circle cx="750" cy="1020" r="2"/><circle cx="2170" cy="1090" r="2"/>
+    <circle cx="3060" cy="640" r="2"/><circle cx="1200" cy="1250" r="3"/>
+  </g>
+  <g fill="none" stroke="#a4bbd2" stroke-opacity=".12" stroke-width="3">
+    <ellipse cx="2880" cy="1230" rx="1250" ry="680" transform="rotate(-23 2880 1230)"/>
+    <ellipse cx="2880" cy="1230" rx="1600" ry="890" transform="rotate(-23 2880 1230)"/>
+  </g>
+  <ellipse cx="2880" cy="1230" rx="865" ry="180" transform="rotate(-23 2880 1230)" fill="none" stroke="url(#ring)" stroke-width="94" opacity=".5"/>
+  <circle cx="2880" cy="1230" r="440" fill="url(#planet)"/>
+  <g clip-path="url(#globe)" fill="none" stroke="#f8d69c" stroke-opacity=".15" stroke-width="42">
+    <path d="M2340 1040 Q2800 950 3340 1100"/>
+    <path d="M2320 1300 Q2820 1200 3340 1370"/>
+    <path d="M2370 1510 Q2840 1430 3350 1550"/>
+  </g>
+  <path d="M2070 1500 A865 180 -23 0 0 3690 960" fill="none" stroke="url(#ring)" stroke-width="74" opacity=".92"/>
+  <circle cx="800" cy="850" r="74" fill="#b5c4d2" opacity=".55"/>
+  <circle cx="840" cy="828" r="72" fill="#101f3a" opacity=".8"/>
+  <circle cx="1510" cy="1940" r="40" fill="#d5a55b" opacity=".65"/>
+</svg>
