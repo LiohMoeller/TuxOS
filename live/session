@@ -9,6 +9,7 @@ chroot "$rootmnt" /bin/sh -e <<'LIVE' || panic "Cannot prepare live session"
 useradd -m -d /var/lib/tuxos-live -s /bin/bash live
 mkdir -p /var/lib/tuxos-live/Desktop
 printf '\n[Autologin]\nUser=live\nSession=plasma.desktop\n' >>/etc/plasmalogin.conf
+test ! -f /opt/installer/backend || chmod 755 /opt/installer/backend
 if test -f /opt/installer/install.desktop; then
     install -m755 /opt/installer/install.desktop /var/lib/tuxos-live/Desktop/
     install -m644 /opt/installer/install.desktop /usr/share/applications/

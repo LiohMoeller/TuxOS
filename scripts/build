@@ -2,14 +2,25 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends mkosi debian-archive-keyring ca-certificates curl python3 systemd systemd-repart dosfstools mtools squashfs-tools xorriso cryptsetup-bin systemd-ukify systemd-boot-efi sbsigntool openssl gnupg gpgv git rsync zstd libjpeg-turbo-progs
+apt-get install -y --no-install-recommends mkosi debian-archive-keyring ca-certificates curl python3 systemd systemd-repart dosfstools mtools squashfs-tools xorriso cryptsetup-bin systemd-ukify systemd-boot-efi sbsigntool openssl gnupg gpgv cpio git rsync zstd libjpeg-turbo-progs
 mkdir -p work
 export VERSION=$(date -u +%Y%m%d%H%M%S)
 echo "$VERSION" >work/version
 mkosi --version
 mkosi summary
-mkosi build
+if [[ -f cache/base.tar ]]; then
+    tar --xattrs --acls --numeric-owner -xf cache/base.tar -C work
+else
+    mkosi build
+    if [[ -d cache ]]; then tar --xattrs --acls --numeric-owner -cf cache/base.tar -C work desktop; fi
+fi
 chroot work/desktop dpkg-query -W plasma-login-manager plasma-desktop systemd-homed systemd-container
 du -sh work/desktop
+keys=$(mktemp -d /run/tuxos.XXXXXXXX)
+export keys
+trap 'rm -rf "$keys"' EXIT
+mkdir -p dist
+openssl req -new -x509 -newkey rsa:3072 -nodes -days 3 -subj "/CN=TuxOS CI $VERSION/" -keyout "$keys/key" -out dist/test.pem
+openssl x509 -in dist/test.pem -pubkey -noout > work/public.pem
 bash scripts/configure
 bash scripts/pack

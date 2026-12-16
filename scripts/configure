@@ -19,6 +19,7 @@ install -Dm755 live/installed "$root/etc/initramfs-tools/scripts/local-bottom/tu
 install -Dm755 live/session "$root/etc/initramfs-tools/scripts/live-bottom/tuxos"
 install -Dm755 live/check "$root/etc/initramfs-tools/scripts/live-realpremount/tuxos"
 cp -a installer "$root/tmp/"
+cp work/public.pem "$root/tmp/installer/"
 mount -t proc proc "$root/proc"
 mount --rbind /dev "$root/dev"
 mount --rbind /sys "$root/sys"

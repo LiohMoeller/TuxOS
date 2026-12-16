@@ -10,9 +10,6 @@ veritysetup format "$base" "$base.verity" --root-hash-file=work/hash
 hash=$(cat work/hash)
 veritysetup verify "$base" "$base.verity" "$hash"
 # Test-only trust anchor. Never export private material from this container.
-keys=$(mktemp -d /run/tuxos.XXXXXXXX)
-trap 'rm -rf "$keys"' EXIT
-openssl req -new -x509 -newkey rsa:3072 -nodes -days 3 -subj "/CN=TuxOS CI $VERSION/" -keyout "$keys/key" -out dist/test.pem
 kernel=$(ls "$root"/boot/vmlinuz-* | sort -V | tail -1)
 uki() {
     ukify build --linux="$kernel" --initrd="$root/boot/tuxos.img" --cmdline="$1" --os-release="@$root/usr/lib/os-release" \

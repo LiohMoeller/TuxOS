@@ -1,0 +1,171 @@
+#!/usr/bin/python3 -I
+"""Live-only helper. One bounded JSON request on stdin, no arbitrary commands."""
+import contextlib, fcntl, json, os, pwd, grp, re, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
+from zoneinfo import available_timezones
+sys.path.insert(0, "/opt/installer")
+from model import MEDIA, BASE, definitions, eligible, minimum, plan, validate
+
+def run(*args, data=None):
+    return subprocess.run(args,input=data,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                          check=True,text=True).stdout.strip()
+
+def lsblk():
+    return json.loads(run("lsblk","-bJ","-o","NAME,PATH,TYPE,MAJ:MIN,SIZE,MODEL,VENDOR,TRAN,SERIAL,RO,RM,MOUNTPOINTS,PARTLABEL,FSTYPE"))["blockdevices"]
+
+def identity(d):
+    seq = Path("/sys/dev/block",d["maj:min"],"diskseq").read_text().strip()
+    return "|".join([d["path"],d["maj:min"],seq,d["serial"] or "",str(d["size"])])
+
+def disks(layout):
+    if not MEDIA.is_mount() or not BASE.is_mount():
+        raise ValueError("live")
+    origin=run("findmnt","-nro","SOURCE","--mountpoint",MEDIA)
+    if not origin.startswith("/dev/"):
+        raise ValueError("medium")
+    busy=set(run("lsblk","-snro","MAJ:MIN",origin).split())
+    if not busy:
+        raise ValueError("medium")
+    for d in lsblk():
+        if eligible(d,minimum(layout),busy):
+            parts=", ".join(c["path"]+" "+(c["fstype"] or "") for c in d.get("children",[]))
+            display=" ".join(str(x) for x in (d["vendor"],d["model"],d["tran"],d["path"],
+                       "%.1f GiB"%(d["size"]/2**30),parts) if x)
+            yield {"id":identity(d),"label":display,"path":d["path"]}
+
+def progress(n):
+    print(n,flush=True)
+
+def account(r,root):
+    import dbus
+    home = root/"home"
+    state=Path("/var/lib/systemd/home")
+    if list(state.glob("*.identity")):
+        raise ValueError("existing homed state")
+    run("systemctl","stop","systemd-homed")
+    run("mount","--bind",home,"/home")
+    try:
+        run("systemctl","start","systemd-homed")
+        home1 = dbus.Interface(dbus.SystemBus().get_object("org.freedesktop.home1","/org/freedesktop/home1"),
+                               "org.freedesktop.home1.Manager")
+        hashed=run("mkpasswd","--method=yescrypt","--stdin",data=r["password"]+"\n")
+        if not hashed.startswith("$y$"):
+            raise ValueError("hash")
+        user=r["user"]
+        record=dict(userName=user, realName=r["name"], storage="luks", fileSystemType="ext4",
+                    memberOf=["sudo"], preferredLanguage=r["region"]+".UTF-8",
+                    diskSize=(shutil.disk_usage(home).free*7//10//4096)*4096,
+                    privileged={"hashedPassword":[hashed]},secret={"password":[r["password"]]})
+        home1.CreateHome(json.dumps(record),timeout=600)
+        if Path("/home",user).is_mount():
+            home1.DeactivateHome(user,timeout=180)
+        run("cryptsetup","isLuks","--type","luks2",home/(user+".home"))
+        dest=root/"var/lib/systemd/home"
+        dest.mkdir(parents=True,exist_ok=True,mode=0o700)
+        for f in ("local.private","local.public",user+".identity"):
+            shutil.copy2(state/f,dest/f)
+    finally:
+        run("systemctl","stop","systemd-homed")
+        run("umount","/home")
+
+def settings(root,r):
+    etc=root/"etc"
+    for f in ("locale.conf","default/locale"):
+        (etc/f).write_text("LANG="+r["region"]+".UTF-8\n")
+    (etc/"hostname").write_text(r["host"]+"\n")
+    (etc/"hosts").write_text("127.0.0.1 localhost\n::1 localhost\n127.0.1.1 "+r["host"]+"\n")
+    (etc/"localtime").unlink(missing_ok=True)
+    (etc/"localtime").symlink_to("/usr/share/zoneinfo/"+r["zone"])
+    key=r["layout"].split("(")[0]
+    variant="fr" if r["layout"]=="ch(fr)" else ""
+    (etc/"default/keyboard").write_text(f'XKBMODEL="pc105"\nXKBLAYOUT="{key}"\nXKBVARIANT="{variant}"\nXKBOPTIONS=""\n')
+    (etc/"xdg/kxkbrc").write_text(f"[Layout]\nUse=true\nLayoutList={key}\nVariantList={variant}\n")
+    with (etc/"fstab").open("a") as f:
+        f.write("LABEL=TUXOS_ROOT / ext4 defaults 0 1\nLABEL=TUXOS_HOME /home ext4 nodev,nosuid 0 2\nLABEL=TUXOS_ESP /efi vfat umask=0077 0 2\n")
+
+def install(r,layout,version,work):
+    validate(r,available_timezones())
+    if r["user"] in {u.pw_name for u in pwd.getpwall()} | {g.gr_name for g in grp.getgrall()}:
+        raise ValueError("user")
+    progress(1)
+    os.chdir(MEDIA)
+    run("openssl","dgst","-sha256","-verify","/opt/installer/public.pem","-signature","SHA256SUMS.sig","SHA256SUMS")
+    run("sha256sum","--strict","-c","SHA256SUMS")
+    digest=(MEDIA/"hash").read_text().strip()
+    source=MEDIA/"live/filesystem.squashfs"
+    tree=source.with_suffix(".squashfs.verity")
+    run("veritysetup","verify",source,tree,digest)
+    defs=work/"layout"
+    defs.mkdir()
+    for fname,body in definitions(layout):
+        (defs/fname).write_text(body)
+    target=next(d for d in disks(layout) if d["id"]==r["disk"])
+    dev=target["path"]
+    with contextlib.ExitStack() as mounts:
+        args=["systemd-repart","--empty=force","--definitions="+str(defs),"--offline=yes"]
+        run(*args,"--dry-run=yes",dev)
+        if target not in disks(layout):
+            raise ValueError("disk changed")
+        progress(2)
+        run(*args,"--dry-run=no",dev)
+        run("udevadm","settle","--timeout=30")
+        drive=next(d for d in lsblk() if d["path"]==dev and identity(d)==r["disk"])
+        parts={p["partlabel"]:p["path"] for p in drive["children"]}
+        root=work/"root"
+        def attach(label,path,fmt):
+            device=parts[label]
+            if fmt=="ext4":
+                run("mkfs.ext4","-F","-m","1","-L",label,device)
+            else:
+                run("mkfs.vfat","-F","32","-n",label,device)
+            path.mkdir(exist_ok=True)
+            run("mount",device,path)
+            mounts.callback(run,"umount",path)
+        progress(3)
+        attach("TUXOS_ROOT",root,"ext4")
+        run("rsync","-aHAX","--numeric-ids","--exclude=/usr/**","--exclude=/boot/**",str(BASE)+"/",root)
+        attach("TUXOS_HOME",root/"home","ext4")
+        attach("TUXOS_ESP",root/"efi","vfat")
+        settings(root,r)
+        progress(4)
+        data,hashes=parts["tuxos-"+version],parts["verity-"+version]
+        for src,dst in ((source,data),(tree,hashes)):
+            run("dd","if="+str(src),"of="+dst,"bs=4M","conv=fsync","status=none")
+        run("veritysetup","verify",data,hashes,digest)
+        progress(5)
+        account(r,root)
+        progress(6)
+        esp=root/"efi"
+        for name,path in (("tuxos.efi","EFI/Linux/tuxos_"+version+".efi"),("bootx64.efi","EFI/BOOT/BOOTX64.EFI")):
+            dest=esp/path
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(MEDIA/name,dest)
+            run("cmp",MEDIA/name,dest)
+        (esp/"loader").mkdir(exist_ok=True)
+        (esp/"loader/loader.conf").write_text("timeout 4\neditor no\n")
+        run("sync")
+    progress(7)
+
+def main():
+    if sys.argv[1:]!=["--list"] and (os.environ.get("PKEXEC_UID") != str(pwd.getpwnam("live").pw_uid) or not Path("/opt/installer").is_dir()):
+        raise PermissionError()
+    os.environ.clear()
+    os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin",LC_ALL="C.UTF-8")
+    version=(MEDIA/"version").read_text().strip()
+    image=MEDIA/"live/filesystem.squashfs"
+    layout=plan(image.stat().st_size,Path(str(image)+".verity").stat().st_size,version)
+    if sys.argv[1:]==["--list"]:
+        print(json.dumps(dict(disks=list(disks(layout)),layout=layout,minimum=minimum(layout))))
+        return
+    if sys.argv[1:] or os.getuid()!=0:
+        raise PermissionError()
+    with open("/run/tuxos-install.lock","a") as lock, tempfile.TemporaryDirectory(dir="/run") as tmp:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        install(json.loads(sys.stdin.buffer.read(8193)),layout,version,Path(tmp))
+
+if __name__=="__main__":
+    try: main()
+    except Exception as e:
+        # Never report command arguments, request content or D-Bus exception text.
+        print("error",type(e).__name__,Path(e.cmd[0]).name if isinstance(e,subprocess.CalledProcessError) else "-",flush=True)
+        sys.exit(1)

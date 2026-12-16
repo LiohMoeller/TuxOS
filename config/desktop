@@ -18,7 +18,6 @@ for locale in de_DE de_CH de_AT en_US en_GB fr_FR fr_CH it_IT it_CH es_ES nl_NL 
 done >/etc/locale.gen
 locale-gen
 echo LANG=en_US.UTF-8 >/etc/default/locale
-cp /etc/default/locale /etc/locale.conf
 echo tuxos >/etc/hostname
 echo '127.0.1.1 tuxos' >>/etc/hosts
 pam-auth-update --enable systemd-homed --force
