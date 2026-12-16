@@ -1,0 +1,5 @@
+// Same policy as Tuxphone mobile/flatpak.rules, scoped to system-helper actions.
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.Flatpak.") === 0 && subject.user !== "root")
+        return polkit.Result.NO;
+});

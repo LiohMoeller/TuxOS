@@ -42,13 +42,7 @@ systemctl mask systemd-boot-update.service systemd-sysupdate-update.timer system
 systemctl set-default graphical.target
 rm /usr/lib/x86_64-linux-gnu/qt6/plugins/discover/packagekit-backend.so
 find /usr/lib -iname '*packagekit*notifier*.so' -print -delete
-cat >/etc/xdg/autostart/tuxos-flathub.desktop <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=Flathub
-Exec=/usr/bin/python3 /usr/lib/tuxos/flathub.py
-OnlyShowIn=KDE;
-DESKTOP
+systemctl --global enable tuxos-flathub.service
 cat >/etc/xdg/kdeglobals <<KDE
 [General]
 ColorScheme=BreezeDark

@@ -124,7 +124,8 @@ def install(r,layout,version,work):
             else:
                 run("mkfs.vfat","-F","32","-n",label,device)
             path.mkdir(exist_ok=True)
-            run("mount",device,path)
+            run("udevadm","settle","--timeout=30")
+            run("mount","-t",fmt,device,path)
             mounts.callback(run,"umount",path)
         progress(3)
         attach("TUXOS_ROOT",root,"ext4")
@@ -191,5 +192,8 @@ if __name__=="__main__":
         # Never report command arguments, request content or D-Bus exception text.
         frame=next((f for f in reversed(traceback.extract_tb(e.__traceback__)) if f.filename==__file__ and f.name!="run"),None)
         command=Path(e.cmd[0]).name if isinstance(e,subprocess.CalledProcessError) else "-"
+        if command in ("mount","mkfs.ext4","mkfs.vfat","systemd-repart","veritysetup","rsync","umount","udevadm"):
+            print("error",command,e.returncode,e.stderr.strip().split("\n")[0][:190],flush=True)
+            sys.exit(1)
         print("error",frame.lineno if frame else 0,type(e).__name__,command,flush=True)
         sys.exit(1)
