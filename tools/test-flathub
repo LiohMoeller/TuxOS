@@ -1,0 +1,21 @@
+#!/bin/bash
+# In a clean container with networking disabled and an unprivileged UID.
+set -euo pipefail
+test "$(id -u)" -ne 0
+for name in first second; do
+    export HOME="/tmp/$name"
+    mkdir -m700 "$HOME"
+    export XDG_STATE_HOME=$HOME/.local/state
+    python3 /seed.py
+    flatpak remotes --user --columns=name | grep -x flathub
+    repo="$HOME/.local/share/flatpak/repo"
+    test -s "$repo/flathub.trustedkeys.gpg"
+    grep -q '^gpg-verify=true' "$repo/config"
+    test -f "$XDG_STATE_HOME/tuxos/flathub-initialized"
+    before=$(sha256sum "$repo/config")
+    python3 /seed.py
+    test "$before" = "$(sha256sum "$repo/config")"
+    flatpak remote-delete --user flathub
+    python3 /seed.py
+    test -z "$(flatpak remotes --user --columns=name)"
+done
