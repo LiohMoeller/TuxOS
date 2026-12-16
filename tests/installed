@@ -23,6 +23,15 @@ for n in $(seq 1 120); do
     sleep 1
 done
 for n in $(seq 1 150); do
+    if [ "$n" = 35 ] || [ "$n" = 120 ]; then
+        cat /etc/default/keyboard
+        grep -v '^#' /etc/pam.d/common-auth
+        journalctl -b -u plasmalogin -u systemd-homed -o cat --no-pager |
+            grep -Ei 'PAM|tuxqa|failed|denied|error|activate' |
+            grep -Eiv 'secret|password[=:]|token[=:]|hash|credential|identity:' | tail -30 || :
+        homectl inspect tuxqa | grep -E 'State:|Storage:|Access:|Authentication:|Login:|Failed' || :
+        systemctl --failed --no-pager
+    fi
     if pgrep -u tuxqa -x plasmashell >/dev/null && mountpoint -q /home/tuxqa; then
         findmnt -rn -M /home/tuxqa
         runuser -u tuxqa -- flatpak remotes --user --columns=name | grep -x flathub || { sleep 1; continue; }

@@ -103,9 +103,10 @@ with tempfile.TemporaryDirectory() as tmp:
         qmp("qmp_capabilities")
         for attempt, result in enumerate(("STAGED", "UPDATED", "ROLLED_BACK"), 1):
             wait_for("GREETER",180,attempt)
-            time.sleep(5)
+            time.sleep(12)
             qmp("screendump",filename=str((out/f"greeter-{attempt}.ppm").absolute()))
             for key in password: press(key)
+            time.sleep(1)
             press("ret")
             wait_for("UNLOCKED",160,attempt)
             qmp("screendump",filename=str((out/f"installed-{attempt}.ppm").absolute()))
