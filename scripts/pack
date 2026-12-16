@@ -17,7 +17,7 @@ uki() {
     sbverify --cert dist/test.pem "$2"
 }
 uki "root=LABEL=TUXOS_ROOT rw rootwait tuxos.slot=$VERSION tuxos.hash=$hash splash" work/iso/tuxos.efi
-uki "boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart splash" work/esp/EFI/Linux/tuxos-live.efi
+uki "boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0" work/esp/EFI/Linux/tuxos-live.efi
 sbsign --key "$keys/key" --cert dist/test.pem --output work/iso/bootx64.efi /usr/lib/systemd/boot/efi/systemd-bootx64.efi
 cp work/iso/bootx64.efi work/esp/EFI/BOOT/BOOTX64.EFI
 sbverify --cert dist/test.pem work/iso/bootx64.efi
@@ -34,5 +34,5 @@ xorriso -as mkisofs -iso-level 3 -r -V TUXOS -o "$iso" \
     -e '--interval:appended_partition_2:all::' -no-emul-boot work/iso
 xorriso -indev "$iso" -report_el_torito plain -report_system_area plain
 stat -c '%n %s bytes' "$iso"
-(cd dist && sha256sum * >SHA256SUMS)
+(cd dist && sha256sum * | tee SHA256SUMS)
 openssl dgst -sha256 -sign "$keys/key" -out dist/SHA256SUMS.sig dist/SHA256SUMS

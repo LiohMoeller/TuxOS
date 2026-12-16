@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory() as tmp:
     serial.touch()
     proc = subprocess.Popen(["qemu-system-x86_64","-machine","q35,accel=kvm","-cpu","host",
         "-m","6144","-smp","2","-display","none","-vga","virtio","-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd","-drive","if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd",
-        "-nic","user,model=virtio-net-pci","-drive",f"file={disk},format=raw,if=virtio,serial=TUXOSTEST",
+        "-nic","user,model=virtio-net-pci","-drive",f"file={disk},format=raw,if=none,id=ssd","-device","virtio-blk-pci,drive=ssd,serial=TUXOSTEST",
         "-cdrom",str(iso),"-boot","once=d","-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"])
     try:
         for _ in range(40):

@@ -70,7 +70,7 @@ def account(r,root):
 
 def settings(root,r):
     etc=root/"etc"
-    for f in ("locale.conf","default/locale"):
+    for f in ("locale.conf",):
         (etc/f).write_text("LANG="+r["region"]+".UTF-8\n")
     (etc/"hostname").write_text(r["host"]+"\n")
     (etc/"hosts").write_text("127.0.0.1 localhost\n::1 localhost\n127.0.1.1 "+r["host"]+"\n")
@@ -102,7 +102,7 @@ def install(r,layout,version,work):
     target=next(d for d in disks(layout) if d["id"]==r["disk"])
     dev=target["path"]
     # Until interactive authorization is qualified, only accept the disposable CI disk.
-    if dev!="/dev/vda" or r["disk"].split("|")[3]!="TUXOSTEST" or not Path("/sys/firmware/qemu_fw_cfg").exists():
+    if dev!="/dev/vda" or r["disk"].split("|")[3]!="TUXOSTEST" or "QEMU" not in Path("/sys/class/dmi/id/sys_vendor").read_text():
         raise PermissionError("VM test disk required")
     with contextlib.ExitStack() as mounts:
         args=["systemd-repart","--empty=force","--definitions="+str(defs),"--offline=yes"]
