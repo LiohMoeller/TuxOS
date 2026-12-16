@@ -55,6 +55,21 @@ class Boundary(TestCase):
         self.assertEqual((values["XKBLAYOUT"],values["XKBVARIANT"]),('"ch"','"fr"'))
         self.assertNotIn(self.request["password"],"".join(f.read_text() for f in etc.rglob("*") if f.is_file() and not f.is_symlink()))
 
+    def test_all_regions_match_pam_and_systemd(self):
+        etc=self.work/"etc"
+        (etc/"default").mkdir(parents=True)
+        (etc/"xdg").mkdir()
+        seed=self.work/"live"
+        seed.write_text("unchanged")
+        (etc/"locale.conf").symlink_to(seed)
+        (etc/"default/locale").symlink_to(seed)
+        for region,layout in model.REGIONS.items():
+            with self.subTest(locale=region):
+                helper.settings(self.work,dict(self.request,region=region,layout=layout))
+                for f in ("locale.conf","default/locale"):
+                    self.assertEqual((etc/f).read_text(),f"LANG={region}.UTF-8\n")
+                self.assertEqual(seed.read_text(),"unchanged")
+
     def test_untrusted_signature_stops_before_planning(self):
         from subprocess import CalledProcessError
         from contextlib import redirect_stdout

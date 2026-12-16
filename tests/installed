@@ -11,6 +11,22 @@ veritysetup status tuxos-usr
 test ! -e /home/tuxqa/.local/share
 systemctl is-active systemd-homed
 getent passwd tuxqa >/dev/null
+if [ ! -f /var/lib/tuxos/first-version ]; then
+    python3 -I - <<'NEGATIVE'
+import dbus, json, secrets
+home=dbus.Interface(dbus.SystemBus().get_object("org.freedesktop.home1", "/org/freedesktop/home1"),
+                    "org.freedesktop.home1.Manager")
+try:
+    home.AuthenticateHome("tuxqa",json.dumps({"secret":{"password":[secrets.token_urlsafe(32)]}}),timeout=60)
+except dbus.DBusException as exc:
+    if exc.get_dbus_name() != "org.freedesktop.home1.BadPassword":
+        raise SystemExit(exc.get_dbus_name())
+else:
+    raise SystemExit("homed accepted an invalid password")
+NEGATIVE
+    if mountpoint -q /home/tuxqa; then exit 1; fi
+    echo QA_REJECTED
+fi
 test "$(findmnt -rn -M /tmp -o FSTYPE)" = tmpfs
 test "$(systemctl is-enabled packagekit.service)" = masked
 command -v tuxupdate

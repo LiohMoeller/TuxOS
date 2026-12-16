@@ -6,6 +6,10 @@ grep -q "^/dev/mapper/.* $base " /proc/mounts || grep -q "^/dev/dm-.* $base " /p
 mkdir -p "$rootmnt/opt"
 cp -a /tuxos-installer "$rootmnt/opt/installer" || panic "Installer missing"
 if grep -q TUXOS-CI /sys/class/dmi/id/product_name; then touch "$rootmnt/opt/installer/ci"; fi
+# Generate a new identity on the temporary overlay for this installation.
+# homed binds the assigned uid/gid to this ID before the first disk boot.
+tr -d '-' </proc/sys/kernel/random/uuid >"$rootmnt/etc/machine-id"
+chmod 0444 "$rootmnt/etc/machine-id"
 chroot "$rootmnt" /bin/sh -e <<'LIVE' || panic "Cannot prepare live session"
 useradd -m -d /var/lib/tuxos-live -s /bin/bash live
 mkdir -p /var/lib/tuxos-live/Desktop

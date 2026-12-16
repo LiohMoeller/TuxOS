@@ -36,6 +36,23 @@ def disks(layout):
 def progress(n):
     print(n,flush=True)
 
+def install_identity(root,state,user,machine):
+    if not re.fullmatch("[0-9a-f]{32}",machine) or not int(machine,16):
+        raise ValueError("machine-id")
+    identity=json.loads((state/(user+".identity")).read_text())
+    binding=identity.get("binding",{}).get(machine,{})
+    if (not identity.get("signature") or identity.get("userName")!=user or
+            not binding.get("uid") or "secret" in identity):
+        raise ValueError("homed identity")
+    target=root/"etc/machine-id"
+    target.unlink(missing_ok=True)
+    target.write_text(machine+"\n")
+    target.chmod(0o444)
+    dest=root/"var/lib/systemd/home"
+    dest.mkdir(parents=True,exist_ok=True,mode=0o700)
+    for f in ("local.private","local.public",user+".identity"):
+        shutil.copy2(state/f,dest/f)
+
 def account(r,root):
     import dbus
     home = root/"home"
@@ -60,18 +77,19 @@ def account(r,root):
         if Path("/home",user).is_mount():
             home1.DeactivateHome(user,timeout=180)
         run("/usr/lib/tuxos/verify-home",home/(user+".home"))
-        dest=root/"var/lib/systemd/home"
-        dest.mkdir(parents=True,exist_ok=True,mode=0o700)
-        for f in ("local.private","local.public",user+".identity"):
-            shutil.copy2(state/f,dest/f)
+        install_identity(root,state,user,Path("/etc/machine-id").read_text().strip())
     finally:
         run("systemctl","stop","systemd-homed")
         run("umount","/home")
 
 def settings(root,r):
     etc=root/"etc"
-    for f in ("locale.conf",):
-        (etc/f).write_text("LANG="+r["region"]+".UTF-8\n")
+    # Both systemd and Debian's pam_env must resolve the installed locale.
+    # Replace absolute links from the seed without ever following them into the live OS.
+    for path in (etc/"locale.conf",etc/"default/locale"):
+        path.unlink(missing_ok=True)
+    (etc/"locale.conf").write_text("LANG="+r["region"]+".UTF-8\n")
+    (etc/"default/locale").symlink_to("../locale.conf")
     (etc/"hostname").write_text(r["host"]+"\n")
     (etc/"hosts").write_text("127.0.0.1 localhost\n::1 localhost\n127.0.1.1 "+r["host"]+"\n")
     (etc/"localtime").unlink(missing_ok=True)
