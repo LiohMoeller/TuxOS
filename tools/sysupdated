@@ -6,7 +6,7 @@ out=$PWD/bridge
 mkdir -p "$out"
 sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
 apt-get update
-apt-get install -y --no-install-recommends dpkg-dev systemd systemd-container
+apt-get install -y --no-install-recommends dpkg-dev systemd systemd-container patchelf
 version=$(dpkg-query -W -f='${Version}' systemd)
 echo "$version" > "$out/version"
 if command -v updatectl && test -x /usr/lib/systemd/systemd-sysupdated; then exit 0; fi
@@ -30,6 +30,8 @@ for spec in conf:dbus-1/system.d service:dbus-1/system-services policy:polkit-1/
     name=$bus.${spec%:*}
     install -Dm644 src/sysupdate/"$name" "$out/usr/share/${spec#*:}/$name"
 done
+# ninja produces a build-tree RUNPATH. Use the same private ABI directory as Debian bootctl.
+patchelf --set-rpath "/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/systemd" "$out/usr/bin/updatectl" "$out/usr/lib/systemd/systemd-sysupdated"
 "$out/usr/bin/updatectl" --version
 "$out/usr/lib/systemd/systemd-sysupdated" --version
 for f in "$out/usr/bin/updatectl" "$out/usr/lib/systemd/systemd-sysupdated"; do
