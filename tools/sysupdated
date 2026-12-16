@@ -16,7 +16,7 @@ cd /tmp/source
 apt-get source "systemd=$version"
 cd systemd-*/
 sed -i 's/-Dsysupdate=enabled$/-Dsysupdate=enabled -Dsysupdated=enabled/' debian/rules
-debian/rules override_dh_auto_configure
+DEB_BUILD_PROFILES="nocheck nodoc noinsttest" debian/rules override_dh_auto_configure
 obj=obj-$(dpkg-architecture -qDEB_HOST_GNU_TYPE)
 ninja -C "$obj" -j3 updatectl systemd-sysupdated
 install -Ds "$obj/updatectl" "$out/usr/bin/updatectl"
