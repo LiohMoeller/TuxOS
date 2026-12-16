@@ -117,14 +117,10 @@ The procedural parts (stars, glows, band, orbits, belt) are original work
 drawn by build_solar_system.py for this set; they contain no third-party
 art.
 
-
-Installer icon: Tux portrait adapted from https://commons.wikimedia.org/wiki/File:Tux.svg
-Original Tux by Larry Ewing (lewing@isc.tamu.edu), created with The GIMP.
-Vector artwork by Simon Budig and Garrett LeSage.
-
-Source: LiohMoeller/Tuxphone-Installer 958d44eea0029ee3e5a95129bdba29a6e6c63d57, tuxphone/icons/saturn.svg
 TuxOS ships the Tuxphone composition as a losslessly rotated JPEG, 2280 by 1080 pixels.
 
-Desktop icon: https://commons.wikimedia.org/wiki/File:Tux.svg
-Original by Larry Ewing (lewing@isc.tamu.edu) using The GIMP.
-Vector versions by Simon Budig and Garrett LeSage.
+Desktop and installer icons (branding/icons): TuxOS monitor artwork generated
+with OpenAI image generation using the Tuxphone icon as a reference.
+Original Tux by Larry Ewing (lewing@isc.tamu.edu), created with The GIMP.
+Tux vector versions by Simon Budig and Garrett LeSage.
+Reference: https://github.com/LiohMoeller/Tuxphone/blob/main/website/icon.png
