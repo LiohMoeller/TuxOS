@@ -43,6 +43,8 @@ Für einen Rückweg ist die Auswahl des vorigen Kernel-Eintrags im systemd-boot-
 
 ## Hardware und Sicherheit
 
+[Testergebnisse und Aufnahmen aus QEMU](docs/validation.md)
+
 Intel und AMD, Mesa, freie NVIDIA-Treiber, WLAN- und Bluetooth-Firmware, PipeWire, CUPS, Scanner und fwupd sind in der Paketauswahl berücksichtigt. Tests auf echten Geräten stehen aus. Prüfe besonders Suspend, Akkulaufzeit, externe Bildschirme, Audio, WLAN, Touchpad und Firmware. Proprietäre NVIDIA-Kernelmodule sind nicht integriert. Eine spätere Integration braucht pro Kernel gebaute, geprüfte und signierte Module.
 
 Lies das [Sicherheitsmodell](docs/security.md) zu unverschlüsselten Systemdaten, Schlüsseln und Secure Boot sowie die [Architekturentscheidungen](docs/architecture.md). Die [Bauanleitung](docs/build.md) beschreibt Tests, CI und Prüfsummen.
