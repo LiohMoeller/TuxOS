@@ -1,0 +1,35 @@
+# Build und Tests
+
+Verwende eine isolierte, leere AMD64-Build-VM mit KVM, mindestens 8 GiB RAM und 40 GiB freiem Platz. Die Docker-Option --privileged gibt dem Image-Build umfassende Rechte auf der Build-VM. Nutze dafür ausschliesslich geprüften Code. Übernimm keine fremden Caches oder Signierschlüssel.
+
+```sh
+git clone https://github.com/LiohMoeller/TuxOS.git
+cd TuxOS
+python3 -m unittest discover -v
+docker run --rm -v "$PWD/tools:/tests:ro" debian:sid bash /tests/transfer-test
+docker run --rm -v "$PWD:/src" -w /src debian:sid bash tools/sysupdated
+docker run --rm --privileged -e TUXOS_VM_TEST=1 -v "$PWD:/src" -w /src debian:sid bash scripts/build
+python3 tests/boot.py
+```
+
+Für den letzten Schritt müssen qemu-system-x86, OVMF mit 4-MiB-Firmware und der Zugriff auf /dev/kvm vorhanden sein. Der Test erzeugt seine virtuelle Platte im temporären Verzeichnis und verwirft sie beim Beenden. Die Kennung TUXOSTEST ist ausschliesslich für diese Datei reserviert. Ohne TUXOS_VM_TEST fehlt die Teststeuerung des Assistenten.
+
+## Integrität
+
+```sh
+cd dist
+pub=$(mktemp)
+trap 'rm -f "$pub"' EXIT
+openssl x509 -in test.pem -fingerprint -sha256 -noout
+openssl x509 -in test.pem -pubkey -noout > "$pub"
+openssl dgst -sha256 -verify "$pub" -signature SHA256SUMS.sig SHA256SUMS
+sha256sum --strict -c SHA256SUMS
+```
+
+Prüfe den Fingerabdruck unabhängig vom Download. Der Testschlüssel bescheinigt nur die Konsistenz des betreffenden Builds. Das Verzeichnis work/ota enthält Systemimage, Hashbaum, UKI, SHA256SUMS und dessen OpenPGP-Signatur. Prüfen mit `gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS` aus dem Projektverzeichnis.
+
+## CI
+
+Der Hauptworkflow läuft montags um 04.15 UTC und auf manuellen Aufruf. Push-Builds können den am selben UTC-Tag gebauten, unveränderten mkosi-Verzeichnisbaum verwenden. Die Signierschlüssel entstehen erst danach. Ein frischer Clone ohne Cache ist der Referenzbuild. Die Pakete kommen aus dem rollenden Sid-Archiv. Mit dem Versionsstempel allein ist ein Image nicht bitgenau rekonstruierbar.
+
+Die Jobs für die Kirigami-Oberfläche, den signierten Transfer und die systemd-Erweiterung sind getrennt. Die VM muss die ISO aus demselben Build starten. Die Workflows besitzen nur Lesezugriff auf den Quellcode. Ein erfolgreiches CI-Artefakt ist noch keine Freigabe. Für grosse ISOs ist ein einzelnes Release-Asset nur unterhalb von 2 GiB geeignet. Bei Überschreitung bleibt eine Freigabe bis zur Bereitstellung eines geprüften Downloadziels gesperrt.
