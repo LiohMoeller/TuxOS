@@ -5,10 +5,10 @@ import org.kde.kirigami as K
 
 K.ApplicationWindow {
     id: win
-    width: Math.min(820, Screen.width)
-    height: Math.min(625, Screen.height)
-    minimumWidth: 420
-    minimumHeight: 380
+    width: Math.min(1060, Screen.width)
+    height: Math.min(680, Screen.height)
+    minimumWidth: 640
+    minimumHeight: 450
     property int lang: initialLanguage
     property int pageNo: 0
     property var words: catalog[lang]
@@ -73,8 +73,81 @@ K.ApplicationWindow {
         implicitContentWidthPolicy: C.ComboBox.ContentItemImplicitWidth
     }
     onPageNoChanged: if (pageNo===1 && !Qt.application.arguments.includes("--smoke")) keyboardOK=bridge.keyboard(keys.currentText)
-    pageStack.initialPage: K.ScrollablePage {
-        title: "TuxOS   /   " + (pageNo+1) + " · 8"
+    pageStack.initialPage: K.Page {
+        padding: 0
+        RowLayout {
+            anchors.fill: parent
+            spacing: 0
+            Rectangle {
+                Layout.preferredWidth: Math.min(290, Math.max(210, win.width * 0.29))
+                Layout.fillHeight: true
+                color: "#090e1a"
+                clip: true
+                Image {
+                    anchors.fill: parent
+                    source: "file:///usr/share/tuxos/space.jpg"
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    opacity: 0.65
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: "#55091325" }
+                        GradientStop { position: 0.55; color: "#99090e1a" }
+                        GradientStop { position: 1.0; color: "#f5090e1a" }
+                    }
+                }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: K.Units.largeSpacing * 2
+                    spacing: K.Units.largeSpacing * 2
+                    C.Label {
+                        text: "TUXOS"
+                        color: "white"
+                        font.bold: true
+                        font.letterSpacing: 5
+                        font.pointSize: K.Theme.defaultFont.pointSize + 2
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                    }
+                    Item { Layout.fillHeight: true }
+                    Repeater {
+                        model: 8
+                        delegate: RowLayout {
+                            required property int index
+                            Layout.fillWidth: true
+                            spacing: K.Units.smallSpacing
+                            Rectangle {
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
+                                radius: 14
+                                color: index === win.pageNo ? "#ffca77" : "transparent"
+                                border.color: index <= win.pageNo ? "#ffca77" : "#7085a3"
+                                C.Label {
+                                    anchors.centerIn: parent
+                                    text: index < win.pageNo ? "✓" : String(index + 1)
+                                    font.bold: index === win.pageNo
+                                    color: index === win.pageNo ? "#281b0b" :
+                                           index < win.pageNo ? "#ffca77" : "#bbc7d9"
+                                }
+                            }
+                            C.Label {
+                                Layout.fillWidth: true
+                                text: words[index]
+                                wrapMode: Text.Wrap
+                                color: index === win.pageNo ? "white" : "#bbc7d9"
+                                font.bold: index === win.pageNo
+                            }
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                }
+            }
+            K.ScrollablePage {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                title: "TuxOS   /   " + (pageNo+1) + " · 8"
         ColumnLayout {
             anchors.leftMargin: K.Units.largeSpacing
             anchors.rightMargin: K.Units.largeSpacing
@@ -182,6 +255,8 @@ K.ApplicationWindow {
                     onClicked:next()
                 }
             }
+        }
+              }
         }
     }
 }
