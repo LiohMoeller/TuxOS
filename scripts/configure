@@ -20,7 +20,6 @@ for size in 16 22 24 32 48 64 96 128 256 512 1024; do
     
 done
 install -Dm644 branding/icons/256x256/tuxos.png "$root/usr/share/pixmaps/tuxos.png"
-install -Dm644 branding/tuxos.svg "$root/usr/share/icons/hicolor/scalable/apps/tuxos.svg"
 
 fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha4/tuxupdate_0.1.0.alpha4_amd64.deb 5aede8946449b2df60e1cfead7a11f4082580622f0e3455b637b5a4141e86a7c "$root/tmp/tuxupdate.deb"
 mkdir -p "$root/usr/lib/sysupdate.d" "$root/var/lib/tuxos/inbox"
