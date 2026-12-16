@@ -6,6 +6,7 @@ from model import LANGUAGES, REGIONS, LAYOUTS, validate
 from PyQt6.QtCore import QMetaObject, Q_ARG, Qt, QObject, pyqtSlot, pyqtSignal, QLocale, QProcess, QUrl, QTimer
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
+from PyQt6.QtQuick import QQuickItem
 from PyQt6.QtQml import QQmlApplicationEngine
 
 class Controller(QObject):
@@ -116,6 +117,21 @@ def launch():
                             app.exit(2)
                             return
             try:
+                window.setProperty("pageNo",4)
+                app.processEvents()
+                password=window.findChild(QQuickItem,"pass")
+                password.forceActiveFocus()
+                app.processEvents()
+                if not password.hasActiveFocus() or not window.property("protectedInputs"):
+                    raise RuntimeError("password input unavailable or unmasked")
+                window.setProperty("pageNo",5)
+                app.processEvents()
+                approve=window.findChild(QQuickItem,"erase")
+                if approve.property("checked") or window.findChild(QQuickItem,"drives").property("currentIndex")!=-1:
+                    raise RuntimeError("automatic selection")
+                QMetaObject.invokeMethod(window,"next",Qt.ConnectionType.DirectConnection)
+                if window.property("pageNo")!=5 or controller.process.state()!=QProcess.ProcessState.NotRunning:
+                    raise RuntimeError("Consent bypass")
                 combo=window.findChild(QObject,"layouts")
                 for key in ("ch","ch(fr)"):
                     QMetaObject.invokeMethod(window,"selectLayout",Qt.ConnectionType.DirectConnection,

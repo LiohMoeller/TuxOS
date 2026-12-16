@@ -17,6 +17,7 @@ K.ApplicationWindow {
     property bool manual: false
     property bool keyboardOK: true
     property int stageNo: 0
+    readonly property bool protectedInputs: pass.echoMode===TextInput.Password && repeatPass.echoMode===TextInput.Password
     property string issue: ""
     property var chosen: drives.currentIndex < 0 ? null : inventory.disks[drives.currentIndex]
     property var request: ({user:user.text, name:full.text, host:host.text, password:pass.text,
