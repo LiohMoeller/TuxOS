@@ -39,8 +39,9 @@ xorriso -indev "$iso" -report_el_torito plain -report_system_area plain
 openssl x509 -in dist/test.pem -noout -fingerprint -sha256
 gpg --batch --with-colons --fingerprint | awk -F: '$1=="fpr"{print $10}' >dist/update.fingerprint
 stat -c '%n %s bytes' "$iso"
-(cd dist && sha256sum * | tee SHA256SUMS)
+(cd dist && sha256sum TuxOS-*.iso build.json changes.txt commit.txt packages.tsv test.pem update.fingerprint | tee SHA256SUMS)
 openssl dgst -sha256 -sign "$keys/key" -out dist/SHA256SUMS.sig dist/SHA256SUMS
+tools/verify-media dist "$(openssl x509 -in dist/test.pem -noout -fingerprint -sha256 | cut -d= -f2)"
 # Preserve one copy of the compressed system for all three delivery paths.
 mkdir -p work/ota
 ln "$base" "work/ota/tuxos_$VERSION.usr.raw"
@@ -50,3 +51,5 @@ ln work/iso/tuxos.efi "work/ota/tuxos_$VERSION.efi"
 gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS
 (cd work/ota && sha256sum --strict -c SHA256SUMS)
 if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then source tests/second-image; fi
+
+chmod 0644 work/update-key.gpg work/ota/tuxos_* work/ota/SHA256SUMS work/ota/SHA256SUMS.gpg

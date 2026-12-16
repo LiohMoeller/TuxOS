@@ -110,7 +110,19 @@ with tempfile.TemporaryDirectory() as tmp:
             press("ret")
             wait_for("UNLOCKED",160,attempt)
             qmp("screendump",filename=str((out/f"installed-{attempt}.ppm").absolute()))
+            if attempt == 1:
+                for app in ("tuxupdate", "plasma-discover"):
+                    wait_for("APP_"+app,90)
+                    qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
             wait_for(result,600)
+            if attempt == 1:
+                wait_for("LOCKED",110)
+        for marker in ("REJECTED","STAGED","LOCKED","UPDATED","ROLLED_BACK"):
+            if "QA_"+marker not in serial.read_text(errors="replace"):
+                raise RuntimeError("Missing evidence for "+marker)
+        for line in serial.read_text(errors="replace").splitlines():
+            if line.startswith("QA_") or "status:      verified" in line:
+                print(line)
     finally:
         proc.terminate()
         proc.wait(15)
