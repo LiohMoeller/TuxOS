@@ -2,14 +2,21 @@
 
 **Dein Computer. Mit Linux.**
 
-[Deutsch](README.md) · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
+[Deutsch](README.md) · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · [Português](README.pt-BR.md) · [日本語](README.ja.md)
 
-TuxOS ist ein Desktop für PCs und Notebooks mit Debian Sid, KDE Plasma 6 und Wayland. Das Projekt teilt das Updateprogramm und technische Grundlagen mit Tuxphone. Es läuft unabhängig vom Smartphone. Für die Installation sind weder ein Onlinekonto noch ein Cloud-Dienst vorgesehen.
+TuxOS ist ein modernes Linux-Betriebssystem für PCs und Notebooks (AMD64). Es verbindet die Aktualität von Debian Sid mit KDE Plasma 6 und Wayland. Das schreibgeschützte Basissystem wird mit dm-verity auf Integrität geprüft. Anwendungen installierst du über Discover als Flatpak, Systemupdates übernimmt Tuxupdate. TuxOS ist das Desktop-Pendant zu Tuxphone: Beide Projekte teilen technische Grundlagen. Ein Smartphone, ein Onlinekonto oder ein Cloud-Dienst sind nicht erforderlich.
 
-![TuxOS · QEMU · 20261216134600](docs/screenshots/TuxOS-20261216134600-de.png)
+> **Entwicklungsstand:** Technische Alpha: Live-Start, Installation, Neustart, Anmeldung, Discover, Update und Rückkehr zum vorigen Systemstand wurden in QEMU erfolgreich geprüft. Es gibt noch keine freigegebene ISO. Der Installer akzeptiert nur die dedizierte QEMU-Testplatte; der produktive Updatekanal und echte Hardware sind noch nicht freigegeben. Verwende die Images nicht auf einem Arbeitsrechner. [Testergebnisse](https://github.com/LiohMoeller/TuxOS/actions/runs/49836977307) · [Quellcode](https://github.com/LiohMoeller/TuxOS)
 
-> **Entwicklungsstand**
-> Es gibt noch kein freigegebenes Installationsmedium. Die [Builds](https://github.com/LiohMoeller/TuxOS/actions) dienen der Entwicklung. Der Installer akzeptiert zurzeit ausschliesslich die dafür eingerichtete virtuelle Testplatte. Verwende die Images nicht auf einem Arbeitsrechner.
+[Projektwebsite](https://liohmoeller.github.io/TuxOS/de/) · [Testergebnisse / QEMU](docs/validation.md)
+
+## Echte Aufnahmen aus QEMU
+
+![Früherer Installer · Willkommensseite](docs/screenshots/TuxOS-20261216134600-de.png)
+
+*Die Aufnahmen zeigen einen früheren Entwicklungsstand, noch nicht das neue Installer-Design.*
+
+[Früherer Installer · Installation abgeschlossen](docs/screenshots/TuxOS-20261216140152-installed.png) · [Plasma-Anmeldung nach Start von der virtuellen SSD](docs/screenshots/TuxOS-20261216144024-greeter.png)
 
 ## Ausprobieren und installieren
 
@@ -52,3 +59,7 @@ Lies das [Sicherheitsmodell](docs/security.md) zu unverschlüsselten Systemdaten
 ## Lizenz
 
 Eigener TuxOS-Code steht unter [GPL-3.0-or-later](LICENSE). Die Lizenzangaben der mitgelieferten Pakete und übernommenen Komponenten bleiben gültig. Das Weltraumbild stammt aus VibeOS über Tuxphone mit Aufnahmen der NASA. Tux wurde von Larry Ewing mit GIMP erstellt. Einzelheiten und weitere Urheber stehen in den [Bildnachweisen](branding/CREDITS).
+
+## Weitere Projekte
+
+[Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate) · [Mitmachen](https://github.com/LiohMoeller/TuxOS/issues)

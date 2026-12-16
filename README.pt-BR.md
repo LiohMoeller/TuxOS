@@ -2,11 +2,21 @@
 
 **Seu computador. Com Linux.**
 
-O TuxOS reúne Debian Sid, Plasma 6 e Wayland em PCs AMD64. Compartilha o Tuxupdate com o Tuxphone. A instalação dispensa celular, conta on-line e serviços em nuvem.
+[Deutsch](README.md) · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · [Português](README.pt-BR.md) · [日本語](README.ja.md)
 
-![TuxOS · QEMU · 20261216134600](docs/screenshots/TuxOS-20261216134600-pt-BR.png)
+O TuxOS é um sistema operacional Linux moderno para PCs e notebooks AMD64. Combina a atualidade do Debian Sid com KDE Plasma 6 e Wayland. O dm-verity verifica a integridade do sistema base somente para leitura. Instale aplicativos Flatpak pelo Discover; o Tuxupdate gerencia atualizações do sistema. O TuxOS é o projeto irmão do Tuxphone para computadores e compartilha suas bases técnicas. Não precisa de celular, conta on-line ou nuvem.
 
-> Em desenvolvimento. Ainda não há ISO aprovada. Os [resultados de testes](https://github.com/LiohMoeller/TuxOS/actions) são temporários. O instalador aceita apenas o disco de teste dedicado do QEMU.
+> **Estado do desenvolvimento:** Alfa técnica: inicialização live, instalação, reinício, login, Discover, atualização e retorno à versão anterior foram testados com sucesso no QEMU. Ainda não há ISO aprovada. O instalador aceita apenas o disco de teste dedicado; o canal de produção e equipamentos físicos não foram validados. Não use essas imagens em um computador de trabalho. [Resultados dos testes](https://github.com/LiohMoeller/TuxOS/actions/runs/49836977307) · [Código-fonte](https://github.com/LiohMoeller/TuxOS)
+
+[Site do projeto](https://liohmoeller.github.io/TuxOS/pt/) · [Resultados dos testes / QEMU](docs/validation.md)
+
+## Capturas reais do QEMU
+
+![Instalador anterior · Boas-vindas](docs/screenshots/TuxOS-20261216134600-pt-BR.png)
+
+*As capturas mostram uma etapa anterior do desenvolvimento, não o novo instalador.*
+
+[Instalador anterior · Instalação concluída](docs/screenshots/TuxOS-20261216140152-installed.png) · [Login do Plasma após iniciar pelo SSD virtual](docs/screenshots/TuxOS-20261216144024-greeter.png)
 
 ## Instalação
 
@@ -29,3 +39,7 @@ Use o Tuxupdate e evite atualizar o sistema com apt. Dois espaços recebem /usr 
 Intel, AMD, Mesa, drivers livres NVIDIA, Wi-Fi, áudio e impressão exigem testes em equipamentos reais. Não há módulos proprietários NVIDIA. As chaves Secure Boot de fábrica não reconhecem o certificado de teste. Consulte [segurança](docs/security.md) para dados fora da pasta pessoal, [arquitetura](docs/architecture.md) e [compilação e testes de segunda-feira](docs/build.md).
 
 Código original sob [GPL-3.0-or-later](LICENSE). As licenças de terceiros permanecem válidas. [Créditos](branding/CREDITS) para NASA, VibeOS e Tux de Larry Ewing.
+
+## Projetos relacionados
+
+[Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate) · [Contribuir](https://github.com/LiohMoeller/TuxOS/issues)

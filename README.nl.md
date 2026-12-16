@@ -2,11 +2,21 @@
 
 **Je computer. Met Linux.**
 
-TuxOS combineert Debian Sid, Plasma 6 en Wayland op AMD64-pc’s. Het deelt Tuxupdate met Tuxphone. Voor de installatie zijn geen telefoon, online account of clouddienst nodig.
+[Deutsch](README.md) · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · [Português](README.pt-BR.md) · [日本語](README.ja.md)
 
-![TuxOS · QEMU · 20261216134600](docs/screenshots/TuxOS-20261216134600-nl.png)
+TuxOS is een modern Linux-besturingssysteem voor AMD64-pc’s en laptops. Het combineert de actualiteit van Debian Sid met KDE Plasma 6 en Wayland. dm-verity controleert de integriteit van het alleen-lezen basissysteem. Installeer Flatpak-apps via Discover; Tuxupdate beheert systeemupdates. TuxOS is de desktoptegenhanger van Tuxphone en deelt de technische basis. Een telefoon, online account of clouddienst is niet nodig.
 
-> In ontwikkeling. Er is nog geen goedgekeurde ISO. De [testresultaten](https://github.com/LiohMoeller/TuxOS/actions) zijn tijdelijk. Alleen de speciale testschijf in QEMU wordt aanvaard.
+> **Ontwikkelingsstatus:** Technische alfa: live opstarten, installatie, herstart, aanmelden, Discover, update en terugkeer naar de vorige versie zijn succesvol getest in QEMU. Er is nog geen goedgekeurde ISO. Het installatieprogramma accepteert alleen de speciale testschijf; het productiekanaal en fysieke hardware zijn niet gevalideerd. Gebruik deze images niet op een werkcomputer. [Testresultaten](https://github.com/LiohMoeller/TuxOS/actions/runs/49836977307) · [Broncode](https://github.com/LiohMoeller/TuxOS)
+
+[Projectwebsite](https://liohmoeller.github.io/TuxOS/nl/) · [Testresultaten / QEMU](docs/validation.md)
+
+## Echte QEMU-schermafbeeldingen
+
+![Eerder installatieprogramma · Welkom](docs/screenshots/TuxOS-20261216134600-nl.png)
+
+*De afbeeldingen tonen een eerdere ontwikkelingsfase, niet het vernieuwde installatieprogramma.*
+
+[Eerder installatieprogramma · Installatie voltooid](docs/screenshots/TuxOS-20261216140152-installed.png) · [Plasma-aanmelding na starten vanaf de virtuele SSD](docs/screenshots/TuxOS-20261216144024-greeter.png)
 
 ## Installatie
 
@@ -29,3 +39,7 @@ Gebruik Tuxupdate voor het systeem en vermijd apt-upgrades. Twee plaatsen bevatt
 Intel, AMD, Mesa, vrije NVIDIA-stuurprogramma’s, wifi, audio en printers vereisen praktijktests. Gesloten NVIDIA-modules ontbreken. De Secure Boot-fabriekssleutels vertrouwen het testcertificaat niet. Zie [beveiliging](docs/security.md) voor gegevens buiten je thuismap, [architectuur](docs/architecture.md) en [lokale builds en maandagtests](docs/build.md).
 
 Eigen code valt onder [GPL-3.0-or-later](LICENSE). Licenties van derden blijven gelden. [Bronvermelding](branding/CREDITS) voor NASA, VibeOS en Tux van Larry Ewing.
+
+## Verwante projecten
+
+[Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate) · [Bijdragen](https://github.com/LiohMoeller/TuxOS/issues)
