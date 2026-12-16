@@ -4,7 +4,7 @@ set -euo pipefail
 test -f /.dockerenv
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y --no-install-recommends systemd-container gnupg gpgv squashfs-tools xz-utils python3
+apt-get install -y --no-install-recommends systemd-container gnupg gpgv libcurl4t64 squashfs-tools xz-utils python3
 export GNUPGHOME=$(mktemp -d)
 trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
 gpg --batch --passphrase '' --quick-gen-key "TuxOS CI" ed25519 sign 1d
