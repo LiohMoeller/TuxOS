@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+export LC_ALL=C
+root=$PWD/work/desktop
+mkdir -p dist work/iso/live work/esp/EFI/{BOOT,Linux} work/esp/loader
+chroot "$root" dpkg-query -W >dist/packages.tsv
+base=work/iso/live/filesystem.squashfs
+mksquashfs "$root" "$base" -noappend -no-progress -comp zstd -b 1M -Xcompression-level 12 -mem 1400M -wildcards -e "boot/*"
+veritysetup format "$base" "$base.verity" --root-hash-file=work/hash
+hash=$(cat work/hash)
+veritysetup verify "$base" "$base.verity" "$hash"
+# Test-only trust anchor. Never export private material from this container.
+keys=$(mktemp -d /run/tuxos.XXXXXXXX)
+trap 'rm -rf "$keys"' EXIT
+openssl req -new -x509 -newkey rsa:3072 -nodes -days 3 -subj "/CN=TuxOS CI $VERSION/" -keyout "$keys/key" -out dist/test.pem
+kernel=$(ls "$root"/boot/vmlinuz-* | sort -V | tail -1)
+uki() {
+    ukify build --linux="$kernel" --initrd="$root/boot/tuxos.img" --cmdline="$1" --os-release="@$root/usr/lib/os-release" \
+        --secureboot-private-key="$keys/key" --secureboot-certificate=dist/test.pem --output="$2"
+    sbverify --cert dist/test.pem "$2"
+}
+uki "root=LABEL=TUXOS_ROOT rw rootwait tuxos.slot=$VERSION tuxos.hash=$hash splash" work/iso/tuxos.efi
+uki "boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart splash" work/esp/EFI/Linux/tuxos-live.efi
+sbsign --key "$keys/key" --cert dist/test.pem --output work/iso/bootx64.efi /usr/lib/systemd/boot/efi/systemd-bootx64.efi
+cp work/iso/bootx64.efi work/esp/EFI/BOOT/BOOTX64.EFI
+sbverify --cert dist/test.pem work/iso/bootx64.efi
+printf 'timeout 3\neditor no\n' > work/esp/loader/loader.conf
+truncate -s "$(( $(du -sm work/esp | cut -f1) + 64 ))M" work/esp.img
+mkfs.vfat -F32 work/esp.img
+mcopy -si work/esp.img work/esp/* ::
+cp work/version work/hash dist/test.pem work/iso/
+(cd work/iso && sha256sum version hash tuxos.efi bootx64.efi live/* >SHA256SUMS)
+openssl dgst -sha256 -sign "$keys/key" -out work/iso/SHA256SUMS.sig work/iso/SHA256SUMS
+iso=dist/TuxOS-$VERSION.iso
+xorriso -as mkisofs -iso-level 3 -r -V TUXOS -o "$iso" \
+    -append_partition 2 0xef work/esp.img -appended_part_as_gpt \
+    -e '--interval:appended_partition_2:all::' -no-emul-boot work/iso
+xorriso -indev "$iso" -report_el_torito plain -report_system_area plain
+stat -c '%n %s bytes' "$iso"
+(cd dist && sha256sum * >SHA256SUMS)
+openssl dgst -sha256 -sign "$keys/key" -out dist/SHA256SUMS.sig dist/SHA256SUMS

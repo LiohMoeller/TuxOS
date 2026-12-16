@@ -1,0 +1,26 @@
+#!/bin/sh
+case "${1:-}" in prereqs) exit 0;; esac
+. /scripts/functions
+base=/run/live/rootfs/filesystem.squashfs
+grep -q "^/dev/mapper/.* $base " /proc/mounts || grep -q "^/dev/dm-.* $base " /proc/mounts || panic "No verified TuxOS base"
+mkdir -p "$rootmnt/opt"
+cp -a /tuxos-installer "$rootmnt/opt/installer" || panic "Installer missing"
+chroot "$rootmnt" /bin/sh -e <<'LIVE' || panic "Cannot prepare live session"
+useradd -m -d /var/lib/tuxos-live -s /bin/bash live
+mkdir -p /var/lib/tuxos-live/Desktop
+printf '\n[Autologin]\nUser=live\nSession=plasma.desktop\n' >>/etc/plasmalogin.conf
+if test -f /opt/installer/install.desktop; then
+    install -m755 /opt/installer/install.desktop /var/lib/tuxos-live/Desktop/
+    install -m644 /opt/installer/install.desktop /usr/share/applications/
+    install -m644 /opt/installer/*.policy /usr/share/polkit-1/actions/
+fi
+mkdir -p /etc/systemd/system/graphical.target.wants
+cat >/etc/systemd/system/tuxos-live-probe.service <<PROBE
+[Service]
+ExecStart=/bin/sh /opt/installer/probe
+StandardOutput=tty
+TTYPath=/dev/ttyS0
+PROBE
+ln -s ../tuxos-live-probe.service /etc/systemd/system/graphical.target.wants/tuxos-live-probe.service
+chown -R live:live /var/lib/tuxos-live
+LIVE

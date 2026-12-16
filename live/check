@@ -1,0 +1,5 @@
+#!/bin/sh
+case "${1:-}" in prereqs) exit 0;; esac
+. /scripts/functions
+[ "$image" = /run/live/medium/live/filesystem.squashfs ] && [ -f "$image.verity" ] || panic "Unexpected TuxOS image"
+mount --version | grep -q verity || panic "Missing libmount verity"

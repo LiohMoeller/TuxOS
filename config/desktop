@@ -1,0 +1,81 @@
+export DEBIAN_FRONTEND=noninteractive
+dpkg -i /tmp/tuxupdate.deb
+rm /tmp/tuxupdate.deb
+cat >/usr/lib/os-release <<OS
+NAME=TuxOS
+PRETTY_NAME="TuxOS $1"
+ID=tuxos
+ID_LIKE=debian
+VERSION_ID=$1
+IMAGE_ID=tuxos
+IMAGE_VERSION=$1
+LOGO=tuxos
+HOME_URL="https://github.com/LiohMoeller/TuxOS"
+OS
+ln -sf ../usr/lib/os-release /etc/os-release
+for locale in de_DE de_CH de_AT en_US en_GB fr_FR fr_CH it_IT it_CH es_ES nl_NL pt_BR ja_JP; do
+    echo "$locale.UTF-8 UTF-8"
+done >/etc/locale.gen
+locale-gen
+echo LANG=en_US.UTF-8 >/etc/default/locale
+cp /etc/default/locale /etc/locale.conf
+echo tuxos >/etc/hostname
+echo '127.0.1.1 tuxos' >>/etc/hosts
+pam-auth-update --enable systemd-homed --force
+for stack in auth account session password; do grep pam_systemd_home "/etc/pam.d/common-$stack"; done
+sed 's/user_readenv=1/user_readenv=0/' /usr/lib/pam.d/plasmalogin >/etc/pam.d/plasmalogin
+passwd -l root
+mkdir -p /etc/systemd/{journald.conf.d,coredump.conf.d,sleep.conf.d,system.conf.d} /etc/xdg/autostart
+printf '[Journal]\nStorage=volatile\nRuntimeMaxUse=32M\nForwardToSyslog=no\n' >/etc/systemd/journald.conf.d/desktop.conf
+printf '[Coredump]\nStorage=none\nProcessSizeMax=0\n' >/etc/systemd/coredump.conf.d/desktop.conf
+printf '[Manager]\nDefaultLimitCORE=0:0\n' >/etc/systemd/system.conf.d/desktop.conf
+printf '[Sleep]\nAllowHibernation=no\nAllowHybridSleep=no\nAllowSuspendThenHibernate=no\n' >/etc/systemd/sleep.conf.d/desktop.conf
+printf '[zram0]\nzram-size = min(ram / 2, 8192)\n' >/etc/systemd/zram-generator.conf
+printf 'tmpfs /tmp tmpfs mode=1777,nosuid,nodev 0 0\ntmpfs /var/tmp tmpfs mode=1777,nosuid,nodev 0 0\n' >/etc/fstab
+printf '\nPreserveJobHistory No\nPreserveJobFiles No\n' >>/etc/cups/cupsd.conf
+systemctl mask apt-daily.timer apt-daily-upgrade.timer packagekit.service packagekit-offline-update.service ssh.service ssh.socket systemd-hibernate.service systemd-sysupdate.timer
+systemctl enable plasmalogin.service NetworkManager.service systemd-homed.service
+systemctl set-default graphical.target
+rm /usr/lib/x86_64-linux-gnu/qt6/plugins/discover/packagekit-backend.so
+find /usr/lib -iname '*packagekit*notifier*.so' -print -delete
+cat >/etc/xdg/autostart/tuxos-flathub.desktop <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Flathub
+Exec=/usr/bin/python3 /usr/lib/tuxos/flathub.py
+OnlyShowIn=KDE;
+DESKTOP
+cat >/etc/xdg/kdeglobals <<KDE
+[General]
+ColorScheme=BreezeDark
+[Icons]
+Theme=breeze-dark
+[KDE]
+LookAndFeelPackage=org.kde.breezedark.desktop
+KDE
+printf '[Theme]\nname=breeze-dark\n' >/etc/xdg/plasmarc
+printf '[Greeter][Wallpaper][org.kde.image][General]\nImage=file:///usr/share/tuxos/space.jpg\n' >/etc/xdg/kscreenlockerrc
+cat >>/etc/plasmalogin.conf <<KDE
+[Greeter]
+WallpaperPluginId=org.kde.image
+[Greeter][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/tuxos/space.jpg
+KDE
+mkdir -p /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates
+cat >/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/tuxos-wallpaper.js <<JS
+desktops().forEach(function(d) {
+    d.wallpaperPlugin = "org.kde.image";
+    d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+    d.writeConfig("Image", "file:///usr/share/tuxos/space.jpg");
+});
+JS
+ls /usr/share/wayland-sessions
+echo COMPRESS=zstd >/etc/initramfs-tools/conf.d/compress
+kver=$(basename "$(ls -d /usr/lib/modules/*-amd64 | sort -V | tail -1)")
+mkinitramfs -o /boot/tuxos.img "$kver"
+rm -rf /tmp/installer
+rm -f /etc/ssh/ssh_host_* /var/lib/systemd/random-seed /var/lib/dbus/machine-id
+: >/etc/machine-id
+ln -s /etc/machine-id /var/lib/dbus/machine-id
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /var/log/*
+test ! -e /var/lib/systemd/home/local.private

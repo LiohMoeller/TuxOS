@@ -1,0 +1,12 @@
+for n in $(seq 1 90); do
+    if pgrep -u live -x plasmashell && pgrep -u live -x kwin_wayland &&
+        test -S /run/user/$(id -u live)/wayland-0 &&
+        ip route show default | grep -q default && systemctl is-active plasmalogin; then
+        echo TUXOS_PLASMA_READY
+        exit 0
+    fi
+    sleep 2
+done
+systemctl --failed
+journalctl -b -u plasmalogin -n 20 --no-pager
+exit 1
