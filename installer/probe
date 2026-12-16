@@ -1,3 +1,5 @@
+echo QA_LIVE_BOOT
+
 for n in $(seq 1 90); do
     if pgrep -u live -x plasmashell && pgrep -u live -x kwin_wayland &&
         test -S /run/user/$(id -u live)/wayland-0 &&
@@ -5,6 +7,7 @@ for n in $(seq 1 90); do
         echo TUXOS_PLASMA_READY
         break
     fi
+    if test "$n" = 25; then ls -l /run/user/$(id -u live)/wayland-*; ip route; systemctl is-active plasmalogin; fi
     sleep 2
 done
 systemctl --failed

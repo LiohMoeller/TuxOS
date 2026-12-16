@@ -21,7 +21,7 @@ cat >/etc/systemd/system/tuxos-live-probe.service <<PROBE
 [Service]
 ExecStart=/bin/sh /opt/installer/probe
 StandardOutput=tty
-TTYPath=/dev/ttyS0
+TTYPath=/dev/ttyS1
 PROBE
 ln -s ../tuxos-live-probe.service /etc/systemd/system/graphical.target.wants/tuxos-live-probe.service
 if test -e /opt/installer/guest.py && test -e /opt/installer/ci; then

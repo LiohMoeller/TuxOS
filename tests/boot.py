@@ -13,10 +13,11 @@ with tempfile.TemporaryDirectory() as tmp:
     mon = tmp + "/qmp"
     serial = out/"serial.txt"
     serial.touch()
-    proc = subprocess.Popen(["qemu-system-x86_64","-machine","q35,accel=kvm","-cpu","host",
+    command = ["qemu-system-x86_64","-machine","q35,accel=kvm","-cpu","host",
         "-smbios","type=1,manufacturer=QEMU,product=TUXOS-CI","-m","6144","-smp","2","-display","none","-vga","virtio","-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd","-drive","if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd",
         "-nic","user,model=virtio-net-pci","-drive",f"file={disk},format=raw,if=none,id=ssd","-device","virtio-blk-pci,drive=ssd,serial=TUXOSTEST",
-        "-cdrom",str(iso),"-boot","once=d","-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"])
+        "-cdrom",str(iso),"-boot","once=d","-serial","file:"+str(out/"kernel.txt"),"-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"]
+    proc = subprocess.Popen(command)
     try:
         for _ in range(40):
             if Path(mon).exists(): break
@@ -33,12 +34,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 if "return" in msg: return msg["return"]
                 if "error" in msg: raise RuntimeError(msg)
         qmp("qmp_capabilities")
-        for n in range(240):
+        for n in range(150):
             if proc.poll() is not None: raise RuntimeError("VM exited")
-            if "Start PXE" in serial.read_text(errors="replace"):
+            if "Start PXE" in (out/"kernel.txt").read_text(errors="replace"):
                 qmp("screendump",filename=str((out/"firmware.ppm").absolute()))
                 raise RuntimeError("UEFI fell through to PXE")
-            if n in (15,55,120,239):
+            if n in (15,55,120,149):
                 qmp("screendump",filename=str((out/f"boot-{n}.ppm").absolute()))
             if "TUXOS_PLASMA_READY" in serial.read_text(errors="replace"):
                 qmp("screendump",filename=str((out/"live.ppm").absolute()))
@@ -69,6 +70,31 @@ with tempfile.TemporaryDirectory() as tmp:
         press("f8")
         wait_for("INSTALLED",600)
         qmp("screendump",filename=str((out/"complete.ppm").absolute()))
+        qmp("system_powerdown")
+        proc.wait(100)
+        stream.close()
+        sock.close()
+        Path(mon).unlink(missing_ok=True)
+        command[command.index("-cdrom"):command.index("-serial")]=[]
+        serial=out/"installed.txt"
+        command[command.index("-serial")+3]="file:"+str(serial)
+        proc=subprocess.Popen(command)
+        for _ in range(40):
+            if Path(mon).exists(): break
+            time.sleep(.25)
+        sock=socket.socket(socket.AF_UNIX)
+        sock.settimeout(15)
+        sock.connect(mon)
+        stream=sock.makefile("rwb",buffering=0)
+        assert "QMP" in json.loads(stream.readline())
+        qmp("qmp_capabilities")
+        wait_for("GREETER",180)
+        time.sleep(5)
+        qmp("screendump",filename=str((out/"greeter.ppm").absolute()))
+        for key in password: press(key)
+        press("ret")
+        wait_for("UNLOCKED",160)
+        qmp("screendump",filename=str((out/"installed.ppm").absolute()))
     finally:
         proc.terminate()
         proc.wait(15)

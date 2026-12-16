@@ -131,6 +131,13 @@ def install(r,layout,version,work):
         attach("TUXOS_HOME",root/"home","ext4")
         attach("TUXOS_ESP",root/"efi","vfat")
         settings(root,r)
+        if Path("/opt/installer/ci").is_file() and Path("/opt/installer/installed").is_file():
+            config=root/"etc/systemd/system"
+            shutil.copyfile("/opt/installer/installed",config/"qa-probe")
+            (config/"qa.service").write_text("[Unit]\nAfter=plasmalogin.service systemd-homed.service\n[Service]\nExecStart=/bin/sh -ex /etc/systemd/system/qa-probe\nStandardOutput=tty\nTTYPath=/dev/ttyS1\n")
+            wants=config/"graphical.target.wants"
+            wants.mkdir(exist_ok=True)
+            (wants/"qa.service").symlink_to("../qa.service")
         progress(4)
         data,hashes=parts["tuxos-"+version],parts["verity-"+version]
         for src,dst in ((source,data),(tree,hashes)):
@@ -163,13 +170,22 @@ def main():
         return
     if sys.argv[1:] or os.getuid()!=0:
         raise PermissionError()
-    with open("/run/tuxos-install.lock","a") as lock, tempfile.TemporaryDirectory(dir="/run") as tmp:
+    with open("/run/tuxos-install.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        install(json.loads(sys.stdin.buffer.read(8193)),layout,version,Path(tmp))
+        request=sys.stdin.buffer.read(8193)
+        if len(request)>8192: raise ValueError("oversized")
+        tmp=Path(tempfile.mkdtemp(dir="/run"))
+        try:
+            install(json.loads(request),layout,version,tmp)
+        finally:
+            # Never recursively remove a target if unmounting failed.
+            if not (tmp/"root").is_mount() and not any((tmp/"root"/d).is_mount() for d in ("efi","home")):
+                shutil.rmtree(tmp)
 
 if __name__=="__main__":
     try: main()
     except Exception as e:
+        import traceback
         # Never report command arguments, request content or D-Bus exception text.
-        print("error",type(e).__name__,Path(e.cmd[0]).name if isinstance(e,subprocess.CalledProcessError) else "-",flush=True)
+        print("error",traceback.extract_tb(e.__traceback__)[0 if len(traceback.extract_tb(e.__traceback__))==1 else 1].lineno,type(e).__name__,Path(e.cmd[0]).name if isinstance(e,subprocess.CalledProcessError) else "-",flush=True)
         sys.exit(1)

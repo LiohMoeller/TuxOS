@@ -5,6 +5,7 @@ sys.path.insert(0,str(HERE))
 from model import LANGUAGES, REGIONS, LAYOUTS, validate
 from PyQt6.QtCore import QMetaObject, Q_ARG, Qt, QObject, pyqtSlot, pyqtSignal, QLocale, QProcess, QUrl, QTimer
 from PyQt6.QtWidgets import QApplication
+from PyQt6.QtGui import QIcon
 from PyQt6.QtQml import QQmlApplicationEngine
 
 class Controller(QObject):
@@ -85,6 +86,8 @@ class Controller(QObject):
 def launch():
     app=QApplication(sys.argv)
     app.setApplicationName("TuxOS")
+    app.setDesktopFileName("install")
+    app.setWindowIcon(QIcon.fromTheme("tuxos"))
     engine=QQmlApplicationEngine()
     controller=Controller()
     locale=QLocale.system().name()

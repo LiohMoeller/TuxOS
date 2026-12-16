@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
+test ! -e /run/live/medium/version
+test ! -d /opt/installer
+if getent passwd live >/dev/null; then exit 1; fi
+findmnt -rn -M /usr -O ro
+veritysetup status tuxos-usr
+cryptsetup isLuks --type luks2 /home/tuxqa.home
+test ! -e /home/tuxqa/.local/share
+systemctl is-active systemd-homed
+getent passwd tuxqa >/dev/null
+test "$(findmnt -rn -M /tmp -o FSTYPE)" = tmpfs
+test "$(systemctl is-enabled packagekit.service)" = masked
+command -v tuxupdate
+updatectl --version
+for n in $(seq 1 120); do
+    if systemctl is-active --quiet plasmalogin && pgrep -u plasmalogin -x kwin_wayland >/dev/null; then
+        echo QA_GREETER
+        break
+    fi
+    sleep 1
+done
+for n in $(seq 1 150); do
+    if pgrep -u tuxqa -x plasmashell >/dev/null && mountpoint -q /home/tuxqa; then
+        findmnt -rn -M /home/tuxqa
+        runuser -u tuxqa -- flatpak remotes --user --columns=name | grep -x flathub || { sleep 1; continue; }
+        echo QA_UNLOCKED
+        exit 0
+    fi
+    sleep 1
+done
+exit 1
