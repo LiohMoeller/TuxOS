@@ -1,0 +1,16 @@
+name: Signed updates
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tools/transfer-test', 'ota/**','.github/workflows/transfer.yml']
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: docker run --rm -v "$PWD/tools:/tests:ro" debian:sid bash /tests/transfer-test

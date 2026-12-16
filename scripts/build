@@ -18,6 +18,10 @@ chroot work/desktop dpkg-query -W plasma-login-manager plasma-desktop systemd-ho
 du -sh work/desktop
 keys=$(mktemp -d /run/tuxos.XXXXXXXX)
 export keys
+export GNUPGHOME=$keys/gnupg
+mkdir -m700 "$GNUPGHOME"
+gpg --batch --passphrase '' --quick-gen-key "TuxOS QA $VERSION" ed25519 sign 1d
+gpg --export > work/update-key.gpg
 trap 'rm -rf "$keys"' EXIT
 mkdir -p dist
 openssl req -new -x509 -newkey rsa:3072 -nodes -days 3 -subj "/CN=TuxOS CI $VERSION/" -keyout "$keys/key" -out dist/test.pem

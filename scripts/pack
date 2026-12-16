@@ -22,7 +22,7 @@ sbsign --key "$keys/key" --cert dist/test.pem --output work/iso/bootx64.efi /usr
 cp work/iso/bootx64.efi work/esp/EFI/BOOT/BOOTX64.EFI
 sbverify --cert dist/test.pem work/iso/bootx64.efi
 printf 'timeout 3\neditor no\n' > work/esp/loader/loader.conf
-truncate -s "$(( $(du -sm work/esp | cut -f1) + 64 ))M" work/esp.img
+truncate -s "$(( $(du -sm work/esp | cut -f1) + 12 ))M" work/esp.img
 mkfs.vfat -F32 work/esp.img
 mcopy -si work/esp.img work/esp/* ::
 cp work/version work/hash dist/test.pem work/iso/
@@ -36,3 +36,11 @@ xorriso -indev "$iso" -report_el_torito plain -report_system_area plain
 stat -c '%n %s bytes' "$iso"
 (cd dist && sha256sum * | tee SHA256SUMS)
 openssl dgst -sha256 -sign "$keys/key" -out dist/SHA256SUMS.sig dist/SHA256SUMS
+# Preserve one copy of the compressed system for all three delivery paths.
+mkdir -p work/ota
+ln "$base" "work/ota/tuxos_$VERSION.usr.raw"
+ln "$base.verity" "work/ota/tuxos_$VERSION.verity.raw"
+ln work/iso/tuxos.efi "work/ota/tuxos_$VERSION.efi"
+(cd work/ota && sha256sum tuxos_* > SHA256SUMS && gpg --batch --detach-sign -o SHA256SUMS.gpg SHA256SUMS)
+gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS
+(cd work/ota && sha256sum --strict -c SHA256SUMS)

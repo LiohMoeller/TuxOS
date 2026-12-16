@@ -1,0 +1,16 @@
+[Transfer]
+Verify=yes
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=file:///var/lib/tuxos/inbox/
+MatchPattern=tuxos_@v.verity.raw
+
+[Target]
+Type=partition
+Path=auto
+MatchPartitionType=usr-verity
+MatchPattern=verity-@v
+ReadOnly=yes
+PartitionNoAuto=yes

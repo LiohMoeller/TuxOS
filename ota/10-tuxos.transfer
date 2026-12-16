@@ -1,0 +1,16 @@
+[Transfer]
+Verify=yes
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=file:///var/lib/tuxos/inbox/
+MatchPattern=tuxos_@v.usr.raw
+
+[Target]
+Type=partition
+Path=auto
+MatchPartitionType=usr
+MatchPattern=tuxos-@v
+ReadOnly=yes
+PartitionNoAuto=yes

@@ -1,0 +1,61 @@
+#!/bin/bash
+# Run only inside the throwaway Sid container. No block devices are used.
+set -euo pipefail
+test -f /.dockerenv
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y --no-install-recommends systemd-container gnupg gpgv squashfs-tools xz-utils python3
+export GNUPGHOME=$(mktemp -d)
+trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
+gpg --batch --passphrase '' --quick-gen-key "TuxOS CI" ed25519 sign 1d
+gpg --export > /etc/systemd/import-pubring.pgp
+mkdir -p /tmp/{feed,target,defs,seed}
+cd /tmp/feed
+v1=20261214000000
+v2=20261216000000
+for v in $v1 $v2; do
+    echo "$v" >/tmp/seed/version
+    mksquashfs /tmp/seed "tuxos_$v.raw" -noappend -quiet
+done
+cp tuxos_$v1.raw /tmp/target/
+cat >/tmp/defs/10-image.transfer <<END
+[Transfer]
+Verify=yes
+ProtectVersion=$v1
+[Source]
+Type=url-file
+Path=file:///tmp/feed/
+MatchPattern=tuxos_@v.raw
+[Target]
+Type=regular-file
+Path=/tmp/target
+MatchPattern=tuxos_@v.raw
+InstancesMax=2
+END
+sha256sum tuxos_*.raw >SHA256SUMS
+gpg --batch --detach-sign -o SHA256SUMS.gpg SHA256SUMS
+sysupdate() { /usr/lib/systemd/systemd-sysupdate --definitions=/tmp/defs "$@"; }
+reject() {
+    if sysupdate acquire "$v2"; then echo 'Bad input accepted'; exit 1; fi
+    cmp "tuxos_$v1.raw" "/tmp/target/tuxos_$v1.raw"
+    test ! -e "/tmp/target/tuxos_$v2.raw"
+}
+mv SHA256SUMS.gpg /tmp/good
+reject
+echo bad >SHA256SUMS.gpg
+reject
+cp /tmp/good SHA256SUMS.gpg
+cp tuxos_$v2.raw /tmp/original
+truncate -s 123 tuxos_$v2.raw
+reject
+cp /tmp/original tuxos_$v2.raw
+sysupdate list
+sysupdate acquire "$v2"
+mv /tmp/feed /tmp/disconnected
+cd /tmp
+sysupdate --offline update "$v2"
+cmp original "target/tuxos_$v2.raw"
+cmp "disconnected/tuxos_$v1.raw" "target/tuxos_$v1.raw"
+for v in $v1 $v2; do
+    test "$(unsquashfs -cat "target/tuxos_$v.raw" version)" = "$v"
+done

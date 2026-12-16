@@ -1,0 +1,18 @@
+[Transfer]
+Verify=yes
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=file:///var/lib/tuxos/inbox/
+MatchPattern=tuxos_@v.efi
+
+[Target]
+Type=regular-file
+Path=/EFI/Linux
+PathRelativeTo=boot
+MatchPattern=tuxos_@v+@l-@d.efi tuxos_@v+@l.efi tuxos_@v.efi
+Mode=0600
+TriesLeft=3
+TriesDone=0
+InstancesMax=2

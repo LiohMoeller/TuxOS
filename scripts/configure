@@ -12,6 +12,9 @@ fetch https://raw.githubusercontent.com/LiohMoeller/Tuxphone/515d9aeb963b5c2b546
 jpegtran -rotate 90 -outfile "$root/usr/share/tuxos/space.jpg" work/space.jpg
 fetch https://raw.githubusercontent.com/LiohMoeller/Tuxphone-Installer/958d44eea0029ee3e5a95129bdba29a6e6c63d57/tuxphone/icons/saturn.svg 357339be6031c2a13928a9dad3281b2646bf3bc946d0153235e37941a67149ff "$root/usr/share/icons/hicolor/scalable/apps/tuxos.svg"
 fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha4/tuxupdate_0.1.0.alpha4_amd64.deb 5aede8946449b2df60e1cfead7a11f4082580622f0e3455b637b5a4141e86a7c "$root/tmp/tuxupdate.deb"
+mkdir -p "$root/usr/lib/sysupdate.d" "$root/var/lib/tuxos/inbox"
+cp ota/*.transfer "$root/usr/lib/sysupdate.d/"
+cp work/update-key.gpg "$root/etc/systemd/import-pubring.pgp"
 cp branding/CREDITS "$root/usr/share/tuxos/"
 cp config/flathub.py "$root/usr/lib/tuxos/"
 install -Dm755 live/hook "$root/etc/initramfs-tools/hooks/tuxos"
