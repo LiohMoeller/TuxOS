@@ -37,7 +37,9 @@ def main():
                     response = page.goto(base + locale + "/")
                     assert response.status == 200
                     assert page.locator("html").get_attribute("lang") == locale
-                    assert page.locator("h1").inner_text() == d["tagline"]
+                    assert page.locator("h1").text_content() == d["tagline"]
+                    assert page.locator("h1 em").count() == 1
+                    assert page.locator(".monitor-frame img").get_attribute("src").endswith("-greeter.webp")
                     assert d["warning"] in page.locator(".status").inner_text()
                     assert page.locator(".gallery img").count() == len(d["gallery"])
                     assert [img.get_attribute("src") for img in page.locator(".gallery img").all()] == ["../" + path for path, _ in d["gallery"]]
@@ -79,7 +81,7 @@ def main():
                 context = browser.new_context(java_script_enabled=False)
                 page = context.new_page()
                 page.goto(base)
-                assert page.locator("h1").inner_text() == overview("en")["tagline"]
+                assert page.locator("h1").text_content() == overview("en")["tagline"]
                 page.locator(".languages summary").click()
                 page.locator('.language-menu a[hreflang="de"]').click()
                 page.wait_for_url(base + "de/")

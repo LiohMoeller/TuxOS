@@ -64,6 +64,13 @@ def page(lang, prefix, auto=False):
                   for code, v in LOCALES.items())
     alternates = "".join(f'<link rel="alternate" hreflang="{k}" href="{BASE}{k}/">\n' for k in LOCALES)
     cards = "".join(f'<div class="feature"><h2>{esc(d[f"f{i}"])}</h2><p>{esc(d[f"d{i}"])}</p></div>' for i in range(1,4))
+    first, sep, last = d["tagline"].partition(". ")
+    if sep:
+        first += "."
+    else:
+        first, last = d["tagline"].split(" Linux ", 1)
+        last = "Linux " + last
+    screen_path, screen_caption = next((path, caption) for path, caption in d["gallery"] if "-greeter." in path)
     gallery = ""
     for path, caption in d["gallery"]:
         gallery += f'<figure><a href="{prefix}{path}"><img src="{prefix}{path}" alt="{esc(caption)}" width="1280" height="800" loading="lazy"></a><figcaption>{esc(caption)}</figcaption></figure>'
@@ -82,7 +89,7 @@ def page(lang, prefix, auto=False):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="{esc(d['intro'])}">
-<meta name="theme-color" content="#090e1a">
+<meta name="theme-color" content="#090e19">
 <title>TuxOS – {esc(d['tagline'])}</title>
 <link rel="canonical" href="{BASE}{lang}/">
 {alternates}<link rel="alternate" hreflang="x-default" href="{BASE}">
@@ -94,27 +101,27 @@ def page(lang, prefix, auto=False):
 <header class="shell">
 <a class="brand" href="{prefix}{lang}/"><img src="{prefix}{ICON}" width="52" height="52" alt=""><span>TUXOS</span></a>
 <nav class="nav" aria-label="{esc(d['discover'])}">
-<a href="#discover">{esc(d['discover'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#technology">{esc(d['tech'])}</a><a href="{REPO}">GitHub</a></nav>
+<a href="#detail-0">{esc(d['devices'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
 <details class="languages"><summary>{esc(d['name'])}<span class="sr-only"> · {esc(d['language'])}</span></summary><div class="language-menu">{nav}</div></details>
 </header>
 <main>
 <section class="hero shell" aria-labelledby="title">
 <div class="hero-copy">
-<p class="platform">Debian Sid · KDE Plasma · Wayland</p>
-<h1 id="title">{esc(d['tagline'])}</h1>
-<p class="intro">{esc(d['intro'])}</p>
-<div class="actions"><a class="primary" href="#discover">{esc(d['discover'])}</a><a class="secondary" href="{REPO}">{esc(d['source'])}</a></div>
+<p class="platform">Debian · KDE Plasma · Immutable</p>
+<h1 id="title"><span>{esc(first)}</span> <em>{esc(last)}</em></h1>
+<p class="intro">{esc(d['hero_intro'])}</p>
+<div class="actions"><a class="primary" href="#detail-0">{esc(d['cta'])}<span aria-hidden="true">→</span></a></div>
 </div>
-<div class="cosmos" aria-hidden="true"><div class="ring ring-back"></div><div class="planet"></div><div class="ring ring-front"></div><img src="{prefix}{ICON}" alt="" width="128" height="128"></div>
+<a class="cosmos" href="#screenshots" aria-label="{esc(d['screens'])}"><div class="monitor"><div class="monitor-frame"><img src="{prefix}{screen_path}" alt="{esc(screen_caption)}" width="1280" height="800" fetchpriority="high"></div><div class="monitor-stand" aria-hidden="true"></div></div></a>
 </section>
 <div class="shell">
 <section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p><a href="{d['run']}">{esc(d['results'])}</a> · <a href="{REPO}/blob/main/docs/validation.md">QEMU</a></section>
-<section id="discover" class="features" aria-label="{esc(d['discover'])}">{cards}</section>
+<section id="discover" aria-label="{esc(d['discover'])}"><p class="overview">{esc(d['intro'])}</p><div class="features">{cards}</div></section>
 <section class="screens" id="screenshots"><div class="section-title"><h2>{esc(d['screens'])}</h2><p>{esc(d['evidence'])}</p></div><div class="gallery">{gallery}</div></section>
 <div class="documentation">{details}</div>
 </div>
 </main>
-<footer class="shell"><span>TUXOS · <a href="{REPO}/blob/main/LICENSE">GPL-3.0-or-later</a></span><a href="{REPO}/blob/main/{d['file']}">README</a><a href="{REPO}/issues">{esc(d['contribute'])}</a></footer>
+<footer class="shell"><span>TUXOS · <a href="{REPO}/blob/main/LICENSE">GPL-3.0-or-later</a></span><a href="#technology">{esc(d['tech'])}</a><a href="{REPO}">GitHub</a><a href="{REPO}/blob/main/{d['file']}">README</a><a href="{REPO}/issues">{esc(d['contribute'])}</a></footer>
 </body></html>
 """
 

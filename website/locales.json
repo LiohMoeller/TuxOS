@@ -2,7 +2,7 @@
   "de": {
     "name": "Deutsch",
     "discover": "Entdecken",
-    "install": "Installieren",
+    "install": "Installation",
     "tech": "Technik",
     "language": "Sprache",
     "source": "Quellcode",
@@ -19,7 +19,10 @@
     "contribute": "Mitmachen",
     "related": "Weitere Projekte",
     "file": "README.md",
-    "evidence": "Originalaufnahmen aus QEMU."
+    "evidence": "Originalaufnahmen aus QEMU.",
+    "devices": "Computer",
+    "cta": "Passt mein Computer?",
+    "hero_intro": "TuxOS bringt die Freiheit von Debian auf deinen Computer. Mit KDE Plasma und einer unveränderlichen Systembasis verbindet es Offenheit, Sicherheit und Zuverlässigkeit."
   },
   "en": {
     "name": "English",
@@ -41,7 +44,10 @@
     "contribute": "Contribute",
     "related": "Related projects",
     "file": "README.en.md",
-    "evidence": "Original QEMU screenshots."
+    "evidence": "Original QEMU screenshots.",
+    "devices": "Computers",
+    "cta": "Will my computer work?",
+    "hero_intro": "TuxOS brings the freedom of Debian to your computer. With KDE Plasma and an immutable system base, it combines openness, security and reliability."
   },
   "fr": {
     "name": "Français",
@@ -63,7 +69,10 @@
     "contribute": "Participer",
     "related": "Projets associés",
     "file": "README.fr.md",
-    "evidence": "Captures originales de QEMU."
+    "evidence": "Captures originales de QEMU.",
+    "devices": "Ordinateurs",
+    "cta": "Mon ordinateur est-il compatible ?",
+    "hero_intro": "TuxOS apporte la liberté de Debian à votre ordinateur. Avec KDE Plasma et une base système immuable, il allie ouverture, sécurité et fiabilité."
   },
   "it": {
     "name": "Italiano",
@@ -85,7 +94,10 @@
     "contribute": "Contribuisci",
     "related": "Progetti correlati",
     "file": "README.it.md",
-    "evidence": "Screenshot originali di QEMU."
+    "evidence": "Screenshot originali di QEMU.",
+    "devices": "Computer",
+    "cta": "Il mio computer è compatibile?",
+    "hero_intro": "TuxOS porta la libertà di Debian sul tuo computer. Con KDE Plasma e una base di sistema immutabile, unisce apertura, sicurezza e affidabilità."
   },
   "es": {
     "name": "Español",
@@ -107,7 +119,10 @@
     "contribute": "Colaborar",
     "related": "Proyectos relacionados",
     "file": "README.es.md",
-    "evidence": "Capturas originales de QEMU."
+    "evidence": "Capturas originales de QEMU.",
+    "devices": "Ordenadores",
+    "cta": "¿Es compatible mi ordenador?",
+    "hero_intro": "TuxOS lleva la libertad de Debian a tu ordenador. Con KDE Plasma y una base de sistema inmutable, combina apertura, seguridad y fiabilidad."
   },
   "nl": {
     "name": "Nederlands",
@@ -129,7 +144,10 @@
     "contribute": "Bijdragen",
     "related": "Verwante projecten",
     "file": "README.nl.md",
-    "evidence": "Originele QEMU-schermafbeeldingen."
+    "evidence": "Originele QEMU-schermafbeeldingen.",
+    "devices": "Computers",
+    "cta": "Is mijn computer geschikt?",
+    "hero_intro": "TuxOS brengt de vrijheid van Debian naar je computer. Met KDE Plasma en een onveranderlijke systeembasis combineert het openheid, veiligheid en betrouwbaarheid."
   },
   "pt": {
     "name": "Português",
@@ -151,7 +169,10 @@
     "contribute": "Contribuir",
     "related": "Projetos relacionados",
     "file": "README.pt-BR.md",
-    "evidence": "Capturas originais do QEMU."
+    "evidence": "Capturas originais do QEMU.",
+    "devices": "Computadores",
+    "cta": "Meu computador é compatível?",
+    "hero_intro": "O TuxOS leva a liberdade do Debian ao seu computador. Com KDE Plasma e uma base de sistema imutável, combina abertura, segurança e confiabilidade."
   },
   "ja": {
     "name": "日本語",
@@ -173,6 +194,9 @@
     "contribute": "開発に参加",
     "related": "関連プロジェクト",
     "file": "README.ja.md",
-    "evidence": "QEMU のオリジナル画像。"
+    "evidence": "QEMU のオリジナル画像。",
+    "devices": "コンピューター",
+    "cta": "対応機種を確認",
+    "hero_intro": "TuxOS は Debian の自由をあなたのコンピューターへ届けます。KDE Plasma と変更不可のシステム基盤により、オープン性、安全性、信頼性を兼ね備えています。"
   }
 }
