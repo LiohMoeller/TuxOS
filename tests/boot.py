@@ -82,6 +82,11 @@ with tempfile.TemporaryDirectory() as tmp:
         qmp("screendump",filename=str((out/"installation.ppm").absolute()))
         wait_for("INSTALLED",600)
         qmp("screendump",filename=str((out/"complete.ppm").absolute()))
+        # Keep verifiable screenshots of every step for the design review.
+        for frame in ("welcome", "keyboard", "region", "drive", "account", "review", "installation", "complete"):
+            screenshot = out/(frame+".ppm")
+            if not screenshot.is_file() or screenshot.stat().st_size < 1024:
+                raise RuntimeError("Missing wizard screenshot: "+frame)
         # INSTALLED is emitted only after sync and successful unmounts.
         # End this VM and start a separate OVMF process with no CD drive.
         qmp("quit")

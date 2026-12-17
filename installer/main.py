@@ -109,13 +109,20 @@ def launch():
     if "--smoke" in sys.argv:
         window=engine.rootObjects()[0]
         def check():
-            for width,height in [(800,560),(1280,720),(1920,1080),(1920,1200)]:
+            for width,height in [(640,450),(800,560),(1280,720),(1920,1080),(1920,1200)]:
                 window.resize(width,height)
                 for language in range(8):
                     window.setProperty("lang",language)
                     for page in range(8):
                         window.setProperty("pageNo",page)
                         app.processEvents()
+                        navigation=window.findChild(QQuickItem,"stepList")
+                        sidebar=window.findChild(QQuickItem,"sidebarContent")
+                        brand=window.findChild(QQuickItem,"sidebarBrand")
+                        if not navigation or not sidebar or not brand or navigation.height() <= 0 or navigation.y() + 2 < brand.y() + brand.height() or navigation.y() + navigation.height() > sidebar.height() + 2:
+                            print("Clipped sidebar navigation",width,height,language,page,file=sys.stderr)
+                            app.exit(4)
+                            return
                         if window.property("heading")!=props["catalog"][language][page]:
                             app.exit(2)
                             return

@@ -80,7 +80,8 @@ K.ApplicationWindow {
             anchors.fill: parent
             spacing: 0
             Rectangle {
-                Layout.preferredWidth: Math.min(290, Math.max(210, win.width * 0.29))
+                id: sidebar
+                Layout.preferredWidth: Math.min(310, Math.max(210, win.width * 0.29))
                 Layout.fillHeight: true
                 color: "#090e1a"
                 clip: true
@@ -88,23 +89,41 @@ K.ApplicationWindow {
                     anchors.fill: parent
                     source: "file:///usr/share/tuxos/installer-space.jpg"
                     fillMode: Image.PreserveAspectCrop
+                    verticalAlignment: Image.AlignBottom
                     asynchronous: true
                     opacity: 1.0
                 }
                 Rectangle {
                     anchors.fill: parent
+                    // Preserve the planets above the navigation, then shade the
+                    // image behind the steps, even when the window is compact.
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: "#65091325" }
-                        GradientStop { position: 0.45; color: "#65091325" }
-                        GradientStop { position: 0.90; color: "#ef090e1a" }
-                        GradientStop { position: 1.0; color: "#ef090e1a" }
+                        GradientStop { position: 0.0; color: "#24091325" }
+                        GradientStop {
+                            position: Math.max(0.06, Math.min(0.75,
+                                (sidebarContent.y + stepList.y - 40) / Math.max(1, sidebar.height)))
+                            color: "#30091325"
+                        }
+                        GradientStop {
+                            position: Math.max(0.12, Math.min(0.85,
+                                (sidebarContent.y + stepList.y + 12) / Math.max(1, sidebar.height)))
+                            color: "#b0091325"
+                        }
+                        GradientStop { position: 1.0; color: "#ed090e1a" }
                     }
                 }
                 ColumnLayout {
+                    id: sidebarContent
+                    objectName: "sidebarContent"
                     anchors.fill: parent
-                    anchors.margins: K.Units.largeSpacing * 2
-                    spacing: K.Units.largeSpacing
+                    anchors.topMargin: Math.min(32, Math.max(12, sidebar.height * 0.048))
+                    anchors.bottomMargin: Math.min(48, Math.max(12, (sidebar.height - 390) * 0.20))
+                    anchors.leftMargin: Math.min(42, Math.max(16, (sidebar.width - 170) * 0.30))
+                    anchors.rightMargin: Math.min(28, Math.max(12, (sidebar.width - 170) * 0.20))
+                    spacing: K.Units.smallSpacing
                     C.Label {
+                        id: sidebarBrand
+                        objectName: "sidebarBrand"
                         text: "TUXOS"
                         color: "white"
                         font.bold: true
@@ -113,37 +132,45 @@ K.ApplicationWindow {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                     }
-                    Item { Layout.preferredHeight: K.Units.gridUnit }
-                    Repeater {
-                        model: 8
-                        delegate: RowLayout {
-                            required property int index
-                            Layout.fillWidth: true
-                            spacing: K.Units.smallSpacing
-                            Rectangle {
-                                Layout.preferredWidth: 28
-                                Layout.preferredHeight: 28
-                                radius: 14
-                                color: index === win.pageNo ? "#ffca77" : "transparent"
-                                border.color: index <= win.pageNo ? "#ffca77" : "#7085a3"
-                                C.Label {
-                                    anchors.centerIn: parent
-                                    text: index < win.pageNo ? "✓" : String(index + 1)
-                                    font.bold: index === win.pageNo
-                                    color: index === win.pageNo ? "#281b0b" :
-                                           index < win.pageNo ? "#ffca77" : "#bbc7d9"
-                                }
-                            }
-                            C.Label {
+                    Item { Layout.fillHeight: true; Layout.minimumHeight: K.Units.smallSpacing }
+                    ColumnLayout {
+                        id: stepList
+                        objectName: "stepList"
+                        Layout.fillWidth: true
+                        spacing: sidebar.height >= 580 ? 12 : 6
+                        Repeater {
+                            model: 8
+                            delegate: RowLayout {
+                                required property int index
                                 Layout.fillWidth: true
-                                text: words[index]
-                                wrapMode: Text.Wrap
-                                color: index === win.pageNo ? "white" : "#bbc7d9"
-                                font.bold: index === win.pageNo
+                                spacing: 14
+                                Rectangle {
+                                    Layout.preferredWidth: 28
+                                    Layout.preferredHeight: 28
+                                    Layout.alignment: Qt.AlignVCenter
+                                    radius: 14
+                                    color: index === win.pageNo ? "#ffca77" : "transparent"
+                                    border.color: index <= win.pageNo ? "#ffca77" : "#7085a3"
+                                    C.Label {
+                                        anchors.centerIn: parent
+                                        text: index < win.pageNo ? "✓" : String(index + 1)
+                                        font.bold: index === win.pageNo
+                                        color: index === win.pageNo ? "#281b0b" :
+                                               index < win.pageNo ? "#ffca77" : "#c1cbd9"
+                                    }
+                                }
+                                C.Label {
+                                    Layout.fillWidth: true
+                                    Layout.alignment: Qt.AlignVCenter
+                                    text: words[index]
+                                    wrapMode: Text.Wrap
+                                    font.pointSize: K.Theme.defaultFont.pointSize + 1
+                                    color: index === win.pageNo ? "white" : "#c1cbd9"
+                                    font.bold: index === win.pageNo
+                                }
                             }
                         }
                     }
-                    Item { Layout.fillHeight: true }
                 }
             }
             K.ScrollablePage {
