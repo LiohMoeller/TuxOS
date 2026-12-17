@@ -86,7 +86,7 @@ class Controller(QObject):
 
 def launch():
     app=QApplication(sys.argv)
-    app.setApplicationName("TuxOS")
+    app.setApplicationName("TuxOS Installer")
     app.setDesktopFileName("install")
     app.setWindowIcon(QIcon.fromTheme("tuxos"))
     engine=QQmlApplicationEngine()
@@ -106,7 +106,7 @@ def launch():
     if "--smoke" in sys.argv:
         window=engine.rootObjects()[0]
         def check():
-            for width,height in [(800,560),(1280,720)]:
+            for width,height in [(800,560),(1280,720),(1920,1080),(1920,1200)]:
                 window.resize(width,height)
                 for language in range(8):
                     window.setProperty("lang",language)
