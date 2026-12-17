@@ -85,17 +85,18 @@ K.ApplicationWindow {
                 clip: true
                 Image {
                     anchors.fill: parent
-                    source: "file:///usr/share/tuxos/space.jpg"
+                    source: "file:///usr/share/tuxos/installer-space.jpg"
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    opacity: 0.65
+                    opacity: 1.0
                 }
                 Rectangle {
                     anchors.fill: parent
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: "#55091325" }
-                        GradientStop { position: 0.55; color: "#99090e1a" }
-                        GradientStop { position: 1.0; color: "#f5090e1a" }
+                        GradientStop { position: 0.0; color: "#40091325" }
+                        GradientStop { position: 0.45; color: "#40091325" }
+                        GradientStop { position: 0.90; color: "#ef090e1a" }
+                        GradientStop { position: 1.0; color: "#ef090e1a" }
                     }
                 }
                 ColumnLayout {
@@ -152,7 +153,6 @@ K.ApplicationWindow {
             anchors.leftMargin: K.Units.largeSpacing
             anchors.rightMargin: K.Units.largeSpacing
             spacing: K.Units.largeSpacing
-            K.Icon { source: "tuxos"; visible: pageNo===0 || pageNo===7; implicitWidth: 128; implicitHeight: 128 }
             K.Heading { text: heading; level: 1; Layout.fillWidth:true; wrapMode:Text.Wrap }
             ColumnLayout {
                 visible: pageNo===0

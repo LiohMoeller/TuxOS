@@ -11,8 +11,7 @@ fetch() {
     echo "$2  $3" | sha256sum -c -
 }
 fetch https://dl.flathub.org/repo/flathub.flatpakrepo 3371dd250e61d9e1633630073fefda153cd4426f72f4afa0c3373ae2e8fea03a "$root/usr/share/tuxos/flathub.flatpakrepo"
-fetch https://raw.githubusercontent.com/LiohMoeller/Tuxphone/515d9aeb963b5c2b546b0682fa17d46fc8305579/mobile/solar-system.jpg 45fb299eed093c5eeb232e723221bc72fd5db989ac01a49274279b6d74332d0c work/space.jpg
-jpegtran -rotate 90 -outfile "$root/usr/share/tuxos/space.jpg" work/space.jpg
+install -Dm644 branding/installer/solar-system.jpg "$root/usr/share/tuxos/installer-space.jpg"
 install -Dm644 branding/wallpaper/tuxos-space.svg "$root/usr/share/tuxos/wallpaper/tuxos-space.svg"
 for size in 16 22 24 32 48 64 96 128 256 512 1024; do
     apps="$root/usr/share/icons/hicolor/${size}x${size}/apps"
