@@ -194,14 +194,43 @@ K.ApplicationWindow {
                     currentIndex: lang
                     onActivated: index => selectLanguage(index)
                 }
-                Repeater {
-                    model: [41,43,45]
-                    delegate: ColumnLayout {
-                        required property int modelData
-                        Layout.fillWidth: true
-                        spacing: K.Units.smallSpacing
-                        K.Heading { text: words[modelData]; level: 3; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        Note { text: words[modelData+1] }
+                ColumnLayout {
+                    objectName: "welcomeFeatures"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.topMargin: Math.min(2 * K.Units.gridUnit, Math.max(K.Units.largeSpacing, win.height * 0.045))
+                    spacing: K.Units.largeSpacing
+                    Repeater {
+                        model: [
+                            {word: 41, icon: "system-software-update"},
+                            {word: 43, icon: "security-high"},
+                            {word: 45, icon: "system-software-install"}
+                        ]
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            spacing: K.Units.largeSpacing
+                            K.Icon {
+                                source: modelData.icon
+                                Layout.preferredWidth: K.Units.iconSizes.medium
+                                Layout.preferredHeight: K.Units.iconSizes.medium
+                                Layout.alignment: Qt.AlignTop
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                spacing: K.Units.smallSpacing
+                                K.Heading {
+                                    text: words[modelData.word]
+                                    level: 3
+                                    font.bold: true
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                }
+                                Note { text: words[modelData.word + 1] }
+                            }
+                        }
                     }
                 }
             }
