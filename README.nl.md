@@ -2,34 +2,78 @@
 
 **Je computer. Met Linux.**
 
-TuxOS combineert Debian Sid, Plasma 6 en Wayland op AMD64-pc’s. Het deelt Tuxupdate met Tuxphone. Voor de installatie zijn geen telefoon, online account of clouddienst nodig.
+[Deutsch](README.md) · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · Nederlands · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-![TuxOS-installatieprogramma op het livebureaublad](docs/screenshots/TuxOS-20261217202918-nl.webp)
+TuxOS combineert **KDE Plasma** met een onveranderlijke Debian Sid-basis. Het bureaublad draait onder Wayland en blijft aanpasbaar. Installeer extra apps als Flatpaks in je eigen account met Discover. Je persoonlijke map is versleuteld met LUKS2.
 
-![Nieuwe Plasma-aanmeldbeheerder](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+TuxOS is de desktopvariant van Tuxphone. Beide projecten delen technische grondslagen en Tuxupdate. Je hebt geen smartphone, online account of clouddienst nodig.
 
-[Geïnstalleerd Plasma-bureaublad met Discover](docs/screenshots/TuxOS-20261217202918-desktop.webp) · [Tuxupdate](docs/screenshots/TuxOS-20261217202918-tuxupdate.webp) · [Originele QEMU-schermafbeeldingen van build 27 (20261217202918)](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
+## Computers en images
 
-> In ontwikkeling. Er is nog geen goedgekeurde ISO. De [testresultaten](https://github.com/LiohMoeller/TuxOS/actions) zijn tijdelijk. Alleen de speciale testschijf in QEMU wordt aanvaard.
+| Platform | Status |
+| --- | --- |
+| Intel- en AMD-pc’s (64 bit, UEFI) | In ontwikkeling |
+| QEMU (AMD64, UEFI) | Getest in een VM |
 
-## Installatie
+> [!WARNING]
+> TuxOS is in een vroege ontwikkelingsfase. Er is nog geen goedgekeurde ISO. Het installatieprogramma accepteert alleen de speciale virtuele testschijf. **De installatie wist de volledige doelschijf.** Gebruik nog geen werkcomputer.
 
-De referentie-VM gebruikt UEFI, twee processorkernen, 6 GiB RAM en een lege schijf van 64 GiB. Het minimum hangt af van de imagegrootte. Volg de [bouwhandleiding](docs/build.md) om de vingerafdruk van het certificaat onafhankelijk te controleren. Verifieer de handtekening van SHA256SUMS en alle bestanden. Het meegeleverde testcertificaat alleen bewijst de herkomst niet.
+[Builds en testresultaten](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-schermafbeeldingen van build 27](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
 
-Start de ISO als virtuele optische schijf. Schrijf een toekomstige goedgekeurde hybride ISO met KDE ISO Image Writer naar een lege USB-stick. Controleer model en capaciteit. De hele inhoud wordt gewist.
+## TuxOS uitproberen in QEMU
 
-De livesessie verliest wijzigingen bij afsluiten. Open **TuxOS installeren**, kies de taal en test het toetsenbord. Controleer regio en tijdzone. Kies een lege schijf, maak je account aan en controleer de partities. Met je bevestiging wordt de hele schijf gewist. Dualboot wordt nog niet ondersteund. Verwijder het medium bij de herstart na een geslaagde installatie.
+Onze test-VM gebruikt UEFI, twee CPU-kernen, 6 GiB RAM en een lege virtuele SSD van 64 GiB. De minimale schijfgrootte hangt af van het image. Volg de [bouwhandleiding](docs/build.md) om een testimage te maken en handtekeningen en SHA-256-controlesommen te controleren. Een meegeleverd testcertificaat alleen bewijst geen authenticiteit.
 
-## Apps en versleuteling
+Start de VM met de ISO als optisch station en kies de optie om TuxOS uit te proberen of te installeren. Wijzigingen in de livesessie verdwijnen bij afsluiten.
 
-Dolphin, Konsole, Kate, Discover en Firefox uit Sid zijn inbegrepen. Flathub wordt per gebruiker ingesteld met lokale gegevens. Voor het downloaden van apps is internet nodig. Controleer de bron met `flatpak remotes --user`. Na de eerste configuratie wordt een bewust verwijderde bron niet opnieuw toegevoegd.
+## TuxOS installeren met het grafische installatieprogramma
 
-De eerste gebruiker krijgt sudo. systemd-homed beheert voor elke gebruiker een LUKS2-thuismap. Wijzig je wachtwoord met `homectl passwd`. Controleer de vrije ruimte voordat je met `sudo homectl create NAAM --storage=luks --fs-type=ext4` een gebruiker toevoegt. Plasmagebruikersbeheer vergt nog tests. Bij een vergrendeld scherm kunnen bestanden toegankelijk blijven. Meld je af en controleer `homectl inspect NAAM`. Bewaar een versleutelde reservekopie. Zonder herstelmethode kan verlies van je wachtwoord definitief zijn.
+Open **TuxOS installeren** op het livebureaublad.
 
-## Updates en herstel
+### 1. Taal kiezen
 
-Gebruik Tuxupdate voor het systeem en vermijd apt-upgrades. Twee plaatsen bevatten /usr en de verificatiegegevens. De ondertekende kernel selecteert de versie. Na een update is de vorige systemd-boot-vermelding bedoeld voor terugkeer zonder herstel van persoonlijke bestanden of blijvende instellingen. Het openbare kanaal en automatisch herstel zijn nog niet goedgekeurd.
+Het welkomstscherm introduceert TuxOS en begeleidt je door de installatie.
 
-Intel, AMD, Mesa, vrije NVIDIA-stuurprogramma’s, wifi, audio en printers vereisen praktijktests. Gesloten NVIDIA-modules ontbreken. De Secure Boot-fabriekssleutels vertrouwen het testcertificaat niet. Zie [beveiliging](docs/security.md) voor gegevens buiten je thuismap, [architectuur](docs/architecture.md) en [lokale builds en maandagtests](docs/build.md).
+![Welkomstscherm van TuxOS (build 27)](docs/screenshots/TuxOS-20261217202918-nl.webp)
 
-Eigen code valt onder [GPL-3.0-or-later](LICENSE). Licenties van derden blijven gelden. [Bronvermelding](branding/CREDITS) voor NASA, VibeOS en Tux van Larry Ewing.
+### 2. Toetsenbord en regio instellen
+
+Kies de toetsenbordindeling en test speciale tekens. Kies daarna de regio en tijdzone.
+
+### 3. Schijf kiezen en account maken
+
+Selecteer de lege virtuele SSD. Maak je account, geef de computer een naam en kies een lang, uniek wachtwoord. Het ontgrendelt ook je versleutelde persoonlijke map.
+
+### 4. Installatie bevestigen
+
+Controleer de samenvatting en doelschijf. De installatie begint pas na je uitdrukkelijke bevestiging. Laat de computer aanstaan. Verwijder de ISO tijdens het herstarten na een geslaagde installatie.
+
+## Eerste start
+
+Meld je aan met je nieuwe account in Plasma Login Manager. KDE Plasma opent.
+
+![Plasma-aanmelding (build 27)](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+
+Bewaar je wachtwoord veilig. Zonder wachtwoord of vooraf ingestelde herstelmethode kun je de toegang tot je bestanden verliezen. Bewaar afzonderlijke versleutelde back-ups.
+
+## Apps installeren
+
+TuxOS bevat Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview en Okular. Gebruik **Discover** voor Flatpaks van Flathub, dat voor je account wordt ingesteld. Als de lijst leeg is, controleer je internetverbinding en open Discover opnieuw. Met `flatpak remotes --user` bekijk je je persoonlijke bronnen.
+
+![Discover op het geïnstalleerde Plasma-bureaublad (build 27)](docs/screenshots/TuxOS-20261217202918-desktop.webp)
+
+## Hoe krijg ik updates?
+
+Gebruik **Tuxupdate** voor systeemupdates en Discover voor apps. De onveranderlijke basis wordt als geheel bijgewerkt, niet via losse apt-pakketten. Twee systeemsleuven maken terugkeer naar de vorige beschikbare versie mogelijk; persoonlijke bestanden en instellingen worden niet teruggezet.
+
+De [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) bouwt images bij relevante wijzigingen, handmatig en iedere maandag. Het openbare updatekanaal is nog niet goedgekeurd.
+
+## Hulp en licenties
+
+[Meld een probleem](https://github.com/LiohMoeller/TuxOS/issues) met de imageversie en foutmelding. Verwijder persoonlijke gegevens uit logs.
+
+[Architectuur](docs/architecture.md) · [Beveiliging](docs/security.md) · [Tests](docs/validation.md)
+
+Eigen code onder [GPL-3.0-or-later](LICENSE). Zie [beeldcredits](branding/CREDITS) voor afbeeldingen en pictogrammen.
+
+Verwante projecten: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate)
