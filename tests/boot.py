@@ -60,7 +60,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 if any(msg in output for msg in ("QA_FAIL","QA_INPUT_ERROR","QA_NAV_ERROR","QA_DISK_ERROR")): break
                 time.sleep(1)
             qmp("screendump",filename=str((out/"error.ppm").absolute()))
-            raise RuntimeError("Did not reach "+marker)
+            observed = [line.strip() for line in output.splitlines() if line.startswith("QA_")]
+            raise RuntimeError("Did not reach "+marker+"; latest QA markers: "+", ".join(observed[-10:]))
         wait_for("WIZARD")
         qmp("screendump",filename=str((out/"welcome.ppm").absolute()))
         for index,code in [(2,"fr"),(3,"it"),(4,"es"),(5,"nl"),(6,"pt-BR"),(7,"ja"),(0,"de"),(1,"en")]:

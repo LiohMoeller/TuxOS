@@ -7,7 +7,10 @@ from PyQt6.QtGui import QShortcut, QKeySequence
 def exercise(window, controller):
     status = Path.home()/".tuxos-ci"
     def report(msg):
-        status.write_text(msg)
+        # Publish complete markers atomically for the serial probe.
+        pending = status.with_suffix('.tmp')
+        pending.write_text(msg)
+        pending.replace(status)
     def obj(name):
         return window.findChild(QQuickItem,name)
     def next_page():

@@ -2,7 +2,7 @@ import sys, os, json, subprocess, zoneinfo
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from model import LANGUAGES, REGIONS, LAYOUTS, validate
+from model import CATALOG_COLUMNS, LANGUAGES, REGIONS, LAYOUTS, validate
 from PyQt6.QtCore import QMetaObject, Q_ARG, Qt, QObject, pyqtSlot, pyqtSignal, QLocale, QProcess, QUrl, QTimer
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
@@ -97,7 +97,7 @@ def launch():
     props=dict(bridge=controller, languages=LANGUAGES, regions=list(REGIONS), keyboards=LAYOUTS,
         mapping=list(REGIONS.values()),times=zones, initialLanguage=initial,initialRegion=locale,
         initialZone=local if local in zones else "UTC",catalog=[x.split("|") for x in (HERE/"strings").read_text().splitlines()])
-    if len(props["catalog"]) != len(LANGUAGES) or any(len(row) != 54 or not all(row) for row in props["catalog"]):
+    if len(props["catalog"]) != len(LANGUAGES) or any(len(row) != CATALOG_COLUMNS or not all(row) for row in props["catalog"]):
         print("Incomplete installer translation catalog",file=sys.stderr)
         return 1
     for k,v in props.items(): engine.rootContext().setContextProperty(k,v)
