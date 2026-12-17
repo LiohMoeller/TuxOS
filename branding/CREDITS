@@ -124,7 +124,10 @@ The desktop, lock screen and greeter use the TuxOS Saturn wallpaper
 (branding/wallpaper/tuxos-saturn-4k.jpg, 3840 by 2160 pixels).
 The photorealistic-style composition was generated using OpenAI image generation,
 using the original TuxOS vector composition and Tuxphone-Installer artwork
-as visual references. The generated 1672 by 941 pixel source was upscaled
+as visual references. The composition was refined for more credible moon
+sizes, Saturn's oblateness and consistent lighting; it remains an artistic
+illustration, not an ephemeris-based simulation or NASA photograph.
+The generated 1672 by 941 pixel source was upscaled
 to 4K UHD. The previous TuxOS wallpapers remain in the source repository.
 
 Desktop and installer icons (branding/icons): TuxOS monitor artwork generated

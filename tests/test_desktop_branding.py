@@ -10,7 +10,7 @@ class DesktopBranding(TestCase):
     def test_landscape_wallpaper_asset(self):
         data = (ROOT / "branding/wallpaper/tuxos-saturn-4k.jpg").read_bytes()
         self.assertTrue(data.startswith(b"\xff\xd8"))
-        self.assertEqual(hashlib.sha256(data).hexdigest(), "e50ecdacc26f8279fed0bfe48477bd1fbedce553ec9f30468bc570b4310d333d")
+        self.assertEqual(hashlib.sha256(data).hexdigest(), "ea377f5c582abaa6205932c4f79f6252922be0696e6f2fef6005e30578c61395")
 
     def test_same_wallpaper_in_all_plasma_defaults(self):
         text = (ROOT / "config/desktop").read_text()
