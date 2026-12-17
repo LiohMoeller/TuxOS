@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Check language coverage, static links and byte-identical image assets."""
+from pathlib import Path
+from html.parser import HTMLParser
+from urllib.parse import urlsplit, unquote
+import json
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "_site"
+LOCALES = json.loads((ROOT / "website/locales.json").read_text())
+assert set(LOCALES) == {"de", "en", "fr", "it", "es", "nl", "pt", "ja"}
+
+class Document(HTMLParser):
+    def __init__(self, path):
+        super().__init__()
+        self.ids, self.links, self.images = set(), [], []
+        self.lang = None
+        self.feed(path.read_text())
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "html":
+            self.lang = a["lang"]
+        if "id" in a:
+            assert a["id"] not in self.ids
+            self.ids.add(a["id"])
+        if "href" in a:
+            self.links.append(a["href"])
+        if "src" in a:
+            self.links.append(a["src"])
+            if tag == "img":
+                self.images.append(a["src"])
+                assert "alt" in a
+
+for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") for l in LOCALES)]:
+    doc = Document(page)
+    assert doc.lang == locale
+    assert {"discover", "installation", "technology", "screenshots", "status"} <= doc.ids
+    assert len(doc.images) >= 5
+    for url in doc.links:
+        ref = urlsplit(url)
+        if ref.scheme:
+            continue
+        target = (page.parent / unquote(ref.path)).resolve() if ref.path else page
+        assert target.is_relative_to(OUT), (page, url)
+        if target.is_dir():
+            target /= "index.html"
+        assert target.is_file(), (page, url)
+        if ref.fragment and target.suffix == ".html":
+            assert ref.fragment in Document(target).ids, (page, url)
+    for src in doc.images:
+        asset = (page.parent / src).resolve()
+        original = ROOT / asset.relative_to(OUT)
+        assert asset.read_bytes() == original.read_bytes(), asset
+    readme = (ROOT / LOCALES[locale]["file"]).read_text()
+    for other in LOCALES.values():
+        if other["file"] != LOCALES[locale]["file"]:
+            assert f"]({other['file']})" in readme
+print("PASS: 8 locales plus fallback, local links and anchors, original screenshot bytes, README language links")
