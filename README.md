@@ -6,7 +6,11 @@
 
 TuxOS ist ein Desktop für PCs und Notebooks mit Debian Sid, KDE Plasma 6 und Wayland. Das Projekt teilt das Updateprogramm und technische Grundlagen mit Tuxphone. Es läuft unabhängig vom Smartphone. Für die Installation sind weder ein Onlinekonto noch ein Cloud-Dienst vorgesehen.
 
-![TuxOS · QEMU · 20261216134600](docs/screenshots/TuxOS-20261216134600-de.png)
+![TuxOS-Installer auf dem Live-Desktop](docs/screenshots/TuxOS-20261216175645-de.png)
+
+![Neuer Plasma Login Manager](docs/screenshots/TuxOS-20261216175645-greeter.png)
+
+[Installierter Plasma-Desktop mit Discover](docs/screenshots/TuxOS-20261216175645-desktop.png) · [Originale QEMU-Aufnahmen aus dem geprüften Artwork-Build (20261216175645)](https://github.com/LiohMoeller/TuxOS/actions/runs/49865329560)
 
 > **Entwicklungsstand**
 > Es gibt noch kein freigegebenes Installationsmedium. Die [Builds](https://github.com/LiohMoeller/TuxOS/actions) dienen der Entwicklung. Der Installer akzeptiert zurzeit ausschliesslich die dafür eingerichtete virtuelle Testplatte. Verwende die Images nicht auf einem Arbeitsrechner.

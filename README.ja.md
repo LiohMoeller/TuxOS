@@ -4,7 +4,11 @@
 
 TuxOS は AMD64 PC 向けに Debian Sid、Plasma 6、Wayland を組み合わせたデスクトップです。Tuxphone と同じ Tuxupdate を使います。インストールにスマートフォン、オンラインアカウント、クラウドサービスは不要です。
 
-![TuxOS · QEMU · 20261216134600](docs/screenshots/TuxOS-20261216134600-ja.png)
+![ライブデスクトップ上の TuxOS インストーラー](docs/screenshots/TuxOS-20261216175645-ja.png)
+
+![新しい Plasma ログインマネージャー](docs/screenshots/TuxOS-20261216175645-greeter.png)
+
+[インストール済み Plasma デスクトップと Discover](docs/screenshots/TuxOS-20261216175645-desktop.png) · [検証済みデザインビルドの QEMU スクリーンショット (20261216175645)](https://github.com/LiohMoeller/TuxOS/actions/runs/49865329560)
 
 > 開発中です。承認済みの ISO はまだありません。[テスト結果](https://github.com/LiohMoeller/TuxOS/actions) の保存期間は限られています。インストール先は QEMU の専用テストディスクに限定しています。
 
