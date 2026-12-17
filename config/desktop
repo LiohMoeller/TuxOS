@@ -52,19 +52,19 @@ Theme=breeze-dark
 LookAndFeelPackage=org.kde.breezedark.desktop
 KDE
 printf '[Theme]\nname=breeze-dark\n' >/etc/xdg/plasmarc
-printf '[Greeter][Wallpaper][org.kde.image][General]\nImage=file:///usr/share/tuxos/wallpaper/tuxos-space.svg\n' >/etc/xdg/kscreenlockerrc
+printf '[Greeter][Wallpaper][org.kde.image][General]\nImage=file:///usr/share/tuxos/wallpaper/tuxos-solar-system.jpg\n' >/etc/xdg/kscreenlockerrc
 cat >>/etc/plasmalogin.conf <<KDE
 [Greeter]
 WallpaperPluginId=org.kde.image
 [Greeter][Wallpaper][org.kde.image][General]
-Image=file:///usr/share/tuxos/wallpaper/tuxos-space.svg
+Image=file:///usr/share/tuxos/wallpaper/tuxos-solar-system.jpg
 KDE
 mkdir -p /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates
 cat >/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/tuxos-wallpaper.js <<JS
 desktops().forEach(function(d) {
     d.wallpaperPlugin = "org.kde.image";
     d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
-    d.writeConfig("Image", "file:///usr/share/tuxos/wallpaper/tuxos-space.svg");
+    d.writeConfig("Image", "file:///usr/share/tuxos/wallpaper/tuxos-solar-system.jpg");
 });
 JS
 ls /usr/share/wayland-sessions

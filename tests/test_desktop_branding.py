@@ -1,23 +1,21 @@
 """Check that the wallpaper and original icon integrate without touching the installer backend."""
 import hashlib
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import TestCase
 
 ROOT = Path(__file__).resolve().parents[1]
-WALLPAPER = "file:///usr/share/tuxos/wallpaper/tuxos-space.svg"
+WALLPAPER = "file:///usr/share/tuxos/wallpaper/tuxos-solar-system.jpg"
 
 class DesktopBranding(TestCase):
-    def test_vector_wallpaper_geometry(self):
-        root = ET.parse(ROOT / "branding/wallpaper/tuxos-space.svg").getroot()
-        self.assertEqual(root.get("viewBox"), "0 0 3840 2400")
-        self.assertEqual(root.get("preserveAspectRatio"), "xMidYMid meet")
-        self.assertEqual((root.get("width"), root.get("height")), ("3840", "2400"))
+    def test_landscape_wallpaper_asset(self):
+        data = (ROOT / "branding/wallpaper/tuxos-solar-system.jpg").read_bytes()
+        self.assertTrue(data.startswith(b"\xff\xd8"))
+        self.assertEqual(hashlib.sha256(data).hexdigest(), "63a8d5b1d6ab9acd5fb3571b702d93010fdf70545cc6f47e30554318e281ef8f")
 
     def test_same_wallpaper_in_all_plasma_defaults(self):
         text = (ROOT / "config/desktop").read_text()
         self.assertEqual(text.count(WALLPAPER), 3)
-        self.assertIn("branding/wallpaper/tuxos-space.svg", (ROOT / "scripts/configure").read_text())
+        self.assertIn("branding/wallpaper/tuxos-solar-system.jpg", (ROOT / "scripts/configure").read_text())
 
     def test_original_monitor_icon_at_every_size(self):
         build = (ROOT / "scripts/configure").read_text()
