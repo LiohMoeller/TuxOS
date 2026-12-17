@@ -73,6 +73,7 @@ K.ApplicationWindow {
         implicitContentWidthPolicy: C.ComboBox.ContentItemImplicitWidth
     }
     onPageNoChanged: if (pageNo===1 && !Qt.application.arguments.includes("--smoke")) keyboardOK=bridge.keyboard(keys.currentText)
+    pageStack.globalToolBar.style: K.ApplicationHeaderStyle.None
     pageStack.initialPage: K.Page {
         padding: 0
         RowLayout {
@@ -93,8 +94,8 @@ K.ApplicationWindow {
                 Rectangle {
                     anchors.fill: parent
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: "#40091325" }
-                        GradientStop { position: 0.45; color: "#40091325" }
+                        GradientStop { position: 0.0; color: "#65091325" }
+                        GradientStop { position: 0.45; color: "#65091325" }
                         GradientStop { position: 0.90; color: "#ef090e1a" }
                         GradientStop { position: 1.0; color: "#ef090e1a" }
                     }
@@ -102,7 +103,7 @@ K.ApplicationWindow {
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: K.Units.largeSpacing * 2
-                    spacing: K.Units.largeSpacing * 2
+                    spacing: K.Units.largeSpacing
                     C.Label {
                         text: "TUXOS"
                         color: "white"
@@ -112,7 +113,7 @@ K.ApplicationWindow {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                     }
-                    Item { Layout.fillHeight: true }
+                    Item { Layout.preferredHeight: K.Units.gridUnit }
                     Repeater {
                         model: 8
                         delegate: RowLayout {
@@ -148,7 +149,7 @@ K.ApplicationWindow {
             K.ScrollablePage {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                title: "TuxOS   /   " + (pageNo+1) + " · 8"
+                title: ""
         ColumnLayout {
             anchors.leftMargin: K.Units.largeSpacing
             anchors.rightMargin: K.Units.largeSpacing
@@ -158,18 +159,30 @@ K.ApplicationWindow {
                 visible: pageNo===0
                 Layout.fillWidth: true
                 Note { text: words[8]; font.pointSize: K.Theme.defaultFont.pointSize+2 }
-                Note { text: words[9]; Layout.topMargin: K.Units.gridUnit }
+                Note { text: words[40] }
+                Note { text: words[9]; font.bold: true }
                 Choice {
                     objectName: "languages"
                     model: languages
                     currentIndex: lang
                     onActivated: index => selectLanguage(index)
                 }
+                Repeater {
+                    model: [41,43,45]
+                    delegate: ColumnLayout {
+                        required property int modelData
+                        Layout.fillWidth: true
+                        spacing: K.Units.smallSpacing
+                        K.Heading { text: words[modelData]; level: 3; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                        Note { text: words[modelData+1] }
+                    }
+                }
             }
             ColumnLayout {
                 visible: pageNo===1
                 Layout.fillWidth: true
-                Note { text: words[10] }
+                Note { text: words[47] }
+                Note { text: words[10]; font.bold:true }
                 Choice {
                     id: keys
                     objectName: "layouts"
@@ -183,7 +196,8 @@ K.ApplicationWindow {
             ColumnLayout {
                 visible: pageNo===2
                 Layout.fillWidth: true
-                Note { text: words[12] }
+                Note { text: words[48] }
+                Note { text: words[12]; font.bold:true }
                 Choice {
                     id: region
                     model: regions
@@ -195,23 +209,26 @@ K.ApplicationWindow {
                         }
                     }
                 }
-                Note { text: words[13] }
+                Note { text: words[13]; font.bold:true }
                 Choice { id:zone; model: times; currentIndex: times.indexOf(initialZone) }
             }
             ColumnLayout {
                 visible: pageNo===3
                 Layout.fillWidth: true
-                Note { text: words[14] }
+                Note { text: words[49] }
+                Note { text: words[14]; font.bold:true }
                 Choice { id:drives; objectName:"drives"; model:inventory.disks; textRole:"label"; currentIndex:-1 }
-                Note { text: chosen ? chosen.label : "—" }
+                Note { visible: !!chosen; text: chosen ? chosen.label : "" }
                 Note { text: words[37]+"   "+Math.ceil(inventory.minimum/1073741824)+" GiB" }
                 C.Button { text: words[15]; icon.name:"view-refresh"; onClicked: scan() }
             }
             ColumnLayout {
                 visible: pageNo===4
                 Layout.fillWidth: true
+                Note { text: words[50] }
                 Field { id:full; objectName:"full"; placeholderText:words[16] }
                 Field { id:user; objectName:"user"; placeholderText:words[17] }
+                Note { text: words[18]; font.bold:true }
                 Field { id:host; placeholderText:words[18]; text:"tuxos" }
                 Field { id:pass; objectName:"pass"; placeholderText:words[19]; echoMode:TextInput.Password }
                 C.ProgressBar { id:quality; Layout.fillWidth:true; to:100; value:pass.text.length ? bridge.strength(pass.text) : 0 }
@@ -221,8 +238,12 @@ K.ApplicationWindow {
             ColumnLayout {
                 visible: pageNo===5
                 Layout.fillWidth: true
+                Note { text: words[51] }
+                Note { text: words[12]; font.bold:true }
                 Note { text: languages[lang]+" · "+region.currentText+" · "+keys.currentText+" · "+zone.currentText }
+                Note { text: words[4]; font.bold:true }
                 Note { text: user.text+"@"+host.text+"   ·   LUKS2 /home/"+user.text }
+                Note { text: words[3]; font.bold:true }
                 Note { text: chosen ? chosen.label : "" }
                 Note { text: inventory.layout.map(p=>p[1]+"   "+p[2]+" MiB"+(p[3]===null?" +":"")).join("\n") }
                 Note { text: words[22]; color:K.Theme.negativeTextColor; font.bold:true }
@@ -231,13 +252,14 @@ K.ApplicationWindow {
             ColumnLayout {
                 visible: pageNo>=6
                 Layout.fillWidth: true
-                Note { text: issue || words[29+Math.max(1,stageNo)] }
-                C.ProgressBar { Layout.fillWidth:true; from:0; to:7; value:stageNo; indeterminate:stageNo===0 && !issue }
+                Note { text: pageNo===7 ? words[53] : words[52] }
+                Note { text: issue || (pageNo===7 ? words[36] : (stageNo===0 ? words[30] : words[29+stageNo])); font.bold:true }
+                C.ProgressBar { visible:pageNo===6; Layout.fillWidth:true; from:0; to:7; value:stageNo; indeterminate:stageNo===0 && !issue }
                 Note { visible: pageNo===7; text: words[26] }
             }
         }
         footer: C.ToolBar {
-            implicitHeight: 58
+            implicitHeight: 48
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: K.Units.smallSpacing

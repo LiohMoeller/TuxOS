@@ -97,6 +97,9 @@ def launch():
     props=dict(bridge=controller, languages=LANGUAGES, regions=list(REGIONS), keyboards=LAYOUTS,
         mapping=list(REGIONS.values()),times=zones, initialLanguage=initial,initialRegion=locale,
         initialZone=local if local in zones else "UTC",catalog=[x.split("|") for x in (HERE/"strings").read_text().splitlines()])
+    if len(props["catalog"]) != len(LANGUAGES) or any(len(row) != 54 or not all(row) for row in props["catalog"]):
+        print("Incomplete installer translation catalog",file=sys.stderr)
+        return 1
     for k,v in props.items(): engine.rootContext().setContextProperty(k,v)
     engine.load(QUrl.fromLocalFile(str(HERE/"Main.qml")))
     if not engine.rootObjects(): return 1
@@ -110,7 +113,7 @@ def launch():
                 window.resize(width,height)
                 for language in range(8):
                     window.setProperty("lang",language)
-                    for page in range(6):
+                    for page in range(8):
                         window.setProperty("pageNo",page)
                         app.processEvents()
                         if window.property("heading")!=props["catalog"][language][page]:

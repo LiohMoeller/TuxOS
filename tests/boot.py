@@ -67,8 +67,10 @@ with tempfile.TemporaryDirectory() as tmp:
             press("f9")
             wait_for("LANG"+str(index),12)
             qmp("screendump",filename=str((out/f"installer-{code}.ppm").absolute()))
-        press("f6")
-        wait_for("ACCOUNT")
+        for marker, frame in (("KEYBOARD","keyboard"), ("REGION","region"), ("DRIVE","drive"), ("ACCOUNT","account")):
+            press("f6")
+            wait_for(marker)
+            qmp("screendump",filename=str((out/f"{frame}.ppm").absolute()))
         password="".join(secrets.choice(string.ascii_lowercase+string.digits) for _ in range(24))
         for key in password: press(key)
         press("f7")
@@ -76,6 +78,8 @@ with tempfile.TemporaryDirectory() as tmp:
         qmp("screendump",filename=str((out/"review.ppm").absolute()))
         press("spc")
         press("f8")
+        wait_for("STEP",60)
+        qmp("screendump",filename=str((out/"installation.ppm").absolute()))
         wait_for("INSTALLED",600)
         qmp("screendump",filename=str((out/"complete.ppm").absolute()))
         # INSTALLED is emitted only after sync and successful unmounts.
