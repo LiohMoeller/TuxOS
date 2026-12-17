@@ -18,7 +18,7 @@ TuxOS is the desktop counterpart to Tuxphone. Both projects share technical foun
 > [!WARNING]
 > TuxOS is in early development. There is no approved ISO yet. The installer currently accepts only the dedicated virtual test disk. **Installation erases the entire target drive.** Do not use a work computer yet.
 
-[Builds and test results](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU screenshots from build 27](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
+[Builds and test results](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU screenshots from build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
 ## Try TuxOS in QEMU
 
@@ -34,7 +34,7 @@ Open **Install TuxOS** on the live desktop.
 
 The welcome page introduces TuxOS and guides you through the installation.
 
-![TuxOS installer welcome page (build 27)](docs/screenshots/TuxOS-20261217202918-en.webp)
+![TuxOS installer welcome page (build 32)](docs/screenshots/TuxOS-20261217213544-en.webp)
 
 ### 2. Configure keyboard and region
 
@@ -52,7 +52,7 @@ Review your settings and the target drive. Installation starts only after your e
 
 Sign in with your new account using Plasma Login Manager. KDE Plasma opens after login.
 
-![Plasma Login Manager (build 27)](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+![Plasma Login Manager (build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
 Keep your password safe. Without it or a recovery method set up beforehand, you may lose access to your files. Keep separate encrypted backups.
 
@@ -65,6 +65,8 @@ TuxOS includes Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview and Oku
 ## How do I get updates?
 
 Use **Tuxupdate** for system updates and Discover for app updates. The immutable base is updated as a whole, not with individual apt upgrades. Two system slots let you return to the previous available version; they do not roll back personal files or settings.
+
+![Tuxupdate alpha8 – system update (build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
 The [build workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) runs on relevant changes, manually and every Monday. The public update channel is not yet approved.
 

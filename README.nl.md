@@ -18,7 +18,7 @@ TuxOS is de desktopvariant van Tuxphone. Beide projecten delen technische gronds
 > [!WARNING]
 > TuxOS is in een vroege ontwikkelingsfase. Er is nog geen goedgekeurde ISO. Het installatieprogramma accepteert alleen de speciale virtuele testschijf. **De installatie wist de volledige doelschijf.** Gebruik nog geen werkcomputer.
 
-[Builds en testresultaten](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-schermafbeeldingen van build 27](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
+[Builds en testresultaten](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-schermafbeeldingen van build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
 ## TuxOS uitproberen in QEMU
 
@@ -34,7 +34,7 @@ Open **TuxOS installeren** op het livebureaublad.
 
 Het welkomstscherm introduceert TuxOS en begeleidt je door de installatie.
 
-![Welkomstscherm van TuxOS (build 27)](docs/screenshots/TuxOS-20261217202918-nl.webp)
+![Welkomstscherm van TuxOS (build 32)](docs/screenshots/TuxOS-20261217213544-nl.webp)
 
 ### 2. Toetsenbord en regio instellen
 
@@ -52,7 +52,7 @@ Controleer de samenvatting en doelschijf. De installatie begint pas na je uitdru
 
 Meld je aan met je nieuwe account in Plasma Login Manager. KDE Plasma opent.
 
-![Plasma-aanmelding (build 27)](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+![Plasma-aanmelding (build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
 Bewaar je wachtwoord veilig. Zonder wachtwoord of vooraf ingestelde herstelmethode kun je de toegang tot je bestanden verliezen. Bewaar afzonderlijke versleutelde back-ups.
 
@@ -65,6 +65,8 @@ TuxOS bevat Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview en Okular.
 ## Hoe krijg ik updates?
 
 Gebruik **Tuxupdate** voor systeemupdates en Discover voor apps. De onveranderlijke basis wordt als geheel bijgewerkt, niet via losse apt-pakketten. Twee systeemsleuven maken terugkeer naar de vorige beschikbare versie mogelijk; persoonlijke bestanden en instellingen worden niet teruggezet.
+
+![Tuxupdate alpha8 – systeemupdate (build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
 De [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) bouwt images bij relevante wijzigingen, handmatig en iedere maandag. Het openbare updatekanaal is nog niet goedgekeurd.
 

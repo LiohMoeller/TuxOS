@@ -18,7 +18,7 @@ TuxOS est le pendant de Tuxphone pour ordinateur. Les deux projets partagent des
 > [!WARNING]
 > TuxOS est en début de développement. Aucune ISO n’est encore approuvée. L’installateur accepte uniquement le disque virtuel de test dédié. **L’installation efface tout le disque cible.** N’utilisez pas encore un ordinateur de travail.
 
-[Compilations et tests](https://github.com/LiohMoeller/TuxOS/actions) · [Captures QEMU du build 27](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
+[Compilations et tests](https://github.com/LiohMoeller/TuxOS/actions) · [Captures QEMU du build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
 ## Essayer TuxOS dans QEMU
 
@@ -34,7 +34,7 @@ Ouvrez **Installer TuxOS** sur le bureau live.
 
 L’écran d’accueil présente TuxOS et vous guide dans l’installation.
 
-![Écran d’accueil de l’installateur TuxOS (build 27)](docs/screenshots/TuxOS-20261217202918-fr.webp)
+![Écran d’accueil de l’installateur TuxOS (build 32)](docs/screenshots/TuxOS-20261217213544-fr.webp)
 
 ### 2. Configurer le clavier et la région
 
@@ -52,7 +52,7 @@ Vérifiez le récapitulatif et le disque cible. L’installation ne commence qu�
 
 Connectez-vous avec votre nouveau compte dans Plasma Login Manager. KDE Plasma s’ouvre.
 
-![Écran de connexion Plasma (build 27)](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+![Écran de connexion Plasma (build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
 Conservez votre mot de passe en lieu sûr. Sans lui ni méthode de récupération prévue, vous risquez de perdre vos données. Faites des sauvegardes chiffrées séparées.
 
@@ -65,6 +65,8 @@ Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview et Okular sont inclus.
 ## Comment recevoir les mises à jour ?
 
 Utilisez **Tuxupdate** pour le système et Discover pour les applications. La base immuable est mise à jour dans son ensemble, pas avec apt paquet par paquet. Deux emplacements système permettent de revenir à la version précédente disponible, sans restaurer vos fichiers ni réglages.
+
+![Tuxupdate alpha8 – mise à jour du système (build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
 Le [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) crée des images lors de changements pertinents, manuellement et chaque lundi. Le canal public n’est pas encore approuvé.
 

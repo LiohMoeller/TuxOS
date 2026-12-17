@@ -18,7 +18,7 @@ O TuxOS é a versão desktop do Tuxphone. Os dois projetos compartilham fundamen
 > [!WARNING]
 > O TuxOS está no início do desenvolvimento. Ainda não há ISO aprovada. O instalador aceita apenas o disco virtual de teste dedicado. **A instalação apaga todo o disco de destino.** Não use um computador de trabalho por enquanto.
 
-[Builds e testes](https://github.com/LiohMoeller/TuxOS/actions) · [Capturas QEMU da build 27](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
+[Builds e testes](https://github.com/LiohMoeller/TuxOS/actions) · [Capturas QEMU da build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
 ## Experimente o TuxOS no QEMU
 
@@ -34,7 +34,7 @@ Abra **Instalar TuxOS** na área de trabalho live.
 
 A tela de boas-vindas apresenta o TuxOS e orienta você durante a instalação.
 
-![Boas-vindas do instalador TuxOS (build 27)](docs/screenshots/TuxOS-20261217202918-pt-BR.webp)
+![Boas-vindas do instalador TuxOS (build 32)](docs/screenshots/TuxOS-20261217213544-pt-BR.webp)
 
 ### 2. Configure teclado e região
 
@@ -52,7 +52,7 @@ Revise o resumo e o disco de destino. A instalação só começa após sua confi
 
 Entre com a nova conta no Plasma Login Manager. O KDE Plasma será aberto.
 
-![Login do Plasma (build 27)](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+![Login do Plasma (build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
 Guarde a senha com segurança. Sem ela ou um método de recuperação previamente configurado, você pode perder o acesso aos arquivos. Mantenha backups criptografados separados.
 
@@ -65,6 +65,8 @@ O TuxOS inclui Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview e Okula
 ## Como recebo atualizações?
 
 Use o **Tuxupdate** para atualizações do sistema e o Discover para os aplicativos. A base imutável é atualizada por inteiro, não por pacotes individuais com apt. Dois slots de sistema permitem voltar à versão anterior disponível, sem restaurar arquivos e configurações pessoais.
+
+![Tuxupdate alpha8 – atualização do sistema (build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
 O [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) cria imagens quando há mudanças relevantes, manualmente e toda segunda-feira. O canal público ainda não foi aprovado.
 

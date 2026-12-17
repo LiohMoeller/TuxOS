@@ -18,7 +18,7 @@ TuxOS ist das Desktop-Pendant zu Tuxphone. Beide Projekte teilen technische Grun
 > [!WARNING]
 > TuxOS befindet sich in einer frühen Entwicklungsphase. Es gibt noch keine freigegebene ISO. Der Installer akzeptiert derzeit nur die eigens dafür eingerichtete virtuelle Testplatte. **Bei der Installation wird das gesamte Ziellaufwerk gelöscht.** Verwende noch keinen Arbeitsrechner.
 
-[Builds und Testresultate](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-Aufnahmen aus Build 27](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
+[Builds und Testresultate](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-Aufnahmen aus Build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
 ## TuxOS in QEMU ausprobieren
 
@@ -36,7 +36,7 @@ Starte die virtuelle Maschine mit der ISO als optischem Laufwerk. Wähle **TuxOS
 
 Wähle deine Sprache. Der Assistent stellt dir TuxOS vor und führt dich durch die Installation.
 
-![Willkommensseite des TuxOS-Installers (Build 27)](docs/screenshots/TuxOS-20261217202918-de.webp)
+![Willkommensseite des TuxOS-Installers (Build 32)](docs/screenshots/TuxOS-20261217213544-de.webp)
 
 ### 2. Tastatur und Region einrichten
 
@@ -54,7 +54,7 @@ Prüfe die Zusammenfassung und kontrolliere besonders das Ziellaufwerk. Erst dei
 
 Melde dich mit dem gerade erstellten Konto am Plasma Login Manager an. Danach öffnet sich KDE Plasma.
 
-![Plasma Login Manager (Build 27)](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+![Plasma Login Manager (Build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
 Bewahre dein Passwort sicher auf. Ohne Passwort oder einen zuvor eingerichteten Wiederherstellungsweg kannst du den Zugriff auf deine Daten verlieren. Sichere wichtige Dateien separat und verschlüsselt.
 
@@ -67,6 +67,8 @@ TuxOS bringt unter anderem Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwen
 ## Wie bekomme ich Updates?
 
 Systemupdates installierst du über **Tuxupdate**, App-Updates über Discover. TuxOS aktualisiert das unveränderliche Basissystem als Ganzes, statt einzelne Systempakete mit apt zu aktualisieren. Die beiden System-Slots erlauben die Rückkehr zur vorherigen vorhandenen Version; persönliche Dateien und Einstellungen werden dabei nicht zurückgesetzt.
+
+![Tuxupdate alpha8 – Systemupdate (Build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
 Der [Build-Workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) erstellt Images bei relevanten Änderungen, manuell und jeden Montag. Der öffentliche Updatekanal ist noch nicht freigegeben.
 

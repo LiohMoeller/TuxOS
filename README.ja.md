@@ -18,7 +18,7 @@ TuxOS は Tuxphone のデスクトップ版に相当する独立したプロジ�
 > [!WARNING]
 > TuxOS は初期開発段階です。承認済みの ISO はまだありません。インストーラーは専用の仮想テストディスクのみを受け付けます。**インストールすると対象ディスクの全データが消去されます。** まだ業務用 PC では使用しないでください。
 
-[ビルドとテスト結果](https://github.com/LiohMoeller/TuxOS/actions) · [ビルド 27 の QEMU 画像](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
+[ビルドとテスト結果](https://github.com/LiohMoeller/TuxOS/actions) · [ビルド 32 の QEMU 画像](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
 ## QEMU で TuxOS を試す
 
@@ -34,7 +34,7 @@ ISO を仮想光学ドライブに接続して起動し、TuxOS を試す、ま�
 
 ようこそ画面では TuxOS の特徴を紹介し、インストールを案内します。
 
-![TuxOS インストーラーのようこそ画面（ビルド 27）](docs/screenshots/TuxOS-20261217202918-ja.webp)
+![TuxOS インストーラーのようこそ画面（ビルド 32）](docs/screenshots/TuxOS-20261217213544-ja.webp)
 
 ### 2. キーボードと地域を設定
 
@@ -52,7 +52,7 @@ ISO を仮想光学ドライブに接続して起動し、TuxOS を試す、ま�
 
 Plasma Login Manager で新しいアカウントにログインすると、KDE Plasma が開きます。
 
-![Plasma ログイン画面（ビルド 27）](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+![Plasma ログイン画面（ビルド 32）](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
 パスワードは安全に保管してください。パスワードや事前に設定した復旧手段がない場合、データにアクセスできなくなる可能性があります。別の場所に暗号化バックアップを保存してください。
 
@@ -65,6 +65,8 @@ Firefox、Dolphin、Konsole、Kate、Ark、Spectacle、Gwenview、Okular など�
 ## アップデート方法
 
 システムは **Tuxupdate**、アプリは Discover で更新します。不変のベース全体を更新するため、apt による個別のシステムパッケージ更新は行いません。2 つのシステムスロットにより以前の利用可能なバージョンに戻せますが、個人ファイルや設定は復元されません。
+
+![Tuxupdate alpha8 – システムアップデート（ビルド 32）](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
 [ビルドワークフロー](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) は関連変更時、手動実行時、毎週月曜日にイメージを作成します。公開アップデートチャンネルは未承認です。
 
