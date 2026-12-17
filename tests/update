@@ -31,6 +31,8 @@ if [ ! -f "$stamp" ]; then
     runuser -u tuxqa -- sh -c 'umask 077; echo TuxOS > "$HOME/keep"; echo Test > "$HOME/.config/qa-settings"'
     test "$IMAGE_VERSION" != "$expected"
     sleep 6
+    user_session systemd-run --user --wait --collect --unit=qa-tuxupdate-navigation --property=Type=exec /usr/bin/tuxupdate --smoke-test
+    echo QA_TUXUPDATE_NAVIGATION
     probe_app tuxupdate
     probe_app plasma-discover
     updatectl list
