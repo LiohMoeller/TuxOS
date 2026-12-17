@@ -4,11 +4,11 @@
 
 TuxOS combineert Debian Sid, Plasma 6 en Wayland op AMD64-pc’s. Het deelt Tuxupdate met Tuxphone. Voor de installatie zijn geen telefoon, online account of clouddienst nodig.
 
-![TuxOS-installatieprogramma op het livebureaublad](docs/screenshots/TuxOS-20261217132305-nl.webp)
+![TuxOS-installatieprogramma op het livebureaublad](docs/screenshots/TuxOS-20261217202918-nl.webp)
 
-![Nieuwe Plasma-aanmeldbeheerder](docs/screenshots/TuxOS-20261217132305-greeter.webp)
+![Nieuwe Plasma-aanmeldbeheerder](docs/screenshots/TuxOS-20261217202918-greeter.webp)
 
-[Geïnstalleerd Plasma-bureaublad met Discover](docs/screenshots/TuxOS-20261217132305-desktop.webp) · [Originele QEMU-schermafbeeldingen van de geteste ontwerpbuild (20261217132305)](https://github.com/LiohMoeller/TuxOS/actions/runs/50062694985)
+[Geïnstalleerd Plasma-bureaublad met Discover](docs/screenshots/TuxOS-20261217202918-desktop.webp) · [Tuxupdate](docs/screenshots/TuxOS-20261217202918-tuxupdate.webp) · [Originele QEMU-schermafbeeldingen van build 27 (20261217202918)](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
 
 > In ontwikkeling. Er is nog geen goedgekeurde ISO. De [testresultaten](https://github.com/LiohMoeller/TuxOS/actions) zijn tijdelijk. Alleen de speciale testschijf in QEMU wordt aanvaard.
 
