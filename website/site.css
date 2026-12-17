@@ -41,11 +41,13 @@ p{margin:0 0 18px;color:var(--muted)}
 .screens{margin:56px 0 68px}
 .gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+figure:first-child:nth-last-child(3){grid-column:1/-1}
 figure a{display:block}
 figure img{display:block;width:100%;height:auto}
 figcaption{padding:13px 17px;color:var(--muted);font-size:.9rem}
 .documentation{max-width:900px;margin:0 auto}
 .prose{padding:30px 0;border-top:1px solid var(--line)}
+.prose table{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:20px}.prose td,.prose th{border-bottom:1px solid var(--line);padding:10px;text-align:left;overflow-wrap:anywhere}.prose h3{font-size:1.15rem;margin:24px 0 10px}
 .prose p,.prose li{color:var(--muted);overflow-wrap:anywhere}
 .prose li{margin-bottom:10px;padding-left:4px}
 code{font-size:.9em;background:#1b2941;color:#f5e5c8;padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}

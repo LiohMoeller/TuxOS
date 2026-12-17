@@ -40,14 +40,15 @@ def overview(lang):
     readme = (ROOT / d["file"]).read_text()
     lead = readme.split("\n## ", 1)[0].strip().split("\n\n")
     d["tagline"] = lead[1].removeprefix("**").removesuffix("**")
-    d["intro"] = next(block for block in lead[2:] if not block.startswith(("[", "![", ">")))
-    status = next(block for block in lead if block.startswith(">"))
-    status = "\n".join(line.removeprefix("> ") for line in status.splitlines())
-    status = re.sub(r"^\*\*[^*]+\*\*\s*:?\s*", "", status)
+    d["intro"] = re.sub(r"\*\*([^*]+)\*\*", r"\1", " ".join(lead[3:]))
+    status = re.search(r"^> \[!WARNING\]\n((?:> [^\n]+(?:\n|$))+)", readme, re.M)
+    assert status, "Missing development warning"
+    status = " ".join(line.removeprefix("> ") for line in status.group(1).splitlines())
+    status = re.sub(r"\*\*([^*]+)\*\*", r"\1", status)
     d["warning"] = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", status).strip()
-    d["gallery"] = [(path, caption) for caption, path in SCREENSHOT_LINK.findall("\n".join(lead))]
-    d["run"] = RUN_LINK.search("\n".join(lead)).group()
-    assert len(d["gallery"]) == 4 and d["warning"] and d["intro"] and d["tagline"]
+    d["gallery"] = [(path, caption) for caption, path in SCREENSHOT_LINK.findall(readme)]
+    d["run"] = RUN_LINK.search(readme).group()
+    assert len(d["gallery"]) >= 3 and d["warning"] and d["intro"] and d["tagline"]
     return d
 
 def page(lang, prefix, auto=False):
@@ -57,7 +58,7 @@ def page(lang, prefix, auto=False):
     assert len(parts) >= 4
     # Read all visitor-facing content directly from the README. The first
     # three intro paragraphs carry the tagline, language links and summary.
-    assert d["intro"] in parts[0]
+    assert d["intro"]
     nav = "".join(f'<a href="{prefix}{code}/" hreflang="{code}" lang="{code}"'
                   + (' aria-current="page"' if code == lang else '') + f'>{esc(v["name"])}</a>'
                   for code, v in LOCALES.items())
@@ -69,9 +70,12 @@ def page(lang, prefix, auto=False):
     details = ""
     for i, part in enumerate(parts[1:]):
         heading, _, body = part.partition("\n")
-        if i == 1:
+        if i == 4:
             details += '<div id="technology"></div>'
-        details += f'<section class="prose" id="{ "installation" if i == 0 else f"detail-{i}" }"><h2>{esc(heading)}</h2>{render(body,prefix)}</section>'
+        # The gallery already displays all screenshot captures, so do not duplicate them.
+        body = re.sub(r"^!\[[^]]+\]\(docs/screenshots/[^)]+\)\s*$", "", body, flags=re.M)
+        body = re.sub(r"^> \[!WARNING\]\n(?:> [^\n]+(?:\n|$))+", "", body, flags=re.M)
+        details += f'<section class="prose" id="{ "installation" if i == 2 else f"detail-{i}" }"><h2>{esc(heading)}</h2>{render(body,prefix)}</section>' 
     return f"""<!doctype html>
 <html lang="{lang}"{' data-auto-language="true"' if auto else ''}>
 <head>

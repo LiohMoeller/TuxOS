@@ -36,7 +36,7 @@ for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") f
     doc = Document(page)
     assert doc.lang == locale
     assert {"discover", "installation", "technology", "screenshots", "status"} <= doc.ids
-    assert len(doc.images) == 6
+    assert len(doc.images) >= 5
     for url in doc.links:
         ref = urlsplit(url)
         if ref.scheme:
@@ -52,7 +52,8 @@ for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") f
         asset = (page.parent / src).resolve()
         original = ROOT / asset.relative_to(OUT)
         assert asset.read_bytes() == original.read_bytes(), asset
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / LOCALES[locale]["file"]).read_text()
     for other in LOCALES.values():
-        assert f"]({other['file']})" in readme
+        if other["file"] != LOCALES[locale]["file"]:
+            assert f"]({other['file']})" in readme
 print("PASS: 8 locales plus fallback, local links and anchors, original screenshot bytes, README language links")

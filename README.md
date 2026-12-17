@@ -2,57 +2,80 @@
 
 **Dein Computer. Mit Linux.**
 
-[Deutsch](README.md) · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
+Deutsch · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-TuxOS ist ein Desktop für PCs und Notebooks mit Debian Sid, KDE Plasma 6 und Wayland. Das Projekt teilt das Updateprogramm und technische Grundlagen mit Tuxphone. Es läuft unabhängig vom Smartphone. Für die Installation sind weder ein Onlinekonto noch ein Cloud-Dienst vorgesehen.
+TuxOS kombiniert **KDE Plasma** mit einem unveränderlichen Debian Sid. Der Desktop läuft unter Wayland und lässt sich wie gewohnt anpassen. Zusätzliche Apps installierst du über Discover als Flatpaks in deinem Benutzerkonto. Dein persönliches Verzeichnis ist mit LUKS2 verschlüsselt.
 
-![TuxOS-Installer auf dem Live-Desktop](docs/screenshots/TuxOS-20261217202918-de.webp)
+TuxOS ist das Desktop-Pendant zu Tuxphone. Beide Projekte teilen technische Grundlagen und das Updateprogramm Tuxupdate. Du brauchst kein Smartphone, kein Onlinekonto und keinen Cloud-Dienst.
 
-![Neuer Plasma Login Manager](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+## Computer und Images
 
-[Installierter Plasma-Desktop mit Discover](docs/screenshots/TuxOS-20261217202918-desktop.webp) · [Tuxupdate](docs/screenshots/TuxOS-20261217202918-tuxupdate.webp) · [Originale QEMU-Aufnahmen aus Build 27 (20261217202918)](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
+| Plattform | Stand |
+| --- | --- |
+| Intel- und AMD-PCs (64 Bit, UEFI) | In Entwicklung |
+| QEMU (AMD64, UEFI) | In der VM getestet |
 
-> **Entwicklungsstand**
-> Es gibt noch kein freigegebenes Installationsmedium. Die [Builds](https://github.com/LiohMoeller/TuxOS/actions) dienen der Entwicklung. Der Installer akzeptiert zurzeit ausschliesslich die dafür eingerichtete virtuelle Testplatte. Verwende die Images nicht auf einem Arbeitsrechner.
+> [!WARNING]
+> TuxOS befindet sich in einer frühen Entwicklungsphase. Es gibt noch keine freigegebene ISO. Der Installer akzeptiert derzeit nur die eigens dafür eingerichtete virtuelle Testplatte. **Bei der Installation wird das gesamte Ziellaufwerk gelöscht.** Verwende noch keinen Arbeitsrechner.
 
-## Ausprobieren und installieren
+[Builds und Testresultate](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-Aufnahmen aus Build 27](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
 
-Die Referenzumgebung ist ein AMD64-Rechner mit UEFI, virtueller Grafikkarte, 6 GiB RAM, zwei CPU-Kernen und einer leeren 64-GiB-SSD. Das sind die Testparameter. Die tatsächliche Mindestkapazität der SSD hängt von der Grösse des Images ab.
+## TuxOS in QEMU ausprobieren
 
-1. Prüfe vor dem Start die Signatur und die SHA256-Prüfsummen wie in der [Bauanleitung](docs/build.md) beschrieben. Ein mitgeliefertes Testzertifikat allein belegt keine Herkunft.
-2. Nutze für den VM-Test die ISO als optisches UEFI-Laufwerk. Für spätere freigegebene Hybrid-ISOs kannst du den KDE ISO Image Writer verwenden. Vergleiche Modell und Kapazität des USB-Sticks vor dem Schreiben. Sein gesamter Inhalt wird gelöscht. Kopiere die ISO nicht als gewöhnliche Datei.
-3. Wähle im Bootmenü «TuxOS ausprobieren oder installieren». Die Live-Sitzung soll automatisch starten. Änderungen im temporären Overlay gehen beim Ausschalten verloren.
-4. Öffne «TuxOS installieren» auf dem Desktop oder im Anwendungsmenü. Prüfe Sprache, Tastatur im Testfeld, Region und Zeitzone. Schweizer Deutsch und Französisch haben eigene Tastaturlayouts. Für die Schweiz stehen de_CH, fr_CH und it_CH zur Verfügung.
-5. Wähle das Ziellaufwerk bewusst aus. Eine Installation neben einem vorhandenen System wird noch nicht unterstützt. Notiere vorab, welches Gerät leer sein darf.
-6. Vergib Benutzername, Rechnername und ein langes, einzigartiges Passwort. Prüfe die Zusammenfassung. Erst deine Bestätigung und der Klick auf «TuxOS installieren» starten den Schreibvorgang. Das gesamte ausgewählte Laufwerk wird neu partitioniert.
-7. Entferne nach erfolgreicher Installation das Medium beim Neustart. Bei einer Fehlermeldung den Rechner nicht als erfolgreich installiert behandeln.
+Du kannst den Desktop und den grafischen Installer in einer virtuellen Maschine ausprobieren. Für unsere Tests verwenden wir einen virtuellen AMD64-Rechner mit UEFI, zwei CPU-Kernen, 6 GiB RAM und einer leeren virtuellen SSD mit 64 GiB. Die tatsächliche Mindestgrösse hängt vom Image ab.
 
-## Alltag
+Die [Bauanleitung](docs/build.md) erklärt, wie du ein Testimage erstellst und Signaturen sowie SHA-256-Prüfsummen überprüfst. Ein mitgeliefertes Testzertifikat allein belegt keine Herkunft.
 
-Die Paketauswahl umfasst Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview, Okular, KCalc, Systemmonitor, KDE Connect und Discover. Firefox aus Sid ist für den Offlinebetrieb Teil des Systemimages. Eine zweite Browserinstallation ist nicht vorgesehen. Plasma bleibt über die Systemeinstellungen anpassbar.
+Starte die virtuelle Maschine mit der ISO als optischem Laufwerk. Wähle **TuxOS ausprobieren oder installieren**. Änderungen am Live-System gehen beim Ausschalten verloren.
 
-Flathub wird pro Benutzer mit einem lokal gespeicherten, auf seine Prüfsumme geprüften Eintrag initialisiert. Nach erfolgreicher Einrichtung verhindert eine Markierung das erneute Hinzufügen einer bewusst entfernten Quelle. Prüfe bei Problemen mit Discover zuerst die Benutzerquelle mit `flatpak remotes --user`. Für den Download zusätzlicher Anwendungen ist Internet nötig. Die Systemaktualisierung gehört zu Tuxupdate. Führe keine Paketupgrades mit apt auf der Installation durch.
+## TuxOS mit dem grafischen Installer installieren
 
-## Anmeldung und Wiederherstellung
+Öffne **TuxOS installieren** auf dem Live-Desktop.
 
-Der erste Benutzer gehört zur Gruppe sudo. systemd-homed verwaltet pro Konto ein eigenes LUKS2-Image auf der Home-Partition. Das Anmeldepasswort soll dieses Image öffnen. Für ein weiteres Konto ist `sudo homectl create NAME --storage=luks --fs-type=ext4` vorgesehen. Verwende `homectl passwd` für Passwortänderungen. Die Plasma-Kontoverwaltung ist noch nicht für diesen Ablauf qualifiziert.
+### 1. Sprache wählen
 
-Eine Bildschirmsperre lässt die Daten einer laufenden Sitzung in der Regel zugänglich. Melde dich vollständig ab und prüfe den Zustand mit `homectl inspect NAME`. Sichere wichtige Daten separat und verschlüsselt. Ohne Passwort, vorher eingerichteten Wiederherstellungsschlüssel oder Sicherung kann ein verlorener Zugang endgültig sein. Die aktuelle Version legt keinen automatischen Ersatzschlüssel an.
+Wähle deine Sprache. Der Assistent stellt dir TuxOS vor und führt dich durch die Installation.
 
-## Systemwechsel
+![Willkommensseite des TuxOS-Installers (Build 27)](docs/screenshots/TuxOS-20261217202918-de.webp)
 
-Das Image für /usr und der zugehörige Verity-Baum haben jeweils zwei GPT-Plätze. Die signierte Kerneldatei enthält Versionsnummer und Root-Hash. Ein unvollständiger Download kann als Teilinstallation zurückbleiben. Der [Transfertest](tools/transfer-test) prüft die Bereinigung mit systemd-sysupdate und den erneuten Abruf. Der produktive Kanal ist geschlossen.
+### 2. Tastatur und Region einrichten
 
-Für einen Rückweg ist die Auswahl des vorigen Kernel-Eintrags im systemd-boot-Menü vorgesehen. Der vorherige Stand muss noch vorhanden sein. Die persönlichen Dateien und die persistenten Einstellungen werden dabei nicht auf einen älteren Stand zurückgesetzt. Die vollständige Rückkehr und die automatische Bootbewertung sind erst nach den VM-Tests freigegeben.
+Wähle deine Tastaturbelegung und teste Sonderzeichen im Eingabefeld. Stelle danach Region und Zeitzone ein. Für die Schweiz stehen deutsche und französische Tastaturbelegungen sowie die entsprechenden Regionen bereit.
 
-## Hardware und Sicherheit
+### 3. Laufwerk und Benutzerkonto wählen
 
-[Testergebnisse und Aufnahmen aus QEMU](docs/validation.md)
+Wähle die leere virtuelle SSD. Erstelle dein Benutzerkonto, gib dem Computer einen Namen und vergib ein langes, einzigartiges Passwort. Das Passwort entsperrt auch dein verschlüsseltes Home-Verzeichnis.
 
-Intel und AMD, Mesa, freie NVIDIA-Treiber, WLAN- und Bluetooth-Firmware, PipeWire, CUPS, Scanner und fwupd sind in der Paketauswahl berücksichtigt. Tests auf echten Geräten stehen aus. Prüfe besonders Suspend, Akkulaufzeit, externe Bildschirme, Audio, WLAN, Touchpad und Firmware. Proprietäre NVIDIA-Kernelmodule sind nicht integriert. Eine spätere Integration braucht pro Kernel gebaute, geprüfte und signierte Module.
+### 4. Installation bestätigen
 
-Lies das [Sicherheitsmodell](docs/security.md) zu unverschlüsselten Systemdaten, Schlüsseln und Secure Boot sowie die [Architekturentscheidungen](docs/architecture.md). Die [Bauanleitung](docs/build.md) beschreibt Tests, CI und Prüfsummen.
+Prüfe die Zusammenfassung und kontrolliere besonders das Ziellaufwerk. Erst deine ausdrückliche Zustimmung startet die Installation. Lass den Computer eingeschaltet. Entferne nach erfolgreicher Installation die ISO beim Neustart.
 
-## Lizenz
+## Erster Start
 
-Eigener TuxOS-Code steht unter [GPL-3.0-or-later](LICENSE). Die Lizenzangaben der mitgelieferten Pakete und übernommenen Komponenten bleiben gültig. Das Weltraumbild stammt aus VibeOS über Tuxphone mit Aufnahmen der NASA. Tux wurde von Larry Ewing mit GIMP erstellt. Einzelheiten und weitere Urheber stehen in den [Bildnachweisen](branding/CREDITS).
+Melde dich mit dem gerade erstellten Konto am Plasma Login Manager an. Danach öffnet sich KDE Plasma.
+
+![Plasma Login Manager (Build 27)](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+
+Bewahre dein Passwort sicher auf. Ohne Passwort oder einen zuvor eingerichteten Wiederherstellungsweg kannst du den Zugriff auf deine Daten verlieren. Sichere wichtige Dateien separat und verschlüsselt.
+
+## Apps installieren
+
+TuxOS bringt unter anderem Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview und Okular mit. In **Discover** kannst du weitere Apps von Flathub installieren und aktualisieren. Flathub wird für dein Benutzerkonto eingerichtet. Wenn die Liste leer ist, prüfe deine Internetverbindung und öffne Discover erneut. Mit `flatpak remotes --user` kannst du deine persönlichen Quellen anzeigen.
+
+![Discover auf dem installierten Plasma-Desktop (Build 27)](docs/screenshots/TuxOS-20261217202918-desktop.webp)
+
+## Wie bekomme ich Updates?
+
+Systemupdates installierst du über **Tuxupdate**, App-Updates über Discover. TuxOS aktualisiert das unveränderliche Basissystem als Ganzes, statt einzelne Systempakete mit apt zu aktualisieren. Die beiden System-Slots erlauben die Rückkehr zur vorherigen vorhandenen Version; persönliche Dateien und Einstellungen werden dabei nicht zurückgesetzt.
+
+Der [Build-Workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) erstellt Images bei relevanten Änderungen, manuell und jeden Montag. Der öffentliche Updatekanal ist noch nicht freigegeben.
+
+## Hilfe und Lizenzen
+
+Bei Problemen kannst du [einen Fehler melden](https://github.com/LiohMoeller/TuxOS/issues). Gib die Image-Version und Fehlermeldung an und entferne persönliche Daten aus Protokollen.
+
+Weitere Informationen: [Architektur](docs/architecture.md) · [Sicherheit](docs/security.md) · [Testnachweise](docs/validation.md)
+
+Der eigene Code steht unter [GPL-3.0-or-later](LICENSE). Die [Bildnachweise](branding/CREDITS) nennen die Herkunft und Lizenzen des Weltraum-Artworks und der Icons.
+
+Weitere Projekte: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate)

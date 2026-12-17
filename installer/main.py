@@ -123,6 +123,13 @@ def launch():
                             print("Clipped sidebar navigation",width,height,language,page,file=sys.stderr)
                             app.exit(4)
                             return
+                        if page == 0:
+                            features=window.findChild(QQuickItem,"welcomeFeatures")
+                            selector=window.findChild(QQuickItem,"languages")
+                            if not features or not selector or features.height() <= 0 or features.width() > selector.width() + 2 or features.y() - selector.y() - selector.height() < 12:
+                                print("Welcome features overlap language selector",width,height,language,file=sys.stderr)
+                                app.exit(5)
+                                return
                         if window.property("heading")!=props["catalog"][language][page]:
                             app.exit(2)
                             return

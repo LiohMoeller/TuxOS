@@ -19,7 +19,7 @@
     "contribute": "Mitmachen",
     "related": "Weitere Projekte",
     "file": "README.md",
-    "evidence": "Originalaufnahmen aus dem aktuellen QEMU-Testlauf (Build 27)."
+    "evidence": "Originalaufnahmen aus QEMU."
   },
   "en": {
     "name": "English",
@@ -41,7 +41,7 @@
     "contribute": "Contribute",
     "related": "Related projects",
     "file": "README.en.md",
-    "evidence": "Original screenshots from the current QEMU test run (build 27)."
+    "evidence": "Original QEMU screenshots."
   },
   "fr": {
     "name": "Français",
@@ -63,7 +63,7 @@
     "contribute": "Participer",
     "related": "Projets associés",
     "file": "README.fr.md",
-    "evidence": "Captures originales du test QEMU actuel (build 27)."
+    "evidence": "Captures originales de QEMU."
   },
   "it": {
     "name": "Italiano",
@@ -85,7 +85,7 @@
     "contribute": "Contribuisci",
     "related": "Progetti correlati",
     "file": "README.it.md",
-    "evidence": "Screenshot originali del test QEMU attuale (build 27)."
+    "evidence": "Screenshot originali di QEMU."
   },
   "es": {
     "name": "Español",
@@ -107,7 +107,7 @@
     "contribute": "Colaborar",
     "related": "Proyectos relacionados",
     "file": "README.es.md",
-    "evidence": "Capturas originales de la prueba actual en QEMU (compilación 27)."
+    "evidence": "Capturas originales de QEMU."
   },
   "nl": {
     "name": "Nederlands",
@@ -129,7 +129,7 @@
     "contribute": "Bijdragen",
     "related": "Verwante projecten",
     "file": "README.nl.md",
-    "evidence": "Originele schermafbeeldingen van de huidige QEMU-test (build 27)."
+    "evidence": "Originele QEMU-schermafbeeldingen."
   },
   "pt": {
     "name": "Português",
@@ -151,7 +151,7 @@
     "contribute": "Contribuir",
     "related": "Projetos relacionados",
     "file": "README.pt-BR.md",
-    "evidence": "Capturas originais do teste atual do QEMU (build 27)."
+    "evidence": "Capturas originais do QEMU."
   },
   "ja": {
     "name": "日本語",
@@ -173,6 +173,6 @@
     "contribute": "開発に参加",
     "related": "関連プロジェクト",
     "file": "README.ja.md",
-    "evidence": "現在の QEMU テスト実行（ビルド 27）のオリジナル画像。"
+    "evidence": "QEMU のオリジナル画像。"
   }
 }

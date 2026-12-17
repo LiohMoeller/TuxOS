@@ -127,7 +127,7 @@ with tempfile.TemporaryDirectory() as tmp:
             wait_for(result,600)
             if attempt == 1:
                 wait_for("LOCKED",110)
-        for marker in ("REJECTED","STAGED","LOCKED","UPDATED","ROLLED_BACK"):
+        for marker in ("REJECTED","TUXUPDATE_NAVIGATION","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","UPDATED","ROLLED_BACK"):
             if "QA_"+marker not in serial.read_text(errors="replace"):
                 raise RuntimeError("Missing evidence for "+marker)
         for line in serial.read_text(errors="replace").splitlines():

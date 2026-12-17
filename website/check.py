@@ -39,7 +39,7 @@ def main():
                     assert page.locator("html").get_attribute("lang") == locale
                     assert page.locator("h1").inner_text() == d["tagline"]
                     assert d["warning"] in page.locator(".status").inner_text()
-                    assert page.locator(".gallery img").count() == 4
+                    assert page.locator(".gallery img").count() == len(d["gallery"])
                     assert [img.get_attribute("src") for img in page.locator(".gallery img").all()] == ["../" + path for path, _ in d["gallery"]]
                     assert page.locator(".brand img").get_attribute("src").endswith("branding/icons/256x256/tuxos.png")
                     for size in (1440, 1024, 390, 320):

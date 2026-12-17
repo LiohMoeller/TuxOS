@@ -2,34 +2,78 @@
 
 **あなたのコンピューターに Linux を。**
 
-TuxOS は AMD64 PC 向けに Debian Sid、Plasma 6、Wayland を組み合わせたデスクトップです。Tuxphone と同じ Tuxupdate を使います。インストールにスマートフォン、オンラインアカウント、クラウドサービスは不要です。
+[Deutsch](README.md) · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · [Português (Brasil)](README.pt-BR.md) · 日本語
 
-![ライブデスクトップ上の TuxOS インストーラー](docs/screenshots/TuxOS-20261217202918-ja.webp)
+TuxOS は **KDE Plasma** と不変の Debian Sid ベースを組み合わせたデスクトップ OS です。Wayland 上で動作し、デスクトップを自由にカスタマイズできます。追加アプリは Discover から Flatpak として自分のアカウントにインストールします。ホームディレクトリは LUKS2 で暗号化されます。
 
-![新しい Plasma ログインマネージャー](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+TuxOS は Tuxphone のデスクトップ版に相当する独立したプロジェクトです。両者は技術基盤と Tuxupdate を共有します。スマートフォン、オンラインアカウント、クラウドサービスは不要です。
 
-[インストール済み Plasma デスクトップと Discover](docs/screenshots/TuxOS-20261217202918-desktop.webp) · [Tuxupdate](docs/screenshots/TuxOS-20261217202918-tuxupdate.webp) · [ビルド 27 の QEMU スクリーンショット (20261217202918)](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
+## コンピューターとイメージ
 
-> 開発中です。承認済みの ISO はまだありません。[テスト結果](https://github.com/LiohMoeller/TuxOS/actions) の保存期間は限られています。インストール先は QEMU の専用テストディスクに限定しています。
+| プラットフォーム | 開発状況 |
+| --- | --- |
+| Intel / AMD PC（64 ビット、UEFI） | 開発中 |
+| QEMU（AMD64、UEFI） | 仮想マシンでテスト済み |
 
-## インストール
+> [!WARNING]
+> TuxOS は初期開発段階です。承認済みの ISO はまだありません。インストーラーは専用の仮想テストディスクのみを受け付けます。**インストールすると対象ディスクの全データが消去されます。** まだ業務用 PC では使用しないでください。
 
-基準の仮想マシンは UEFI、CPU 2 コア、メモリー 6 GiB、空のディスク 64 GiB を使用します。必要な容量はイメージによって変わります。[ビルド手順](docs/build.md) に従い、別経路で取得した証明書の指紋と照合してから、SHA256SUMS の署名と各ファイルのハッシュを確認してください。同梱のテスト証明書だけでは出所を確認できません。
+[ビルドとテスト結果](https://github.com/LiohMoeller/TuxOS/actions) · [ビルド 27 の QEMU 画像](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
 
-仮想マシンの光学ドライブから ISO を起動します。将来承認されたハイブリッド ISO を USB メモリーに書き込む際は KDE ISO Image Writer を使い、機種名と容量を確認してください。書き込み先のデータはすべて消えます。
+## QEMU で TuxOS を試す
 
-ライブ環境の変更は終了時に消えます。「TuxOS をインストール」を開き、言語とキーボードを選んで入力を試します。地域、時刻、空のディスクを確認してアカウントを作成します。パーティションを確認して消去を承認すると、ディスク全体が初期化されます。デュアルブートは未対応です。正常に完了したら再起動時にメディアを取り外してください。
+テスト用 VM は UEFI、2 CPU コア、6 GiB RAM、空の 64 GiB 仮想 SSD を使用します。必要な最小容量はイメージによって異なります。[ビルドガイド](docs/build.md) に従ってテストイメージを作成し、署名と SHA-256 チェックサムを検証してください。同梱のテスト証明書だけでは真正性を確認できません。
 
-## アプリと暗号化
+ISO を仮想光学ドライブに接続して起動し、TuxOS を試す、またはインストールする項目を選択します。ライブ環境の変更はシャットダウン時に失われます。
 
-Dolphin、Konsole、Kate、Discover、Sid の Firefox を含みます。Flathub は各ユーザーの初回ログイン時にローカルの情報で設定します。アプリの取得にはインターネットが必要です。`flatpak remotes --user` で確認できます。初期設定後に削除した登録は復元しません。
+## グラフィカルインストーラーで TuxOS をインストール
 
-最初のユーザーは sudo を使えます。systemd-homed はユーザー別の LUKS2 ホームを管理します。パスワード変更には `homectl passwd` を使います。空き容量を確認後、`sudo homectl create NAME --storage=luks --fs-type=ext4` で新しいアカウントを作成できます。Plasma のユーザー管理は検証中です。画面ロック中もデータにアクセスできる場合があります。ログアウトして `homectl inspect NAME` で確認してください。復旧手段がない場合、パスワードを失うとデータを取り戻せません。暗号化したバックアップを保管してください。
+ライブデスクトップから **TuxOS をインストール** を開きます。
 
-## 更新と復旧
+### 1. 言語を選ぶ
 
-システムには Tuxupdate を使い、apt での更新は避けてください。/usr と検証用ツリーに二組の領域を用意し、署名済みカーネルがバージョンを選びます。更新後は systemd-boot の以前の項目から旧システムに戻す設計です。個人ファイルや永続設定は元に戻りません。公開配信と自動復旧は検証中です。
+ようこそ画面では TuxOS の特徴を紹介し、インストールを案内します。
 
-Intel、AMD、Mesa、自由な NVIDIA ドライバー、Wi-Fi、音声、印刷は実機検証が必要です。独自の NVIDIA モジュールは含みません。出荷時の Secure Boot 鍵はテスト証明書を信頼しません。ホーム外のデータは[セキュリティ](docs/security.md)、設計は[構成](docs/architecture.md)、毎週月曜日のビルドと試験は[開発手順](docs/build.md)を参照してください。
+![TuxOS インストーラーのようこそ画面（ビルド 27）](docs/screenshots/TuxOS-20261217202918-ja.webp)
 
-独自コードは [GPL-3.0-or-later](LICENSE) です。第三者のライセンスは引き続き適用されます。NASA、VibeOS、Larry Ewing による Tux の[クレジット](branding/CREDITS)をご覧ください。
+### 2. キーボードと地域を設定
+
+キーボード配列を選び、特殊文字を入力して確認します。地域とタイムゾーンを設定します。
+
+### 3. ディスクを選びアカウントを作成
+
+空の仮想 SSD を選び、アカウントとコンピューター名を設定し、長く固有のパスワードを指定します。同じパスワードで暗号化されたホームを解除します。
+
+### 4. インストールを確認
+
+設定の概要と対象ディスクを確認します。明示的に承認するまでインストールは始まりません。電源を切らず、正常に完了した後の再起動時に ISO を取り外します。
+
+## 初回起動
+
+Plasma Login Manager で新しいアカウントにログインすると、KDE Plasma が開きます。
+
+![Plasma ログイン画面（ビルド 27）](docs/screenshots/TuxOS-20261217202918-greeter.webp)
+
+パスワードは安全に保管してください。パスワードや事前に設定した復旧手段がない場合、データにアクセスできなくなる可能性があります。別の場所に暗号化バックアップを保存してください。
+
+## アプリをインストール
+
+Firefox、Dolphin、Konsole、Kate、Ark、Spectacle、Gwenview、Okular などを搭載しています。**Discover** から自分のアカウント用に設定された Flathub の Flatpak をインストール・更新できます。一覧が空の場合はインターネット接続を確認して Discover を再起動します。`flatpak remotes --user` でソースを確認できます。
+
+![インストール済み Plasma デスクトップの Discover（ビルド 27）](docs/screenshots/TuxOS-20261217202918-desktop.webp)
+
+## アップデート方法
+
+システムは **Tuxupdate**、アプリは Discover で更新します。不変のベース全体を更新するため、apt による個別のシステムパッケージ更新は行いません。2 つのシステムスロットにより以前の利用可能なバージョンに戻せますが、個人ファイルや設定は復元されません。
+
+[ビルドワークフロー](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) は関連変更時、手動実行時、毎週月曜日にイメージを作成します。公開アップデートチャンネルは未承認です。
+
+## サポートとライセンス
+
+問題がある場合はイメージのバージョンとエラーを添えて [報告](https://github.com/LiohMoeller/TuxOS/issues) してください。ログから個人情報を削除します。
+
+[アーキテクチャ](docs/architecture.md) · [セキュリティ](docs/security.md) · [テスト結果](docs/validation.md)
+
+独自コードは [GPL-3.0-or-later](LICENSE) です。画像やアイコンのライセンスは [クレジット](branding/CREDITS) を参照してください。
+
+関連プロジェクト: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate)
