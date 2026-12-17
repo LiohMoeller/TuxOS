@@ -204,7 +204,7 @@ K.ApplicationWindow {
                         model: [
                             {word: 41, icon: "system-software-update"},
                             {word: 43, icon: "security-high"},
-                            {word: 45, icon: "system-software-install"}
+                            {word: 45, icon: "plasmadiscover"}
                         ]
                         delegate: RowLayout {
                             required property var modelData
