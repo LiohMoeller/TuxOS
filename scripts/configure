@@ -12,7 +12,7 @@ fetch() {
 }
 fetch https://dl.flathub.org/repo/flathub.flatpakrepo 3371dd250e61d9e1633630073fefda153cd4426f72f4afa0c3373ae2e8fea03a "$root/usr/share/tuxos/flathub.flatpakrepo"
 install -Dm644 branding/installer/solar-system.jpg "$root/usr/share/tuxos/installer-space.jpg"
-install -Dm644 branding/wallpaper/tuxos-solar-system.jpg "$root/usr/share/tuxos/wallpaper/tuxos-solar-system.jpg"
+install -Dm644 branding/wallpaper/tuxos-saturn-4k.jpg "$root/usr/share/tuxos/wallpaper/tuxos-saturn-4k.jpg"
 for size in 16 22 24 32 48 64 96 128 256 512 1024; do
     apps="$root/usr/share/icons/hicolor/${size}x${size}/apps"
     install -Dm644 "branding/icons/${size}x${size}/tuxos.png" "$apps/tuxos.png"

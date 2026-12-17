@@ -120,11 +120,12 @@ art.
 The TuxOS installer sidebar uses the original Tuxphone-Installer solar-system.jpg
 without rotation or modification. Source:
 https://github.com/LiohMoeller/Tuxphone-Installer/blob/958d44eea0029ee3e5a95129bdba29a6e6c63d57/tuxphone/solar-system.jpg
-The desktop, lock screen and greeter use the TuxOS landscape solar-system
-wallpaper (branding/wallpaper/tuxos-solar-system.jpg, 1672 by 941 pixels).
-It is a new landscape adaptation generated using OpenAI image generation
-with the original Tuxphone-Installer solar-system.jpg as the visual reference.
-The previous TuxOS vector wallpaper remains in the source repository.
+The desktop, lock screen and greeter use the TuxOS Saturn wallpaper
+(branding/wallpaper/tuxos-saturn-4k.jpg, 3840 by 2160 pixels).
+The photorealistic-style composition was generated using OpenAI image generation,
+using the original TuxOS vector composition and Tuxphone-Installer artwork
+as visual references. The generated 1672 by 941 pixel source was upscaled
+to 4K UHD. The previous TuxOS wallpapers remain in the source repository.
 
 Desktop and installer icons (branding/icons): TuxOS monitor artwork generated
 with OpenAI image generation using the Tuxphone icon as a reference.

@@ -4,18 +4,18 @@ from pathlib import Path
 from unittest import TestCase
 
 ROOT = Path(__file__).resolve().parents[1]
-WALLPAPER = "file:///usr/share/tuxos/wallpaper/tuxos-solar-system.jpg"
+WALLPAPER = "file:///usr/share/tuxos/wallpaper/tuxos-saturn-4k.jpg"
 
 class DesktopBranding(TestCase):
     def test_landscape_wallpaper_asset(self):
-        data = (ROOT / "branding/wallpaper/tuxos-solar-system.jpg").read_bytes()
+        data = (ROOT / "branding/wallpaper/tuxos-saturn-4k.jpg").read_bytes()
         self.assertTrue(data.startswith(b"\xff\xd8"))
-        self.assertEqual(hashlib.sha256(data).hexdigest(), "63a8d5b1d6ab9acd5fb3571b702d93010fdf70545cc6f47e30554318e281ef8f")
+        self.assertEqual(hashlib.sha256(data).hexdigest(), "e50ecdacc26f8279fed0bfe48477bd1fbedce553ec9f30468bc570b4310d333d")
 
     def test_same_wallpaper_in_all_plasma_defaults(self):
         text = (ROOT / "config/desktop").read_text()
         self.assertEqual(text.count(WALLPAPER), 3)
-        self.assertIn("branding/wallpaper/tuxos-solar-system.jpg", (ROOT / "scripts/configure").read_text())
+        self.assertIn("branding/wallpaper/tuxos-saturn-4k.jpg", (ROOT / "scripts/configure").read_text())
 
     def test_original_monitor_icon_at_every_size(self):
         build = (ROOT / "scripts/configure").read_text()
