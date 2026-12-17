@@ -41,7 +41,6 @@ p{margin:0 0 18px;color:var(--muted)}
 .screens{margin:56px 0 68px}
 .gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
-figure:first-child{grid-column:1/-1}
 figure a{display:block}
 figure img{display:block;width:100%;height:auto}
 figcaption{padding:13px 17px;color:var(--muted);font-size:.9rem}

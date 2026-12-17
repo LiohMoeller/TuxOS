@@ -1,7 +1,7 @@
 import copy
 import unittest
 from pathlib import Path
-from installer.model import eligible,plan,definitions,minimum,validate,REGIONS,LAYOUTS,MIB
+from installer.model import eligible,plan,definitions,minimum,validate,REGIONS,LAYOUTS,MIB,CATALOG_COLUMNS,LANGUAGES
 
 class Storage(unittest.TestCase):
     def setUp(self):
@@ -43,7 +43,18 @@ class Storage(unittest.TestCase):
 
     def test_catalog(self):
         rows=Path("installer/strings").read_text().splitlines()
-        self.assertEqual(len(rows),8)
+        self.assertEqual(len(rows),len(LANGUAGES))
         for row in rows:
-            self.assertEqual(len(row.split("|")),40)
+            self.assertEqual(len(row.split("|")),CATALOG_COLUMNS)
             self.assertTrue(all(row.split("|")))
+
+    def test_vm_probe_forwards_wizard_events(self):
+        import subprocess
+        probe=Path("installer/probe").read_text()
+        # Exercise the real shell case statement used on the live VM.
+        dispatch=probe[probe.index('case "$state" in'):probe.index("esac",probe.index('case "$state" in'))+4]
+        for marker in ("WIZARD","LANG0","KEYBOARD","REGION","DRIVE","ACCOUNT","CONFIRM","STEP1","INSTALLED"):
+            with self.subTest(marker=marker):
+                output=subprocess.check_output(["/bin/sh","-c",'state="$1"; '+dispatch,"probe-test",marker],text=True)
+                self.assertEqual(output,"QA_"+marker+"\n")
+        self.assertEqual(subprocess.check_output(["/bin/sh","-c",'state="$1"; '+dispatch,"probe-test","UNEXPECTED"],text=True),"")

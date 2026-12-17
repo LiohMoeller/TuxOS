@@ -13,8 +13,8 @@ REPO = "https://github.com/LiohMoeller/TuxOS"
 BASE = "https://liohmoeller.github.io/TuxOS/"
 LOCALES = json.loads((ROOT / "website/locales.json").read_text())
 ICON = "branding/icons/256x256/tuxos.png"
-EXTRA = ["docs/screenshots/TuxOS-20261216140152-installed.png",
-         "docs/screenshots/TuxOS-20261216144024-greeter.png"]
+SCREENSHOT_LINK = re.compile(r"!?\[([^\]]+)\]\((docs/screenshots/[^)]+)\)")
+RUN_LINK = re.compile(r"https://github\.com/LiohMoeller/TuxOS/actions/runs/\d+")
 
 def esc(value):
     return html.escape(value, quote=True)
@@ -40,30 +40,34 @@ def overview(lang):
     readme = (ROOT / d["file"]).read_text()
     lead = readme.split("\n## ", 1)[0].strip().split("\n\n")
     d["tagline"] = lead[1].removeprefix("**").removesuffix("**")
-    d["intro"] = lead[3]
-    status = lead[4].partition(":** ")[2]
-    d["warning"] = status.split(f" [{d['results']}]", 1)[0]
-    assert d["warning"] and d["intro"] and d["tagline"]
+    d["intro"] = next(block for block in lead[2:] if not block.startswith(("[", "![", ">")))
+    status = next(block for block in lead if block.startswith(">"))
+    status = "\n".join(line.removeprefix("> ") for line in status.splitlines())
+    status = re.sub(r"^\*\*[^*]+\*\*\s*:?\s*", "", status)
+    d["warning"] = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", status).strip()
+    d["gallery"] = [(path, caption) for caption, path in SCREENSHOT_LINK.findall("\n".join(lead))]
+    d["run"] = RUN_LINK.search("\n".join(lead)).group()
+    assert len(d["gallery"]) == 4 and d["warning"] and d["intro"] and d["tagline"]
     return d
 
 def page(lang, prefix, auto=False):
     d = overview(lang)
     readme = (ROOT / d["file"]).read_text()
     parts = re.split(r"\n## ", readme)
-    assert len(parts) >= 5 and parts[1].startswith(d["screens"] + "\n")
+    assert len(parts) >= 4
     # Read all visitor-facing content directly from the README. The first
     # three intro paragraphs carry the tagline, language links and summary.
-    assert d["intro"] in parts[0] and d["warning"] in parts[0]
+    assert d["intro"] in parts[0]
     nav = "".join(f'<a href="{prefix}{code}/" hreflang="{code}" lang="{code}"'
                   + (' aria-current="page"' if code == lang else '') + f'>{esc(v["name"])}</a>'
                   for code, v in LOCALES.items())
     alternates = "".join(f'<link rel="alternate" hreflang="{k}" href="{BASE}{k}/">\n' for k in LOCALES)
     cards = "".join(f'<div class="feature"><h2>{esc(d[f"f{i}"])}</h2><p>{esc(d[f"d{i}"])}</p></div>' for i in range(1,4))
     gallery = ""
-    for path, caption in zip([d["screenshot"], *EXTRA], [d["welcome"], d["done"], d["greeter"]]):
+    for path, caption in d["gallery"]:
         gallery += f'<figure><a href="{prefix}{path}"><img src="{prefix}{path}" alt="{esc(caption)}" width="1280" height="800" loading="lazy"></a><figcaption>{esc(caption)}</figcaption></figure>'
     details = ""
-    for i, part in enumerate(parts[2:]):
+    for i, part in enumerate(parts[1:]):
         heading, _, body = part.partition("\n")
         if i == 1:
             details += '<div id="technology"></div>'
@@ -100,9 +104,9 @@ def page(lang, prefix, auto=False):
 <div class="cosmos" aria-hidden="true"><div class="ring ring-back"></div><div class="planet"></div><div class="ring ring-front"></div><img src="{prefix}{ICON}" alt="" width="128" height="128"></div>
 </section>
 <div class="shell">
-<section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p><a href="{REPO}/actions/runs/49836977307">{esc(d['results'])}</a> · <a href="{REPO}/blob/main/docs/validation.md">QEMU</a></section>
+<section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p><a href="{d['run']}">{esc(d['results'])}</a> · <a href="{REPO}/blob/main/docs/validation.md">QEMU</a></section>
 <section id="discover" class="features" aria-label="{esc(d['discover'])}">{cards}</section>
-<section class="screens" id="screenshots"><div class="section-title"><h2>{esc(d['screens'])}</h2><p>{esc(d['old'])}</p></div><div class="gallery">{gallery}</div></section>
+<section class="screens" id="screenshots"><div class="section-title"><h2>{esc(d['screens'])}</h2><p>{esc(d['evidence'])}</p></div><div class="gallery">{gallery}</div></section>
 <div class="documentation">{details}</div>
 </div>
 </main>
@@ -116,7 +120,7 @@ def build():
     OUT.mkdir()
     for asset in ["site.css", "site.js"]:
         shutil.copy2(ROOT / "website" / asset, OUT / asset)
-    for asset in {ICON, *EXTRA, *(d["screenshot"] for d in LOCALES.values())}:
+    for asset in {ICON, *(path for lang in LOCALES for path, _ in overview(lang)["gallery"])}:
         target = OUT / asset
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / asset, target)

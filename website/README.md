@@ -29,8 +29,8 @@ The GitHub Actions workflow tests pull requests without publishing. On main,
 it deploys the tested artifact if GitHub Pages is configured to use GitHub
 Actions. No ISO build or release is started by this website workflow.
 
-The current imagery documents earlier QEMU tests (see docs/validation.md).
-Replace the referenced welcome, completion and login images with qualified
-new VM frames after the installer design branch's full tests. Never use
-mockups as test evidence. The monitor icon is copied from the existing
-256x256 Hicolor asset without modification.
+The gallery reads its image paths, localized captions and QEMU run link directly
+from each current README. The original screenshots are copied without resampling.
+When refreshing screenshots, update the README links and the localized evidence
+caption together. Never use mockups as test evidence. The monitor icon is copied
+from the existing 256x256 Hicolor asset without modification.

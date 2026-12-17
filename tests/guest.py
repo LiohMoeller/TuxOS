@@ -7,29 +7,42 @@ from PyQt6.QtGui import QShortcut, QKeySequence
 def exercise(window, controller):
     status = Path.home()/".tuxos-ci"
     def report(msg):
-        status.write_text(msg)
+        # Publish complete markers atomically for the serial probe.
+        pending = status.with_suffix('.tmp')
+        pending.write_text(msg)
+        pending.replace(status)
     def obj(name):
         return window.findChild(QQuickItem,name)
     def next_page():
         QMetaObject.invokeMethod(window,"next",Qt.ConnectionType.DirectConnection)
     def step1():
         try:
-            next_page()
-            next_page()
-            next_page()
-            disks=controller.scan()["disks"]
-            if len(disks)!=1 or "TUXOSTEST" not in disks[0]["id"].split("|"):
-                report("DISK_ERROR")
-                return
-            obj("drives").setProperty("currentIndex",0)
-            next_page()
-            obj("full").setProperty("text","TuxOS Test")
-            obj("user").setProperty("text","tuxqa")
-            obj("pass").forceActiveFocus()
-            if window.property("pageNo")!=4:
+            page = window.property("pageNo")
+            if page not in (0, 1, 2, 3):
                 report("NAV_ERROR")
                 return
-            report("ACCOUNT")
+            if page == 3:
+                disks=controller.scan()["disks"]
+                if len(disks)!=1 or "TUXOSTEST" not in disks[0]["id"].split("|"):
+                    report("DISK_ERROR")
+                    return
+                obj("drives").setProperty("currentIndex",0)
+            next_page()
+            if window.property("pageNo")!=page+1:
+                report("NAV_ERROR")
+                return
+            if page == 2:
+                disks=controller.scan()["disks"]
+                if len(disks)!=1 or "TUXOSTEST" not in disks[0]["id"].split("|"):
+                    report("DISK_ERROR")
+                    return
+                obj("drives").setProperty("currentIndex",0)
+            if page == 3:
+                obj("full").setProperty("text","TuxOS Test")
+                obj("user").setProperty("text","tuxqa")
+                obj("pass").forceActiveFocus()
+            marker=("KEYBOARD", "REGION", "DRIVE", "ACCOUNT")[page]
+            QTimer.singleShot(400,lambda:report(marker))
         except Exception as err:
             import traceback
             print(type(err).__name__,traceback.extract_tb(err.__traceback__)[-1].lineno,flush=True)

@@ -2,21 +2,15 @@
 
 **あなたのコンピューターに Linux を。**
 
-[Deutsch](README.md) · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · [Português](README.pt-BR.md) · [日本語](README.ja.md)
+TuxOS は AMD64 PC 向けに Debian Sid、Plasma 6、Wayland を組み合わせたデスクトップです。Tuxphone と同じ Tuxupdate を使います。インストールにスマートフォン、オンラインアカウント、クラウドサービスは不要です。
 
-TuxOS は AMD64 の PC やノートパソコン向けのモダンな Linux OS です。Debian Sid の新しいソフトウェアと KDE Plasma 6、Wayland を組み合わせています。読み取り専用のベースシステムは dm-verity で整合性を検証します。Discover から Flatpak アプリを導入し、Tuxupdate がシステム更新を管理します。Tuxphone のデスクトップ向け姉妹プロジェクトとして技術基盤を共有します。スマートフォン、オンラインアカウント、クラウドサービスは不要です。
+![ライブデスクトップ上の TuxOS インストーラー](docs/screenshots/TuxOS-20261217202918-ja.webp)
 
-> **開発状況:** 技術アルファ版です。ライブ起動、インストール、再起動、ログイン、Discover、更新と以前のバージョンへの復帰は QEMU でのテストに成功しています。承認済み ISO はまだありません。インストーラーは専用のテストディスクのみを受け付けます。一般公開用更新チャンネルと実機は未検証です。業務用 PC で使用しないでください。 [テスト結果](https://github.com/LiohMoeller/TuxOS/actions/runs/49836977307) · [ソースコード](https://github.com/LiohMoeller/TuxOS)
+![新しい Plasma ログインマネージャー](docs/screenshots/TuxOS-20261217202918-greeter.webp)
 
-[プロジェクトサイト](https://liohmoeller.github.io/TuxOS/ja/) · [テスト結果 / QEMU](docs/validation.md)
+[インストール済み Plasma デスクトップと Discover](docs/screenshots/TuxOS-20261217202918-desktop.webp) · [Tuxupdate](docs/screenshots/TuxOS-20261217202918-tuxupdate.webp) · [ビルド 27 の QEMU スクリーンショット (20261217202918)](https://github.com/LiohMoeller/TuxOS/actions/runs/50150181095)
 
-## QEMU の実際の画面
-
-![旧インストーラー · ようこそ](docs/screenshots/TuxOS-20261216134600-ja.png)
-
-*これらは以前の開発段階の画面であり、新しいインストーラーではありません。*
-
-[旧インストーラー · インストール完了](docs/screenshots/TuxOS-20261216140152-installed.png) · [仮想 SSD から起動後の Plasma ログイン](docs/screenshots/TuxOS-20261216144024-greeter.png)
+> 開発中です。承認済みの ISO はまだありません。[テスト結果](https://github.com/LiohMoeller/TuxOS/actions) の保存期間は限られています。インストール先は QEMU の専用テストディスクに限定しています。
 
 ## インストール
 
@@ -39,7 +33,3 @@ Dolphin、Konsole、Kate、Discover、Sid の Firefox を含みます。Flathub 
 Intel、AMD、Mesa、自由な NVIDIA ドライバー、Wi-Fi、音声、印刷は実機検証が必要です。独自の NVIDIA モジュールは含みません。出荷時の Secure Boot 鍵はテスト証明書を信頼しません。ホーム外のデータは[セキュリティ](docs/security.md)、設計は[構成](docs/architecture.md)、毎週月曜日のビルドと試験は[開発手順](docs/build.md)を参照してください。
 
 独自コードは [GPL-3.0-or-later](LICENSE) です。第三者のライセンスは引き続き適用されます。NASA、VibeOS、Larry Ewing による Tux の[クレジット](branding/CREDITS)をご覧ください。
-
-## 関連プロジェクト
-
-[Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate) · [開発に参加](https://github.com/LiohMoeller/TuxOS/issues)

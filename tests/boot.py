@@ -60,15 +60,18 @@ with tempfile.TemporaryDirectory() as tmp:
                 if any(msg in output for msg in ("QA_FAIL","QA_INPUT_ERROR","QA_NAV_ERROR","QA_DISK_ERROR")): break
                 time.sleep(1)
             qmp("screendump",filename=str((out/"error.ppm").absolute()))
-            raise RuntimeError("Did not reach "+marker)
+            observed = [line.strip() for line in output.splitlines() if line.startswith("QA_")]
+            raise RuntimeError("Did not reach "+marker+"; latest QA markers: "+", ".join(observed[-10:]))
         wait_for("WIZARD")
         qmp("screendump",filename=str((out/"welcome.ppm").absolute()))
         for index,code in [(2,"fr"),(3,"it"),(4,"es"),(5,"nl"),(6,"pt-BR"),(7,"ja"),(0,"de"),(1,"en")]:
             press("f9")
             wait_for("LANG"+str(index),12)
             qmp("screendump",filename=str((out/f"installer-{code}.ppm").absolute()))
-        press("f6")
-        wait_for("ACCOUNT")
+        for marker, frame in (("KEYBOARD","keyboard"), ("REGION","region"), ("DRIVE","drive"), ("ACCOUNT","account")):
+            press("f6")
+            wait_for(marker)
+            qmp("screendump",filename=str((out/f"{frame}.ppm").absolute()))
         password="".join(secrets.choice(string.ascii_lowercase+string.digits) for _ in range(24))
         for key in password: press(key)
         press("f7")
@@ -76,8 +79,15 @@ with tempfile.TemporaryDirectory() as tmp:
         qmp("screendump",filename=str((out/"review.ppm").absolute()))
         press("spc")
         press("f8")
+        wait_for("STEP",60)
+        qmp("screendump",filename=str((out/"installation.ppm").absolute()))
         wait_for("INSTALLED",600)
         qmp("screendump",filename=str((out/"complete.ppm").absolute()))
+        # Keep verifiable screenshots of every step for the design review.
+        for frame in ("welcome", "keyboard", "region", "drive", "account", "review", "installation", "complete"):
+            screenshot = out/(frame+".ppm")
+            if not screenshot.is_file() or screenshot.stat().st_size < 1024:
+                raise RuntimeError("Missing wizard screenshot: "+frame)
         # INSTALLED is emitted only after sync and successful unmounts.
         # End this VM and start a separate OVMF process with no CD drive.
         qmp("quit")

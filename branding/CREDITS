@@ -117,7 +117,18 @@ The procedural parts (stars, glows, band, orbits, belt) are original work
 drawn by build_solar_system.py for this set; they contain no third-party
 art.
 
-TuxOS ships the Tuxphone composition as a losslessly rotated JPEG, 2280 by 1080 pixels.
+The TuxOS installer sidebar uses the original Tuxphone-Installer solar-system.jpg
+without rotation or modification. Source:
+https://github.com/LiohMoeller/Tuxphone-Installer/blob/958d44eea0029ee3e5a95129bdba29a6e6c63d57/tuxphone/solar-system.jpg
+The desktop, lock screen and greeter use the TuxOS Saturn wallpaper
+(branding/wallpaper/tuxos-saturn-4k.jpg, 3840 by 2160 pixels).
+The photorealistic-style composition was generated using OpenAI image generation,
+using the original TuxOS vector composition and Tuxphone-Installer artwork
+as visual references. The composition was refined for more credible moon
+sizes, Saturn's oblateness and consistent lighting; it remains an artistic
+illustration, not an ephemeris-based simulation or NASA photograph.
+The generated 1672 by 941 pixel source was upscaled
+to 4K UHD. The previous TuxOS wallpapers remain in the source repository.
 
 Desktop and installer icons (branding/icons): TuxOS monitor artwork generated
 with OpenAI image generation using the Tuxphone icon as a reference.

@@ -8,10 +8,6 @@
     "source": "Quellcode",
     "status": "Entwicklungsstand",
     "screens": "Echte Aufnahmen aus QEMU",
-    "welcome": "Früherer Installer · Willkommensseite",
-    "done": "Früherer Installer · Installation abgeschlossen",
-    "greeter": "Plasma-Anmeldung nach Start von der virtuellen SSD",
-    "old": "Die Aufnahmen zeigen einen früheren Entwicklungsstand, noch nicht das neue Installer-Design.",
     "f1": "Unveränderliches Basissystem",
     "d1": "Das System bleibt von Anwendungen und persönlichen Dateien getrennt.",
     "f2": "KDE Plasma",
@@ -23,7 +19,7 @@
     "contribute": "Mitmachen",
     "related": "Weitere Projekte",
     "file": "README.md",
-    "screenshot": "docs/screenshots/TuxOS-20261216134600-de.png"
+    "evidence": "Originalaufnahmen aus dem aktuellen QEMU-Testlauf (Build 27)."
   },
   "en": {
     "name": "English",
@@ -34,10 +30,6 @@
     "source": "Source code",
     "status": "Development status",
     "screens": "Real QEMU screenshots",
-    "welcome": "Earlier installer · Welcome",
-    "done": "Earlier installer · Installation complete",
-    "greeter": "Plasma login after booting from the virtual SSD",
-    "old": "These screenshots document an earlier development stage, not the redesigned installer.",
     "f1": "Immutable base system",
     "d1": "The system stays separate from apps and personal files.",
     "f2": "KDE Plasma",
@@ -49,7 +41,7 @@
     "contribute": "Contribute",
     "related": "Related projects",
     "file": "README.en.md",
-    "screenshot": "docs/screenshots/TuxOS-20261216134600-en.png"
+    "evidence": "Original screenshots from the current QEMU test run (build 27)."
   },
   "fr": {
     "name": "Français",
@@ -60,10 +52,6 @@
     "source": "Code source",
     "status": "État du développement",
     "screens": "Captures réelles de QEMU",
-    "welcome": "Ancien installateur · Accueil",
-    "done": "Ancien installateur · Installation terminée",
-    "greeter": "Connexion Plasma après démarrage du SSD virtuel",
-    "old": "Ces captures présentent une version antérieure, et non le nouvel installateur.",
     "f1": "Système de base immuable",
     "d1": "Le système reste séparé des applications et des fichiers personnels.",
     "f2": "KDE Plasma",
@@ -75,7 +63,7 @@
     "contribute": "Participer",
     "related": "Projets associés",
     "file": "README.fr.md",
-    "screenshot": "docs/screenshots/TuxOS-20261216134600-fr.png"
+    "evidence": "Captures originales du test QEMU actuel (build 27)."
   },
   "it": {
     "name": "Italiano",
@@ -86,10 +74,6 @@
     "source": "Codice sorgente",
     "status": "Stato dello sviluppo",
     "screens": "Schermate reali di QEMU",
-    "welcome": "Installer precedente · Benvenuto",
-    "done": "Installer precedente · Installazione completata",
-    "greeter": "Accesso Plasma dopo l’avvio dal disco SSD virtuale",
-    "old": "Le schermate documentano una fase precedente, non il nuovo installer.",
     "f1": "Sistema di base immutabile",
     "d1": "Il sistema rimane separato dalle applicazioni e dai file personali.",
     "f2": "KDE Plasma",
@@ -101,7 +85,7 @@
     "contribute": "Contribuisci",
     "related": "Progetti correlati",
     "file": "README.it.md",
-    "screenshot": "docs/screenshots/TuxOS-20261216134600-it.png"
+    "evidence": "Screenshot originali del test QEMU attuale (build 27)."
   },
   "es": {
     "name": "Español",
@@ -112,10 +96,6 @@
     "source": "Código fuente",
     "status": "Estado del desarrollo",
     "screens": "Capturas reales de QEMU",
-    "welcome": "Instalador anterior · Bienvenida",
-    "done": "Instalador anterior · Instalación completada",
-    "greeter": "Inicio de sesión Plasma tras arrancar desde el SSD virtual",
-    "old": "Las capturas muestran una fase anterior del desarrollo, no el nuevo instalador.",
     "f1": "Sistema base inmutable",
     "d1": "El sistema permanece separado de las aplicaciones y los archivos personales.",
     "f2": "KDE Plasma",
@@ -127,7 +107,7 @@
     "contribute": "Colaborar",
     "related": "Proyectos relacionados",
     "file": "README.es.md",
-    "screenshot": "docs/screenshots/TuxOS-20261216134600-es.png"
+    "evidence": "Capturas originales de la prueba actual en QEMU (compilación 27)."
   },
   "nl": {
     "name": "Nederlands",
@@ -138,10 +118,6 @@
     "source": "Broncode",
     "status": "Ontwikkelingsstatus",
     "screens": "Echte QEMU-schermafbeeldingen",
-    "welcome": "Eerder installatieprogramma · Welkom",
-    "done": "Eerder installatieprogramma · Installatie voltooid",
-    "greeter": "Plasma-aanmelding na starten vanaf de virtuele SSD",
-    "old": "De afbeeldingen tonen een eerdere ontwikkelingsfase, niet het vernieuwde installatieprogramma.",
     "f1": "Onveranderlijk basissysteem",
     "d1": "Het systeem blijft gescheiden van apps en persoonlijke bestanden.",
     "f2": "KDE Plasma",
@@ -153,7 +129,7 @@
     "contribute": "Bijdragen",
     "related": "Verwante projecten",
     "file": "README.nl.md",
-    "screenshot": "docs/screenshots/TuxOS-20261216134600-nl.png"
+    "evidence": "Originele schermafbeeldingen van de huidige QEMU-test (build 27)."
   },
   "pt": {
     "name": "Português",
@@ -164,10 +140,6 @@
     "source": "Código-fonte",
     "status": "Estado do desenvolvimento",
     "screens": "Capturas reais do QEMU",
-    "welcome": "Instalador anterior · Boas-vindas",
-    "done": "Instalador anterior · Instalação concluída",
-    "greeter": "Login do Plasma após iniciar pelo SSD virtual",
-    "old": "As capturas mostram uma etapa anterior do desenvolvimento, não o novo instalador.",
     "f1": "Sistema base imutável",
     "d1": "O sistema fica separado dos aplicativos e arquivos pessoais.",
     "f2": "KDE Plasma",
@@ -179,7 +151,7 @@
     "contribute": "Contribuir",
     "related": "Projetos relacionados",
     "file": "README.pt-BR.md",
-    "screenshot": "docs/screenshots/TuxOS-20261216134600-pt-BR.png"
+    "evidence": "Capturas originais do teste atual do QEMU (build 27)."
   },
   "ja": {
     "name": "日本語",
@@ -190,10 +162,6 @@
     "source": "ソースコード",
     "status": "開発状況",
     "screens": "QEMU の実際の画面",
-    "welcome": "旧インストーラー · ようこそ",
-    "done": "旧インストーラー · インストール完了",
-    "greeter": "仮想 SSD から起動後の Plasma ログイン",
-    "old": "これらは以前の開発段階の画面であり、新しいインストーラーではありません。",
     "f1": "変更不可のベースシステム",
     "d1": "システムはアプリや個人ファイルから分離されています。",
     "f2": "KDE Plasma",
@@ -205,6 +173,6 @@
     "contribute": "開発に参加",
     "related": "関連プロジェクト",
     "file": "README.ja.md",
-    "screenshot": "docs/screenshots/TuxOS-20261216134600-ja.png"
+    "evidence": "現在の QEMU テスト実行（ビルド 27）のオリジナル画像。"
   }
 }

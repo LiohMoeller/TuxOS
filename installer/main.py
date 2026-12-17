@@ -2,7 +2,7 @@ import sys, os, json, subprocess, zoneinfo
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from model import LANGUAGES, REGIONS, LAYOUTS, validate
+from model import CATALOG_COLUMNS, LANGUAGES, REGIONS, LAYOUTS, validate
 from PyQt6.QtCore import QMetaObject, Q_ARG, Qt, QObject, pyqtSlot, pyqtSignal, QLocale, QProcess, QUrl, QTimer
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
@@ -86,7 +86,7 @@ class Controller(QObject):
 
 def launch():
     app=QApplication(sys.argv)
-    app.setApplicationName("TuxOS")
+    app.setApplicationName("TuxOS Installer")
     app.setDesktopFileName("install")
     app.setWindowIcon(QIcon.fromTheme("tuxos"))
     engine=QQmlApplicationEngine()
@@ -97,6 +97,9 @@ def launch():
     props=dict(bridge=controller, languages=LANGUAGES, regions=list(REGIONS), keyboards=LAYOUTS,
         mapping=list(REGIONS.values()),times=zones, initialLanguage=initial,initialRegion=locale,
         initialZone=local if local in zones else "UTC",catalog=[x.split("|") for x in (HERE/"strings").read_text().splitlines()])
+    if len(props["catalog"]) != len(LANGUAGES) or any(len(row) != CATALOG_COLUMNS or not all(row) for row in props["catalog"]):
+        print("Incomplete installer translation catalog",file=sys.stderr)
+        return 1
     for k,v in props.items(): engine.rootContext().setContextProperty(k,v)
     engine.load(QUrl.fromLocalFile(str(HERE/"Main.qml")))
     if not engine.rootObjects(): return 1
@@ -106,13 +109,20 @@ def launch():
     if "--smoke" in sys.argv:
         window=engine.rootObjects()[0]
         def check():
-            for width,height in [(800,560),(1280,720)]:
+            for width,height in [(640,450),(800,560),(1280,720),(1920,1080),(1920,1200)]:
                 window.resize(width,height)
                 for language in range(8):
                     window.setProperty("lang",language)
-                    for page in range(6):
+                    for page in range(8):
                         window.setProperty("pageNo",page)
                         app.processEvents()
+                        navigation=window.findChild(QQuickItem,"stepList")
+                        sidebar=window.findChild(QQuickItem,"sidebarContent")
+                        brand=window.findChild(QQuickItem,"sidebarBrand")
+                        if not navigation or not sidebar or not brand or navigation.height() <= 0 or navigation.y() + 2 < brand.y() + brand.height() or navigation.y() + navigation.height() > sidebar.height() + 2:
+                            print("Clipped sidebar navigation",width,height,language,page,file=sys.stderr)
+                            app.exit(4)
+                            return
                         if window.property("heading")!=props["catalog"][language][page]:
                             app.exit(2)
                             return
