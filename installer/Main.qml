@@ -273,7 +273,6 @@ K.ApplicationWindow {
                 Note { text: words[14]; font.bold:true }
                 Choice { id:drives; objectName:"drives"; model:inventory.disks; textRole:"label"; currentIndex:-1 }
                 Note { visible: !!chosen; text: chosen ? chosen.label : "" }
-                Note { visible: !!chosen; text: chosen ? chosen.vendor+" · "+chosen.model+" · "+chosen.transport+" · "+chosen.size_label : "" }
                 Note { visible: !!chosen; text: chosen ? chosen.mount_status : "" }
                 Note { visible: !!chosen && chosen.partitions.length>0; text: chosen ? chosen.partitions.join("\\n") : "" }
                 Note { text: words[37]+"   "+Math.ceil(inventory.minimum/1073741824)+" GiB" }
