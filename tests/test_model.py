@@ -23,6 +23,27 @@ class Storage(unittest.TestCase):
             d["children"][0].update(change)
             self.assertFalse(self.ok(d))
 
+    def test_common_physical_and_virtual_disk_buses(self):
+        cases = [
+            ("/dev/sda", "sata"),
+            ("/dev/sdb", "ata"),
+            ("/dev/vda", "virtio"),
+            ("/dev/nvme0n1", "nvme"),
+            ("/dev/mmcblk0", "mmc"),
+            ("/dev/sda", "sas"),
+            ("/dev/nvme0n1", "pcie"),
+        ]
+        for path, transport in cases:
+            with self.subTest(path=path, transport=transport):
+                disk = copy.deepcopy(self.disk)
+                disk["path"] = path
+                disk["tran"] = transport
+                self.assertTrue(self.ok(disk))
+        usb = copy.deepcopy(self.disk)
+        usb["path"] = "/dev/sda"
+        usb["tran"] = "usb"
+        self.assertFalse(self.ok(usb))
+
     def test_partitions_grow(self):
         bigger=plan(5*1024*MIB,210*MIB,"20261216101500")
         for i in (1,2):
