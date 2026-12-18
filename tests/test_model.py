@@ -54,7 +54,19 @@ class Storage(unittest.TestCase):
         usb = copy.deepcopy(self.disk)
         usb["path"] = "/dev/sda"
         usb["tran"] = "usb"
-        self.assertFalse(self.ok(usb))
+        usb["rm"] = True
+        self.assertTrue(self.ok(usb))
+        self.assertFalse(self.ok(usb, {"259:0"}))
+        removable_sata = copy.deepcopy(self.disk)
+        removable_sata["path"] = "/dev/sda"
+        removable_sata["tran"] = "sata"
+        removable_sata["rm"] = True
+        self.assertFalse(self.ok(removable_sata))
+        removable_mmc = copy.deepcopy(self.disk)
+        removable_mmc["path"] = "/dev/mmcblk0"
+        removable_mmc["tran"] = "mmc"
+        removable_mmc["rm"] = True
+        self.assertTrue(self.ok(removable_mmc))
 
     def test_partitions_grow(self):
         bigger=plan(5*1024*MIB,210*MIB,"20261216101500")
