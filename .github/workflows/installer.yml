@@ -4,6 +4,10 @@ on:
   push:
     paths: ['config/flathub.py','tools/test-flathub','tools/flatpak.Dockerfile','installer/**','tests/**','.github/workflows/installer.yml']
   pull_request:
+    paths:
+      - 'installer/**'
+      - 'tests/**'
+      - '.github/workflows/installer.yml'
 permissions:
   contents: read
 jobs:
