@@ -1,10 +1,10 @@
 """Boot an ephemeral VM. The only writable guest disk is created here."""
-import pathlib, tempfile, time, subprocess, socket, json, sys
+import pathlib, tempfile, time, subprocess, socket, json, sys, os
 from pathlib import Path
 import secrets, string
 
-out = Path("evidence")
-out.mkdir(exist_ok=True)
+out = Path(os.environ.get("TUXOS_EVIDENCE", "evidence"))
+out.mkdir(parents=True, exist_ok=True)
 iso, = Path("dist").glob("*.iso")
 with tempfile.TemporaryDirectory() as tmp:
     disk = Path(tmp, "target.raw")
@@ -13,9 +13,21 @@ with tempfile.TemporaryDirectory() as tmp:
     mon = tmp + "/qmp"
     serial = out/"serial.txt"
     serial.touch()
+    disk_bus = os.environ.get("TUXOS_QEMU_DISK", "virtio")
+    drive = ["-drive", f"file={disk},format=raw,if=none,id=ssd"]
+    if disk_bus == "virtio":
+        target_device = ["-device", "virtio-blk-pci,drive=ssd,serial=TUXOSTEST"]
+    elif disk_bus == "sata":
+        # ICH9 AHCI matches the SATA controller exposed by common VirtualBox VMs.
+        target_device = ["-device", "ich9-ahci,id=ahci", "-device",
+                         "ide-hd,drive=ssd,bus=ahci.0,serial=TUXOSTEST"]
+    elif disk_bus == "nvme":
+        target_device = ["-device", "nvme,drive=ssd,serial=TUXOSTEST"]
+    else:
+        raise ValueError("Unsupported TUXOS_QEMU_DISK: " + disk_bus)
     command = ["qemu-system-x86_64","-machine","q35,accel=kvm","-cpu","host",
         "-smbios","type=1,manufacturer=QEMU,product=TUXOS-CI","-m","6144","-smp","2","-display","none","-vga","virtio","-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd","-drive","if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd",
-        "-nic","user,model=virtio-net-pci","-drive",f"file={disk},format=raw,if=none,id=ssd","-device","virtio-blk-pci,drive=ssd,serial=TUXOSTEST",
+        "-nic","user,model=virtio-net-pci",*drive,*target_device,
         "-cdrom",str(iso),"-boot","once=d","-serial","file:"+str(out/"kernel.txt"),"-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"]
     proc = subprocess.Popen(command)
     try:
