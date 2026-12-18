@@ -50,7 +50,7 @@ def eligible(disk, limit, busy, allowed_mounts=()):
         return False
     if disk["tran"] not in (None,"nvme","sata","ata","virtio","pcie","sas","mmc"):
         return False
-    if not re.fullmatch(r"/dev/(sd[a-z]+|vd[a-z]+|nvme\\d+n\\d+|mmcblk\\d+)",disk["path"]):
+    if not re.fullmatch(r"/dev/(sd[a-z]+|vd[a-z]+|nvme\d+n\d+|mmcblk\d+)",disk["path"]):
         return False
     allowed = set(allowed_mounts)
     return all(n["type"] in ("disk","part")
