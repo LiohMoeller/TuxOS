@@ -3,10 +3,12 @@
 set -eu
 trap 'echo QA_FAIL_UPDATE' EXIT
 test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
-test "$(lsblk -dnro SERIAL /dev/vdb)" = TUXOSUPDATE
+update_dev=$(lsblk -dnpo PATH,SERIAL | awk '$2=="TUXOSUPDATE"{print $1}')
+test -n "$update_dev"
+test "$(lsblk -dnro SERIAL "$update_dev")" = TUXOSUPDATE
 . /usr/lib/os-release
 inbox=/var/lib/tuxos/inbox
-mount -t squashfs -o ro,nosuid,nodev,noexec /dev/vdb "$inbox"
+mount -t squashfs -o ro,nosuid,nodev,noexec "$update_dev" "$inbox"
 expected=$(cat "$inbox/version")
 stamp=/var/lib/tuxos/first-version
 home=/home/tuxqa
