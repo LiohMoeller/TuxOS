@@ -2,6 +2,17 @@ name: TuxOS Sid
 on:
   workflow_dispatch:
   pull_request:
+    paths:
+      - 'mkosi.conf'
+      - 'scripts/**'
+      - 'live/**'
+      - 'config/**'
+      - 'branding/**'
+      - 'installer/**'
+      - 'tests/**'
+      - 'ota/**'
+      - '.github/workflows/preview.yml'
+      - '.github/workflows/sysupdated.yml'
   schedule:
     - cron: '15 4 * * 1'
   push:
