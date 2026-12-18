@@ -4,7 +4,7 @@ import unicodedata
 from pathlib import Path
 
 MIB = 1024**2
-CATALOG_COLUMNS = 54
+CATALOG_COLUMNS = 56
 LANGUAGES = ["Deutsch","English","Français","Italiano","Español","Nederlands","Português (Brasil)","日本語"]
 REGIONS = {
     "de_DE":"de","de_CH":"ch","de_AT":"at","en_US":"us","en_GB":"gb",
