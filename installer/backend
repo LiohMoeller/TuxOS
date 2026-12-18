@@ -41,6 +41,21 @@ def selected_disk(layout, selected_id):
     return matches[0]
 
 
+def is_ci_test_disk(target):
+    """Permit only isolated QEMU test media; physical writes stay disabled."""
+    identity_parts = target.get("id", "").split("|")
+    if len(identity_parts) != 5:
+        return False
+    if target.get("path") not in ("/dev/vda", "/dev/sda", "/dev/nvme0n1"):
+        return False
+    if identity_parts[3] != "TUXOSTEST":
+        return False
+    try:
+        return Path("/sys/class/dmi/id/sys_vendor").read_text().strip() == "QEMU"
+    except OSError:
+        return False
+
+
 def partition_paths(device):
     paths = {}
     for part in device.get("children") or []:
@@ -141,9 +156,9 @@ def install(r,layout,version,work):
         (defs/fname).write_text(body)
     target=selected_disk(layout, r["disk"])
     dev=target["path"]
-    # Until interactive authorization is qualified, only accept the disposable CI disk.
-    if (dev!="/dev/vda" or r["disk"].split("|")[3]!="TUXOSTEST"
-        or "QEMU" not in Path("/sys/class/dmi/id/sys_vendor").read_text()):
+    # Until interactive authorization is qualified, only accept a disposable
+    # QEMU test disk with the exact serial and one of the tested virtual buses.
+    if not is_ci_test_disk(target):
         raise PermissionError("VM test disk required")
     with contextlib.ExitStack() as mounts:
         args=["systemd-repart","--empty=force","--definitions="+str(defs),"--offline=yes"]
