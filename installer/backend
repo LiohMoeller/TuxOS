@@ -34,6 +34,27 @@ def disks(layout):
         if eligible(d,minimum(layout),busy):
             yield inventory_entry(d, identity(d))
 
+def selected_disk(layout, selected_id):
+    matches = [disk for disk in disks(layout) if disk["id"] == selected_id]
+    if len(matches) != 1:
+        raise ValueError("disk changed")
+    return matches[0]
+
+
+def partition_paths(device):
+    paths = {}
+    for part in device.get("children") or []:
+        label = part.get("partlabel")
+        path = part.get("path")
+        if not label or not path or label in paths:
+            raise ValueError("partition layout")
+        paths[label] = path
+    required = {"TUXOS_ROOT", "TUXOS_HOME", "TUXOS_ESP"}
+    if not required.issubset(paths):
+        raise ValueError("partition layout")
+    return paths
+
+
 def progress(n):
     print(n,flush=True)
 
@@ -118,7 +139,7 @@ def install(r,layout,version,work):
     defs.mkdir()
     for fname,body in definitions(layout):
         (defs/fname).write_text(body)
-    target=next(d for d in disks(layout) if d["id"]==r["disk"])
+    target=selected_disk(layout, r["disk"])
     dev=target["path"]
     # Until interactive authorization is qualified, only accept the disposable CI disk.
     if (dev!="/dev/vda" or r["disk"].split("|")[3]!="TUXOSTEST"
@@ -126,18 +147,25 @@ def install(r,layout,version,work):
         raise PermissionError("VM test disk required")
     with contextlib.ExitStack() as mounts:
         args=["systemd-repart","--empty=force","--definitions="+str(defs),"--offline=yes"]
+        # Re-resolve the same stable identity before and after the dry run.
+        selected_disk(layout, r["disk"])
         run(*args,"--dry-run=yes",dev)
-        # Re-read device identities after the planning pass.
-        if target not in disks(layout):
-            raise ValueError("disk changed")
+        selected_disk(layout, r["disk"])
         progress(2)
+        selected_disk(layout, r["disk"])
         run(*args,"--dry-run=no",dev)
         run("udevadm","settle","--timeout=30")
-        drive=next(d for d in lsblk() if d["path"]==dev and identity(d)==r["disk"])
-        parts={p["partlabel"]:p["path"] for p in drive["children"]}
+        drive=selected_disk(layout, r["disk"])
+        parts=partition_paths(drive)
         root=work/"root"
         def attach(label,path,fmt):
-            device=parts[label]
+            # Re-check the parent disk identity and mounted/busy state immediately
+            # before every formatter invocation, not only before repartitioning.
+            current=selected_disk(layout, r["disk"])
+            current_parts=partition_paths(current)
+            if current_parts.get(label) != parts[label]:
+                raise ValueError("partition changed")
+            device=current_parts[label]
             if fmt=="ext4":
                 run("mkfs.ext4","-F","-m","1","-L",label,device)
             else:
@@ -163,6 +191,10 @@ def install(r,layout,version,work):
         progress(4)
         data,hashes=parts["tuxos-"+version],parts["verity-"+version]
         for src,dst in ((source,data),(tree,hashes)):
+            current=selected_disk(layout, r["disk"])
+            current_parts=partition_paths(current)
+            if current_parts.get("tuxos-"+version) != data or current_parts.get("verity-"+version) != hashes:
+                raise ValueError("partition changed")
             run("dd","if="+str(src),"of="+dst,"bs=4M","conv=fsync","status=none")
         run("veritysetup","verify",data,hashes,digest)
         progress(5)
