@@ -14,7 +14,7 @@ The installer inventory and eligibility checks cover these Linux block-device fa
 | VirtIO block | `/dev/vda` | Yes |
 | NVMe / PCIe | `/dev/nvme0n1` | Yes |
 | eMMC | `/dev/mmcblk0` | Yes |
-| USB removable media | `/dev/sdX` | Deliberately excluded as a target for now |
+| USB removable media | `/dev/sdX` | Yes |
 
 External USB storage and removable eMMC/SD devices can be installation targets when they meet the capacity and safety checks. The live medium and its parent devices are independently excluded; mounted, read-only or otherwise busy devices are never offered. USB and removable-media targets are visibly identified in the drive inventory.
 
@@ -34,7 +34,7 @@ This provides controller-level coverage relevant to QEMU and VirtualBox, but is 
 
 The installer presents one explicit, localized confirmation naming the selected disk. It re-resolves the selected disk identity before repartitioning, after the repartition dry run, before each filesystem format, and before each system-image write. It also rejects duplicate or incomplete partition-label maps.
 
-The privileged writer remains restricted to the isolated QEMU CI target until the trusted authorization and exclusive-device handling design is complete. This is intentional: the current Polkit policy allows an active live-session user to invoke the helper, so the UI confirmation alone is not a security boundary against another process in that session.
+The experimental writer accepts eligible physical and virtual disks. QEMU identification is used only for QA instrumentation. Trusted privileged authorization and exclusive-device handling remain unresolved release blockers; use dedicated backed-up test media only.
 
 ## Qualification still required
 
