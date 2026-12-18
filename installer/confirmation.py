@@ -23,7 +23,7 @@ def confirm(target, language):
     if language == 7:
         words = Path(__file__).with_name("strings").read_text().splitlines()[1].split("|")
     prompt = "\033[2J\033[H\r\n  TuxOS\r\n\r\n  " + label + "\r\n\r\n  "
-    prompt += words[54].replace("%1",target["path"]) + "\r\n\r\n  F12   " + words[55] + "\r\n  Esc   " + words[28]
+    prompt += words[54].replace("%1",target["path"]) + "\r\n\r\n  F12   " + words[55] + "\r\n  Esc   " + words[39]
     with open("/dev/tty0", "rb", buffering=0) as console:
         state = struct.unpack("HHH", fcntl.ioctl(console, VT_GETSTATE, bytes(6)))
         if state[2] & (1 << VT):
@@ -47,6 +47,7 @@ def confirm(target, language):
             termios.tcsetattr(fd, termios.TCSAFLUSH, attrs)
             os.write(fd, b"\033[2J\033[H")
             fcntl.ioctl(fd, VT_ACTIVATE, previous)
+            fcntl.ioctl(fd, VT_WAITACTIVE, previous)
     finally:
         os.close(fd)
         with open("/dev/tty0", "rb", buffering=0) as console:

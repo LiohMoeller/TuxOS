@@ -251,3 +251,32 @@ class Boundary(TestCase):
                     helper.install(self.request,[],"",work)
             self.assertEqual(confirm.call_count,2)
             reserve.assert_not_called()
+
+    def test_crash_cleanup_skips_foreign_mount(self):
+        (self.work/"mounts").write_text('{"root":"8:1","efi":"8:2","home":"8:3"}')
+        self.calls.side_effect=lambda *args: {"root":"8:1","efi":"8:2","home":"8:9"}[args[-1].name]
+        with mock.patch.object(Path,"is_mount",return_value=True):
+            helper.cleanup_mounts(self.work)
+        self.assertEqual([c.args[1] for c in self.calls.call_args_list if c.args[0]=="umount"],
+                         [self.work/"root/efi",self.work/"root"])
+
+    def test_required_mount_cannot_disappear(self):
+        with self.assertRaisesRegex(ValueError,"mount source changed"):
+            helper.verify_owned_mounts({},self.work,{"TUXOS_ROOT"})
+
+    def test_loop_medium_is_never_guessed(self):
+        self.calls.side_effect=None
+        self.calls.return_value="/dev/loop2"
+        with mock.patch.object(Path,"is_mount",return_value=True),self.assertRaisesRegex(ValueError,"medium"):
+            list(helper.disks([]))
+
+    def test_fd_must_belong_to_current_generation_and_capacity(self):
+        import stat
+        disk={"id":"vda|8:0|12|serial|999","maj:min":"8:0","size":999}
+        device=mock.Mock(st_mode=stat.S_IFBLK,st_rdev=os.makedev(8,0))
+        with mock.patch.object(os,"fstat",return_value=device),mock.patch.object(helper,"identity",return_value=disk["id"]), \
+                mock.patch.object(helper.fcntl,"ioctl") as ioctl:
+            for seq,size in ((13,999),(12,1000)):
+                ioctl.side_effect=[value.to_bytes(8,"little") for value in (seq,size)]
+                with self.assertRaisesRegex(ValueError,"disk changed"):
+                    helper.check_fd(42,disk)

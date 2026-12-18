@@ -54,7 +54,13 @@ K.ApplicationWindow {
     Connections {
         target: bridge
         function onStage(n) { stageNo = n }
-        function onResult(ok,detail) { if (ok) pageNo=7; else issue=words[29]+" · "+detail }
+        function onResult(ok,detail) {
+            if (ok) pageNo=7
+            else if (detail==="error cancelled") issue=words[56]
+            else if (detail==="error disk") issue=words[57]
+            else if (detail==="error console") issue=words[58]
+            else issue=words[29]+" · "+detail
+        }
     }
     component Field: C.TextField {
         Layout.fillWidth: true
