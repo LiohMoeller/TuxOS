@@ -23,6 +23,18 @@ class Storage(unittest.TestCase):
             d["children"][0].update(change)
             self.assertFalse(self.ok(d))
 
+    def test_revalidation_allows_only_installer_owned_mounts(self):
+        disk = copy.deepcopy(self.disk)
+        disk["children"][0]["mountpoints"] = ["/run/tuxos-install/root"]
+        self.assertFalse(self.ok(disk))
+        self.assertTrue(eligible(disk, minimum(self.layout), (),
+                                 {"/run/tuxos-install/root"}))
+        self.assertFalse(eligible(disk, minimum(self.layout), (),
+                                  {"/run/tuxos-install/other"}))
+        disk["children"][0]["mountpoints"] = ["/run/tuxos-install/root", "/mnt/unexpected"]
+        self.assertFalse(eligible(disk, minimum(self.layout), (),
+                                  {"/run/tuxos-install/root"}))
+
     def test_common_physical_and_virtual_disk_buses(self):
         cases = [
             ("/dev/sda", "sata"),
