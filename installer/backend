@@ -5,6 +5,7 @@ from pathlib import Path
 from zoneinfo import available_timezones
 sys.path.insert(0, "/opt/installer")
 from model import MEDIA, BASE, definitions, eligible, minimum, plan, validate
+from storage import inventory_entry
 
 def run(*args, data=None):
     return subprocess.run(args,input=data,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
@@ -28,10 +29,7 @@ def disks(layout):
         raise ValueError("medium")
     for d in lsblk():
         if eligible(d,minimum(layout),busy):
-            parts=", ".join(c["path"]+" "+(c["fstype"] or "") for c in d.get("children",[]))
-            display=" ".join(str(x) for x in (d["vendor"],d["model"],d["tran"],d["path"],
-                       "%.1f GiB"%(d["size"]/2**30),parts) if x)
-            yield {"id":identity(d),"label":display,"path":d["path"]}
+            yield inventory_entry(d, identity(d))
 
 def progress(n):
     print(n,flush=True)
