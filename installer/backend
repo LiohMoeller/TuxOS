@@ -56,6 +56,48 @@ def is_ci_test_disk(target):
         return False
 
 
+@contextlib.contextmanager
+def reserve_disk(target):
+    """Hold the standard block-device advisory lock and inhibit UDisks.
+
+    This is cooperative, not a security boundary against arbitrary root code.
+    """
+    dev = target["path"]
+    fd = os.open(dev, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+    rule = None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        st = os.fstat(fd)
+        if not stat.S_ISBLK(st.st_mode) or f"{os.major(st.st_rdev)}:{os.minor(st.st_rdev)}" != target["maj:min"]:
+            raise ValueError("disk changed")
+        if identity(target) != target["id"]:
+            raise ValueError("disk changed")
+        name = Path(dev).name
+        if not re.fullmatch(r"(sd[a-z]+|vd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)", name):
+            raise ValueError("disk name")
+        directory = Path("/run/udev/rules.d")
+        directory.mkdir(parents=True, exist_ok=True)
+        rule = directory / "99-tuxos-install-reservation.rules"
+        with rule.open("x") as out:
+            out.write(f'SUBSYSTEM=="block", KERNEL=="{name}", ENV{{UDISKS_IGNORE}}="1"\n')
+            out.write(f'SUBSYSTEM=="block", ENV{{DEVTYPE}}=="partition", KERNELS=="{name}", ENV{{UDISKS_IGNORE}}="1"\n')
+        run("udevadm", "control", "--reload-rules")
+        run("udevadm", "trigger", "--action=change", "--subsystem-match=block", "--sysname-match="+name)
+        for part in target.get("children") or []:
+            run("udevadm", "trigger", "--action=change", "--subsystem-match=block", "--sysname-match="+Path(part["path"]).name)
+        # Release the advisory lock before repart: systemd-repart takes its
+        # own exclusive flock, so retaining ours would deadlock it.
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        run("udevadm", "settle", "--timeout=30")
+        yield
+    finally:
+        if rule is not None:
+            rule.unlink(missing_ok=True)
+            run("udevadm", "control", "--reload-rules")
+            run("udevadm", "trigger", "--action=change", "--subsystem-match=block")
+        os.close(fd)
+
+
 def verify_owned_mounts(parts, root):
     """Check mount sources, not merely the installer-owned directory names."""
     for label, path in (("TUXOS_ROOT", root), ("TUXOS_HOME", root/"home"),
@@ -177,7 +219,7 @@ def install(r,layout,version,work):
     # CI instrumentation is restricted to disposable QEMU media. Installation
     # eligibility itself is platform-independent for this experimental build.
     ci_target = is_ci_test_disk(target)
-    with contextlib.ExitStack() as mounts:
+    with reserve_disk(target), contextlib.ExitStack() as mounts:
         args=["systemd-repart","--empty=force","--definitions="+str(defs),"--offline=yes"]
         # Re-resolve the same stable identity before and after the dry run.
         run(*args,"--dry-run=yes",dev)
