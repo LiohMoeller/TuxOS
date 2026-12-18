@@ -39,6 +39,12 @@ class StorageInventory(unittest.TestCase):
             with self.subTest(path=disk["path"]):
                 self.assertEqual(inventory_entry(disk, disk["path"])["transport"], expected)
 
+    def test_usb_storage_is_labeled_explicitly(self):
+        disk = dict(self.disk, path="/dev/sda", tran="usb", name="sda")
+        result = inventory_entry(disk, "usb-id")
+        self.assertEqual(result["transport"], "USB")
+        self.assertIn("USB", result["label"])
+
     def test_mount_status_includes_partition_mounts(self):
         disk = dict(self.disk)
         disk["children"] = [dict(self.disk["children"][0], mountpoints=["/boot/efi"])]
