@@ -100,3 +100,31 @@ Jeder Test protokolliert Modell, Firmware, Kernel, Treiberversion, Testergebnis 
 - [ ] Threat Model und unabhängige Bestätigungsarchitektur reviewen.
 - [ ] Dedizierte Testhardware und leere Testdatenträger festlegen.
 - [ ] Installer-Schreibsperre erst nach Sicherheitsreview und Hardwareabnahme separat ändern.
+
+
+## Architekturabgleich: Calamares
+
+Calamares ist Referenz für die Geräte- und Partitionsverwaltung, nicht als vollständiger Hardware-Kompatibilitätsdetektor.
+
+Beobachtete Upstream-Architektur:
+
+- Das Partition-Modul nutzt **KPMcore**, dieselbe KDE-Bibliothek wie KDE Partition Manager, für Geräte-/Partitionsmodelle und Partitionsoperationen.
+- Calamares ermittelt schreibbare Geräte über seine Gerätehilfen und baut daraus ein DeviceModel. Es verwendet ausserdem **os-prober** als Best-Effort-Erkennung vorhandener Betriebssysteme.
+- Die Oberfläche und die Installationsjobs sind getrennte Module. Module kommunizieren über Global Storage; die Konfiguration bestimmt die Reihenfolge der Schritte.
+- Calamares selbst stellt keine universelle Garantie bereit, dass WLAN, Grafik, Audio oder jedes Firmwarepaket auf beliebiger Hardware funktioniert. Das kommt primär aus Kernel, udev, Firmwarepaketen und der Live-Distribution.
+
+Quellen:
+- https://github.com/calamares/calamares/blob/calamares/src/modules/partition/README.md
+- https://github.com/calamares/calamares/blob/calamares/src/modules/partition/core/PartitionCoreModule.cpp
+- https://github.com/calamares/calamares/blob/calamares/src/modules/README.md
+- https://calamares.io/about/
+
+### Konsequenz für TuxOS
+
+1. **KPMcore evaluieren und bevorzugen**, statt eine eigene vollständige Blockgeräte-/Partitionsmodellierung zu schreiben. Zuerst nur zur read-only Inventarisierung und Anzeige einsetzen. Verfügbarkeit, Qt-/KDE-Version und Debian-Sid-ABI prüfen, bevor eine Abhängigkeit aufgenommen wird.
+2. **systemd-repart bleibt vorerst der Schreibpfad.** TuxOS hat ein eigenes A/B-artiges, verity-geschütztes Layout mit separatem verschlüsseltem Home. Calamares/KPMcore-Partitionsoperationen dürfen dieses Layout nicht unkontrolliert verändern. KPMcore liefert zunächst die Geräte- und Partitionssicht; systemd-repart erstellt später das exakt definierte TuxOS-Layout.
+3. **Hardwarekompatibilität nicht mit Datenträgererkennung verwechseln.** Die Live-Umgebung muss mit dem Debian-Sid-Kernel, passender Firmware und Treibern möglichst viele Geräte bereits vor dem Installer erkennen. Der Diagnosebericht ergänzt das um verständliche Status- und Warnhinweise.
+4. **os-prober nicht blind übernehmen.** Eine vorhandene OS-Erkennung ist nützlich für Diagnose und spätere Dual-Boot-Planung, aber die erste TuxOS-Hardwarefreigabe bleibt auf leere dedizierte Datenträger beschränkt.
+5. **Modulare Grenzen übernehmen.** Hardwareinventar, Kompatibilitätsbewertung, Partitionsplanung und privilegierte Installation sollen getrennte Komponenten mit klaren Datenverträgen bleiben. Das passt zur bestehenden Kirigami-Oberfläche und zum eng begrenzten Backend.
+
+Calamares ist damit ein Architekturvorbild für Geräte- und Partitionsmodelle. Es ist kein Grund, den TuxOS-Installer durch Calamares zu ersetzen oder die bestehende QEMU-Schreibsperre zu lockern.
