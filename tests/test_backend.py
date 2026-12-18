@@ -56,6 +56,12 @@ class Boundary(TestCase):
         self.assertEqual(helper.partition_paths(device)["TUXOS_HOME"],"/dev/vda2")
         version="20261218070000"
         self.assertEqual(helper.partition_paths(device,version)["verity-"+version],"/dev/vda5")
+        inactive=dict(device,children=device["children"]+[
+            {"partlabel":"_empty","path":"/dev/vda6"},
+            {"partlabel":"_empty","path":"/dev/vda7"},
+            {"partlabel":"","path":"/dev/vda8"},
+        ])
+        self.assertEqual(helper.partition_paths(inactive,version)["TUXOS_ROOT"],"/dev/vda1")
         incomplete=dict(device,children=device["children"][:-1])
         with self.assertRaisesRegex(ValueError,"partition layout"):
             helper.partition_paths(incomplete,version)
