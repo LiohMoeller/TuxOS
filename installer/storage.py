@@ -35,7 +35,7 @@ def _kind(transport: str | None, path: str) -> str:
         return "SAS"
     if transport == "mmc" or path.startswith("/dev/mmcblk"):
         return "eMMC"
-    return (transport or "Block device").upper()
+    return transport.upper() if transport else "Block device"
 
 
 def inventory_entry(disk: dict, identity: str) -> dict:
