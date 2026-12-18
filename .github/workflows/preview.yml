@@ -18,6 +18,9 @@ on:
   push:
     branches: [main]
     paths-ignore: ['README*', 'docs/**', 'installer/**', 'tests/test_*.py', '.github/workflows/installer.yml', '.github/workflows/sysupdated.yml', 'tools/**', 'ota/**', '.github/workflows/transfer.yml']
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
