@@ -22,7 +22,7 @@ K.ApplicationWindow {
     property var chosen: drives.currentIndex < 0 ? null : inventory.disks[drives.currentIndex]
     property var request: ({user:user.text, name:full.text, host:host.text, password:pass.text,
         disk:chosen ? chosen.id : "", zone:zone.currentText, layout:keys.currentText,
-        region:region.currentText, erase:erase.checked})
+        region:region.currentText, erase:true})
     title: "TuxOS · " + heading
     onClosing: event => {event.accepted = pageNo !== 6 || issue.length > 0}
     function selectLanguage(index) {
@@ -43,9 +43,8 @@ K.ApplicationWindow {
     function next() {
         if (pageNo === 1 && !(keyboardOK = bridge.keyboard(keys.currentText))) return
         if (pageNo === 2) scan()
-        if (pageNo === 4) erase.checked = false
         if (pageNo === 5) {
-            if (!erase.checked || !bridge.valid(request)) return
+            if (!bridge.valid(request)) return
             pageNo = 6
             bridge.submit(request)
             pass.clear()
@@ -305,8 +304,7 @@ K.ApplicationWindow {
                 Note { text: words[3]; font.bold:true }
                 Note { text: chosen ? chosen.label : "" }
                 Note { text: inventory.layout.map(p=>p[1]+"   "+p[2]+" MiB"+(p[3]===null?" +":"")).join("\n") }
-                Note { text: words[22]; color:K.Theme.negativeTextColor; font.bold:true }
-                C.CheckBox { id:erase; objectName:"erase"; text: words[25]; icon.name:"drive-harddisk" }
+                Note { text: chosen ? words[54].arg(chosen.label) : ""; color:K.Theme.negativeTextColor; font.bold:true }
             }
             ColumnLayout {
                 visible: pageNo>=6
@@ -328,11 +326,11 @@ K.ApplicationWindow {
                 C.Button {
                     highlighted:true
                     visible:pageNo!==6
-                    text:words[pageNo===5?25:pageNo===7?27:24]
+                    text:words[pageNo===5?55:pageNo===7?27:24]
                     icon.name:pageNo===7?"system-reboot":"go-next"
                     enabled:pageNo===3 ? !!chosen : pageNo===4 ?
                         quality.value>0 && pass.text===repeatPass.text && bridge.valid(Object.assign({},request,{erase:true})) :
-                        pageNo===5 ? erase.checked : pageNo===2 ? keyboardOK : true
+                        pageNo===5 ? !!chosen && bridge.valid(request) : pageNo===2 ? keyboardOK : true
                     onClicked:next()
                 }
             }
