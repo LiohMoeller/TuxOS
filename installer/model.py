@@ -46,9 +46,11 @@ def definitions(layout):
         yield f"{i}.conf","[Partition]\n"+"".join(f"{k}={v}\n" for k,v in values.items())
 
 def eligible(disk, limit, busy, allowed_mounts=()):
-    if disk["type"]!="disk" or disk["ro"] or disk["rm"] or disk["size"]<limit:
+    if disk["type"]!="disk" or disk["ro"] or disk["size"]<limit:
         return False
-    if disk["tran"] not in (None,"nvme","sata","ata","virtio","pcie","sas","mmc"):
+    if disk["rm"] and disk["tran"] not in ("usb","mmc"):
+        return False
+    if disk["tran"] not in (None,"nvme","sata","ata","virtio","pcie","sas","mmc","usb"):
         return False
     if not re.fullmatch(r"/dev/(sd[a-z]+|vd[a-z]+|nvme\d+n\d+|mmcblk\d+)",disk["path"]):
         return False
