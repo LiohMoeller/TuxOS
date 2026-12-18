@@ -57,7 +57,7 @@ jobs:
             }
           done
       - name: Save original QEMU frames as PNG
-        if: always() && hashFiles('evidence/*.ppm') != ''
+        if: always() && hashFiles('evidence/**/*.ppm') != ''
         run: |
           /usr/bin/python3 - <<'PY'
           from PIL import Image
