@@ -1,37 +1,197 @@
 #!/usr/bin/python3 -I
 """Live-only helper. One bounded JSON request on stdin, no arbitrary commands."""
-import contextlib, fcntl, json, os, pwd, grp, re, shutil, subprocess, sys, tempfile, time
+import contextlib, fcntl, json, os, pwd, grp, re, shutil, subprocess, sys, tempfile, time, stat
 from pathlib import Path
 from zoneinfo import available_timezones
 sys.path.insert(0, "/opt/installer")
 from model import MEDIA, BASE, definitions, eligible, minimum, plan, validate
+try:
+    from storage import inventory_entry
+    from confirmation import confirm
+except ImportError:  # unit-test package import
+    from installer.storage import inventory_entry
+    from installer.confirmation import confirm
 
 def run(*args, data=None):
     return subprocess.run(args,input=data,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                           check=True,text=True).stdout.strip()
 
 def lsblk():
-    return json.loads(run("lsblk","-bJ","-o","NAME,PATH,TYPE,MAJ:MIN,SIZE,MODEL,VENDOR,TRAN,SERIAL,RO,RM,MOUNTPOINTS,PARTLABEL,FSTYPE"))["blockdevices"]
+    return json.loads(run("lsblk","-bJ","-o","NAME,PATH,TYPE,MAJ:MIN,SIZE,MODEL,VENDOR,TRAN,SERIAL,RO,RM,MOUNTPOINTS,START,PARTUUID,PARTLABEL,FSTYPE"))["blockdevices"]
 
 def identity(d):
     seq = Path("/sys/dev/block",d["maj:min"],"diskseq").read_text().strip()
     return "|".join([d["path"],d["maj:min"],seq,d["serial"] or "",str(d["size"])])
 
-def disks(layout):
+def disks(layout, allowed_mounts=(), raw=False):
     if not MEDIA.is_mount() or not BASE.is_mount():
         raise ValueError("live")
     origin=run("findmnt","-nro","SOURCE","--mountpoint",MEDIA)
-    if not origin.startswith("/dev/"):
+    # A loop-backed ISO may live on an unrelated filesystem. Never guess its parent.
+    if not origin.startswith("/dev/") or origin.startswith("/dev/loop"):
         raise ValueError("medium")
     busy=set(run("lsblk","-snro","MAJ:MIN",origin).split())
     if not busy:
         raise ValueError("medium")
     for d in lsblk():
-        if eligible(d,minimum(layout),busy):
-            parts=", ".join(c["path"]+" "+(c["fstype"] or "") for c in d.get("children",[]))
-            display=" ".join(str(x) for x in (d["vendor"],d["model"],d["tran"],d["path"],
-                       "%.1f GiB"%(d["size"]/2**30),parts) if x)
-            yield {"id":identity(d),"label":display,"path":d["path"]}
+        if eligible(d,minimum(layout),busy,allowed_mounts):
+            yield dict(d, id=identity(d)) if raw else inventory_entry(d, identity(d))
+
+def selected_disk(layout, selected_id, allowed_mounts=()):
+    matches = [disk for disk in disks(layout, allowed_mounts, raw=True) if disk["id"] == selected_id]
+    if len(matches) != 1:
+        raise ValueError("disk changed")
+    return matches[0]
+
+
+def is_ci_test_disk(target):
+    """Identify isolated QEMU media for QA instrumentation only."""
+    identity_parts = target.get("id", "").split("|")
+    if len(identity_parts) != 5:
+        return False
+    if target.get("path") not in ("/dev/vda", "/dev/sda", "/dev/nvme0n1"):
+        return False
+    if identity_parts[3] != "TUXOSTEST":
+        return False
+    try:
+        return Path("/sys/class/dmi/id/sys_vendor").read_text().strip() == "QEMU"
+    except OSError:
+        return False
+
+
+RULE = Path("/run/udev/rules.d/99-tuxos-install-reservation.rules")
+NAME = r"(sd[a-z]+|vd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)"
+
+def topology(disk):
+    return sorted(tuple(part.get(key) for key in
+                        ("path","maj:min","start","size","partuuid","partlabel"))
+                  for part in disk.get("children") or [])
+
+def refresh(name):
+    run("udevadm","control","--reload-rules")
+    base = Path("/sys/class/block",name)
+    if base.exists():
+        run("udevadm","trigger","--action=change","--subsystem-match=block",
+            "--parent-match="+str(base.resolve()))
+        run("udevadm","settle","--timeout=30")
+
+def release(marker):
+    RULE.unlink(missing_ok=True)
+    try:
+        refresh(marker.name.removeprefix("tuxos-reserved-"))
+    finally:
+        marker.unlink(missing_ok=True)
+
+def check_fd(fd, target):
+    st = os.fstat(fd)
+    if not stat.S_ISBLK(st.st_mode) or st.st_rdev != os.makedev(*map(int,target["maj:min"].split(":"))):
+        raise ValueError("disk changed")
+    # BLKGETDISKSEQ and BLKGETSIZE64 refer to the open object, even after hotplug.
+    seq = int.from_bytes(fcntl.ioctl(fd,0x80081280,bytes(8)), "little")
+    size = int.from_bytes(fcntl.ioctl(fd,0x80081272,bytes(8)), "little")
+    if str(seq) != target["id"].split("|")[2] or size != target["size"] or identity(target)!=target["id"]:
+        raise ValueError("disk changed")
+
+@contextlib.contextmanager
+def reserve_disk(target):
+    name = Path(target["path"]).name
+    if not re.fullmatch(NAME,name):
+        raise ValueError("disk name")
+    marker = RULE.parents[2]/("tuxos-reserved-"+name)
+    if RULE.exists():
+        raise FileExistsError(RULE)
+    with marker.open("x"):
+        pass
+    try:
+        RULE.parent.mkdir(parents=True,exist_ok=True)
+        with RULE.open("x") as out:
+            out.write(f'SUBSYSTEM=="block", KERNEL=="{name}", ENV{{UDISKS_IGNORE}}="1"\n')
+            out.write(f'SUBSYSTEM=="block", ENV{{DEVTYPE}}=="partition", KERNELS=="{name}", ENV{{UDISKS_IGNORE}}="1"\n')
+        refresh(name)
+        fd = os.open(target["path"],os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        try:
+            check_fd(fd,target)
+            yield fd
+        finally:
+            os.close(fd)
+    finally:
+        release(marker)
+
+@contextlib.contextmanager
+def locked(fd, target):
+    # Repart and udev need their own flock. Only hold ours around direct writes.
+    fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    try:
+        check_fd(fd,target)
+        yield
+    finally:
+        fcntl.flock(fd,fcntl.LOCK_UN)
+
+def unchanged(layout,target):
+    current=selected_disk(layout,target["id"])
+    if topology(current)!=topology(target):
+        raise ValueError("partition changed")
+    check_idle(current)
+
+def check_idle(current):
+    for node in [current,*(current.get("children") or [])]:
+        if any(Path("/sys/dev/block",node["maj:min"],"holders").iterdir()):
+            raise ValueError("busy")
+    # Probe kernel claims (swap, foreign mounts, DM) without holding across repart.
+    os.close(os.open(current["path"],os.O_RDONLY|os.O_EXCL|os.O_NOFOLLOW))
+
+def cleanup_mounts(work):
+    # This path is created by root. Never unmount a replacement filesystem.
+    journal=work/"mounts"
+    if not journal.exists():
+        return
+    sources=json.loads(journal.read_text())
+    root=work/"root"
+    for key,path in (("home",Path("/home")),("efi",root/"efi"),("home",root/"home"),("root",root)):
+        if key not in sources or not path.is_mount():
+            continue
+        if run("findmnt","-nro","MAJ:MIN","--mountpoint",path)!=sources[key]:
+            continue
+        if path==Path("/home"):
+            if not (root/"home").is_mount() or run("findmnt","-nro","MAJ:MIN","--mountpoint",root/"home")!=sources[key]:
+                continue
+            stop_homed()
+        run("umount",path)
+    journal.unlink()
+
+def verify_owned_mounts(parts, root, required=()):
+    """Check mount sources, not merely the installer-owned directory names."""
+    for label, path in (("TUXOS_ROOT", root), ("TUXOS_HOME", root/"home"),
+                        ("TUXOS_ESP", root/"efi")):
+        if not path.is_mount():
+            if label in required:
+                raise ValueError("mount source changed")
+            continue
+        source = run("findmnt", "-nro", "MAJ:MIN", "--mountpoint", str(path))
+        device = os.stat(parts[label])
+        if not stat.S_ISBLK(device.st_mode) or source != f"{os.major(device.st_rdev)}:{os.minor(device.st_rdev)}":
+            raise ValueError("mount source changed")
+
+
+def partition_paths(device, version=None):
+    paths = {}
+    for part in device.get("children") or []:
+        label = part.get("partlabel")
+        path = part.get("path")
+        # systemd-repart uses the special _empty label for inactive A/B slots;
+        # these partitions are intentionally not addressed by label yet.
+        if not label or label == "_empty":
+            continue
+        if not path or label in paths:
+            raise ValueError("partition layout")
+        paths[label] = path
+    required = {"TUXOS_ROOT", "TUXOS_HOME", "TUXOS_ESP"}
+    if version is not None:
+        required.update({"tuxos-" + version, "verity-" + version})
+    if not required.issubset(paths):
+        raise ValueError("partition layout")
+    return paths
+
 
 def progress(n):
     print(n,flush=True)
@@ -53,13 +213,27 @@ def install_identity(root,state,user,machine):
     for f in ("local.private","local.public",user+".identity"):
         shutil.copy2(state/f,dest/f)
 
+def stop_homed():
+    # NSS and D-Bus can request another start while the live home bind changes.
+    # Do not allow a queued start to replace our stop job. Verify completion.
+    for delay in (0, .25, 1):
+        time.sleep(delay)
+        try:
+            run("systemctl","--job-mode=replace-irreversibly","stop","systemd-homed.service")
+            if run("systemctl","show","-p","ActiveState","--value","systemd-homed.service")=="inactive":
+                return
+        except subprocess.CalledProcessError:
+            if delay==1:
+                raise
+    raise RuntimeError("homed still active")
+
 def account(r,root):
     import dbus
     home = root/"home"
     state=Path("/var/lib/systemd/home")
     if list(state.glob("*.identity")):
         raise ValueError("existing homed state")
-    run("systemctl","stop","systemd-homed")
+    stop_homed()
     run("mount","--bind",home,"/home")
     try:
         run("systemctl","start","systemd-homed")
@@ -79,7 +253,7 @@ def account(r,root):
         run("/usr/lib/tuxos/verify-home",home/(user+".home"))
         install_identity(root,state,user,Path("/etc/machine-id").read_text().strip())
     finally:
-        run("systemctl","stop","systemd-homed")
+        stop_homed()
         run("umount","/home")
 
 def settings(root,r):
@@ -117,41 +291,68 @@ def install(r,layout,version,work):
     defs.mkdir()
     for fname,body in definitions(layout):
         (defs/fname).write_text(body)
-    target=next(d for d in disks(layout) if d["id"]==r["disk"])
+    target=selected_disk(layout, r["disk"])
     dev=target["path"]
-    # Until interactive authorization is qualified, only accept the disposable CI disk.
-    if (dev!="/dev/vda" or r["disk"].split("|")[3]!="TUXOSTEST"
-        or "QEMU" not in Path("/sys/class/dmi/id/sys_vendor").read_text()):
-        raise PermissionError("VM test disk required")
-    with contextlib.ExitStack() as mounts:
+    # CI instrumentation is restricted to disposable QEMU media. Installation
+    # eligibility itself is platform-independent for this experimental build.
+    ci_target = is_ci_test_disk(target)
+    try:
+        confirm(target,r.get("language",1))
+    except OSError as exc:
+        if str(exc)=="cancelled":
+            raise
+        raise PermissionError("console",exc.errno or 0) from exc
+    with reserve_disk(target) as fd, contextlib.ExitStack() as mounts:
         args=["systemd-repart","--empty=force","--definitions="+str(defs),"--offline=yes"]
+        # Re-resolve the same stable identity before and after the dry run.
+        unchanged(layout,target)
         run(*args,"--dry-run=yes",dev)
-        # Re-read device identities after the planning pass.
-        if target not in disks(layout):
-            raise ValueError("disk changed")
         progress(2)
+        unchanged(layout,target)
+        check_fd(fd,target)
         run(*args,"--dry-run=no",dev)
         run("udevadm","settle","--timeout=30")
-        drive=next(d for d in lsblk() if d["path"]==dev and identity(d)==r["disk"])
-        parts={p["partlabel"]:p["path"] for p in drive["children"]}
+        drive=selected_disk(layout, r["disk"])
+        if sorted(p["partlabel"] for p in drive.get("children",[])) != sorted(p[1] for p in layout):
+            raise ValueError("partition layout")
+        parts=partition_paths(drive, version)
         root=work/"root"
+        owned=set()
+        sources={p["partlabel"]:p["maj:min"] for p in drive["children"]}
+        (work/"mounts").write_text(json.dumps(dict(root=sources["TUXOS_ROOT"],home=sources["TUXOS_HOME"],efi=sources["TUXOS_ESP"])))
         def attach(label,path,fmt):
-            device=parts[label]
-            if fmt=="ext4":
-                run("mkfs.ext4","-F","-m","1","-L",label,device)
-            else:
-                run("mkfs.vfat","-F","32","-n",label,device)
+            # Re-check the parent disk identity and mounted/busy state immediately
+            # before every formatter invocation, not only before repartitioning.
+            verify_owned_mounts(parts, root, owned)
+            owned_mounts=[str(p) for p in (root,root/"home",root/"efi") if p.is_mount()]
+            current=selected_disk(layout, r["disk"], owned_mounts)
+            if topology(current)!=topology(drive):
+                raise ValueError("partition changed")
+            current_parts=partition_paths(current, version)
+            if current_parts.get(label) != parts[label]:
+                raise ValueError("partition changed")
+            device=current_parts[label]
+            with locked(fd,target):
+                if fmt=="ext4":
+                    run("mkfs.ext4","-F","-m","1","-L",label,device)
+                else:
+                    run("mkfs.vfat","-F","32","-n",label,device)
             path.mkdir(exist_ok=True)
             run("udevadm","settle","--timeout=30")
+            check_fd(fd,target)
+            if topology(selected_disk(layout,r["disk"],owned_mounts))!=topology(drive):
+                raise ValueError("partition changed")
             run("mount","-t",fmt,device,path)
             mounts.callback(run,"umount",path)
+            owned.add(label)
+            verify_owned_mounts(parts,root,owned)
         progress(3)
         attach("TUXOS_ROOT",root,"ext4")
         run("rsync","-aHAX","--numeric-ids","--exclude=/usr/**","--exclude=/boot/**",str(BASE)+"/",root)
         attach("TUXOS_HOME",root/"home","ext4")
         attach("TUXOS_ESP",root/"efi","vfat")
         settings(root,r)
-        if Path("/opt/installer/ci").is_file() and Path("/opt/installer/installed").is_file():
+        if ci_target and Path("/opt/installer/ci").is_file() and Path("/opt/installer/installed").is_file():
             config=root/"etc/systemd/system"
             shutil.copyfile("/opt/installer/installed",config/"qa-probe")
             shutil.copyfile("/opt/installer/update",config/"qa-update")
@@ -162,10 +363,25 @@ def install(r,layout,version,work):
         progress(4)
         data,hashes=parts["tuxos-"+version],parts["verity-"+version]
         for src,dst in ((source,data),(tree,hashes)):
-            run("dd","if="+str(src),"of="+dst,"bs=4M","conv=fsync","status=none")
+            verify_owned_mounts(parts, root, owned)
+            owned_mounts=[str(p) for p in (root,root/"home",root/"efi") if p.is_mount()]
+            current=selected_disk(layout, r["disk"], owned_mounts)
+            if topology(current)!=topology(drive):
+                raise ValueError("partition changed")
+            current_parts=partition_paths(current)
+            if current_parts.get("tuxos-"+version) != data or current_parts.get("verity-"+version) != hashes:
+                raise ValueError("partition changed")
+            with locked(fd,target), open(dst,"r+b",buffering=0) as output:
+                check_fd(fd,target)
+                subprocess.run(["dd","if="+str(src),"bs=4M","conv=fsync","status=none"],
+                               stdout=output,check=True,stderr=subprocess.PIPE,text=True)
         run("veritysetup","verify",data,hashes,digest)
         progress(5)
+        check_fd(fd,target)
+        verify_owned_mounts(parts,root,owned)
         account(r,root)
+        check_fd(fd,target)
+        verify_owned_mounts(parts,root,owned)
         progress(6)
         esp=root/"efi"
         for name,path in (("tuxos.efi","EFI/Linux/tuxos_"+version+".efi"),("bootx64.efi","EFI/BOOT/BOOTX64.EFI")):
@@ -179,23 +395,46 @@ def install(r,layout,version,work):
     progress(7)
 
 def main():
-    if sys.argv[1:]!=["--list"] and (os.environ.get("PKEXEC_UID") != str(pwd.getpwnam("live").pw_uid) or not Path("/opt/installer").is_dir()):
+    args=sys.argv[1:]
+    caller=os.environ.get("PKEXEC_UID")
+    if args!=["--list"] and os.getuid()!=0:
+        raise PermissionError()
+    if caller is not None and (args or caller!=str(pwd.getpwnam("live").pw_uid)):
         raise PermissionError()
     os.environ.clear()
     os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin",LC_ALL="C.UTF-8")
+    if args==["--cleanup"]:
+        try:
+            for work in Path("/run").glob("tuxos-work-*"):
+                cleanup_mounts(work)
+        finally:
+            for marker in Path("/run").glob("tuxos-reserved-*"):
+                if re.fullmatch(NAME,marker.name.removeprefix("tuxos-reserved-")):
+                    release(marker)
+        return
+    if not args:
+        if caller is None:
+            raise PermissionError()
+        request=sys.stdin.buffer.read(8193)
+        if len(request)>8192:
+            raise ValueError("oversized")
+        # Fixed unit serializes jobs and runs cleanup even after SIGKILL.
+        sys.exit(subprocess.run(["systemd-run","--quiet","--wait","--pipe","--collect",
+            "--unit=tuxos-install","--property=ExecStopPost=/opt/installer/backend --cleanup",
+            "/opt/installer/backend","--worker"],input=request).returncode)
     version=(MEDIA/"version").read_text().strip()
     image=MEDIA/"live/filesystem.squashfs"
     layout=plan(image.stat().st_size,Path(str(image)+".verity").stat().st_size,version)
     if sys.argv[1:]==["--list"]:
         print(json.dumps(dict(disks=list(disks(layout)),layout=layout,minimum=minimum(layout))))
         return
-    if sys.argv[1:] or os.getuid()!=0:
+    if args!=["--worker"] or caller is not None:
         raise PermissionError()
     with open("/run/tuxos-install.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         request=sys.stdin.buffer.read(8193)
         if len(request)>8192: raise ValueError("oversized")
-        tmp=Path(tempfile.mkdtemp(dir="/run"))
+        tmp=Path(tempfile.mkdtemp(prefix="tuxos-work-",dir="/run"))
         try:
             install(json.loads(request),layout,version,tmp)
         finally:
@@ -206,11 +445,18 @@ def main():
 if __name__=="__main__":
     try: main()
     except Exception as e:
+        if isinstance(e,PermissionError) and e.args and e.args[0] in ("cancelled","console"):
+            print("error",*e.args,flush=True)
+            sys.exit(1)
+        if (isinstance(e,ValueError) and str(e) in ("disk changed","partition changed","mount source changed","busy")) or (
+                isinstance(e,OSError) and e.errno in (11,16,19)):
+            print("error disk",flush=True)
+            sys.exit(1)
         import traceback
         # Never report command arguments, request content or D-Bus exception text.
         frame=next((f for f in reversed(traceback.extract_tb(e.__traceback__)) if f.filename==__file__ and f.name!="run"),None)
         command=Path(e.cmd[0]).name if isinstance(e,subprocess.CalledProcessError) else "-"
-        if command in ("mount","mkfs.ext4","mkfs.vfat","systemd-repart","veritysetup","rsync","umount","udevadm"):
+        if command in ("systemctl","mount","mkfs.ext4","mkfs.vfat","systemd-repart","veritysetup","rsync","umount","udevadm"):
             print("error",command,e.returncode,e.stderr.strip().split("\n")[0][:190],flush=True)
             sys.exit(1)
         print("error",frame.lineno if frame else 0,type(e).__name__,command,flush=True)

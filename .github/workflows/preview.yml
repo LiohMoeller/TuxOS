@@ -2,11 +2,25 @@ name: TuxOS Sid
 on:
   workflow_dispatch:
   pull_request:
+    paths:
+      - 'mkosi.conf'
+      - 'scripts/**'
+      - 'live/**'
+      - 'config/**'
+      - 'branding/**'
+      - 'installer/**'
+      - 'tests/**'
+      - 'ota/**'
+      - '.github/workflows/preview.yml'
+      - '.github/workflows/sysupdated.yml'
   schedule:
     - cron: '15 4 * * 1'
   push:
     branches: [main]
     paths-ignore: ['README*', 'docs/**', 'installer/**', 'tests/test_*.py', '.github/workflows/installer.yml', '.github/workflows/sysupdated.yml', 'tools/**', 'ota/**', '.github/workflows/transfer.yml']
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -48,14 +62,21 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf tesseract-ocr python3-pil
           sudo chgrp "$(id -gn)" /dev/kvm
-          python3 tests/boot.py || { tail -12 evidence/kernel.txt; tail -50 evidence/serial.txt; if test -f evidence/installed.txt; then tail -50 evidence/installed.txt; fi; for f in evidence/*.ppm; do tesseract "$f" stdout || true; done; exit 1; }
+          for disk in virtio sata nvme; do
+            echo "Testing installer with $disk target controller"
+            TUXOS_QEMU_DISK="$disk" TUXOS_EVIDENCE="evidence/$disk" python3 tests/boot.py || {
+              for f in evidence/"$disk"/*.txt; do test ! -f "$f" || tail -50 "$f"; done
+              for f in evidence/"$disk"/*.ppm; do test ! -f "$f" || tesseract "$f" stdout || true; done
+              exit 1
+            }
+          done
       - name: Save original QEMU frames as PNG
-        if: always() && hashFiles('evidence/*.ppm') != ''
+        if: always() && hashFiles('evidence/**/*.ppm') != ''
         run: |
           /usr/bin/python3 - <<'PY'
           from PIL import Image
           from pathlib import Path
-          for frame in Path("evidence").glob("*.ppm"):
+          for frame in Path("evidence").rglob("*.ppm"):
               with Image.open(frame) as picture:
                   picture.save(frame.with_suffix(".png"))
           PY
