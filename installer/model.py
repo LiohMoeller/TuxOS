@@ -45,14 +45,16 @@ def definitions(layout):
             values["NoAuto"]="yes"
         yield f"{i}.conf","[Partition]\n"+"".join(f"{k}={v}\n" for k,v in values.items())
 
-def eligible(disk, limit, busy):
+def eligible(disk, limit, busy, allowed_mounts=()):
     if disk["type"]!="disk" or disk["ro"] or disk["rm"] or disk["size"]<limit:
         return False
     if disk["tran"] not in (None,"nvme","sata","ata","virtio","pcie","sas","mmc"):
         return False
-    if not re.fullmatch(r"/dev/(sd[a-z]+|vd[a-z]+|nvme\d+n\d+|mmcblk\d+)",disk["path"]):
+    if not re.fullmatch(r"/dev/(sd[a-z]+|vd[a-z]+|nvme\\d+n\\d+|mmcblk\\d+)",disk["path"]):
         return False
-    return all(n["type"] in ("disk","part") and not any(n["mountpoints"])
+    allowed = set(allowed_mounts)
+    return all(n["type"] in ("disk","part")
+               and {point for point in (n.get("mountpoints") or []) if point}.issubset(allowed)
                and not n.get("children") and n["maj:min"] not in busy
                for n in [dict(disk,children=[]),*disk.get("children",[])])
 
