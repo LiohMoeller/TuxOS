@@ -31,7 +31,7 @@ static QJsonArray partitionList(const PartitionNode *node)
         item.insert(QStringLiteral("unallocated"),
                     part->roles().has(PartitionRole::Unallocated));
         if (!part->isFileSystemNullptr()) {
-            item.insert(QStringLiteral("filesystem"), FileSystem::untranslatedNameForType(part->fileSystem().type()));
+            item.insert(QStringLiteral("filesystem"), part->fileSystem().name(QStringList{QStringLiteral("C")}));
             item.insert(QStringLiteral("filesystem_uuid"), part->fileSystem().uuid());
         } else {
             item.insert(QStringLiteral("filesystem"), QString());
