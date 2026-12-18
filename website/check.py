@@ -13,7 +13,7 @@ import shutil
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-from build import LOCALES, overview
+from build import LOCALES, WALLPAPER, overview
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *_args):
@@ -39,7 +39,7 @@ def main():
                     assert page.locator("html").get_attribute("lang") == locale
                     assert page.locator("h1").text_content() == d["tagline"]
                     assert page.locator("h1 em").count() == 1
-                    assert page.locator(".monitor-frame img").get_attribute("src").endswith("-greeter.webp")
+                    assert page.locator(".laptop-screen img").get_attribute("src") == "../" + WALLPAPER
                     assert d["warning"] in page.locator(".status").inner_text()
                     assert page.locator(".gallery img").count() == len(d["gallery"])
                     assert [img.get_attribute("src") for img in page.locator(".gallery img").all()] == ["../" + path for path, _ in d["gallery"]]

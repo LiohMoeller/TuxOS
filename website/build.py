@@ -13,6 +13,7 @@ REPO = "https://github.com/LiohMoeller/TuxOS"
 BASE = "https://liohmoeller.github.io/TuxOS/"
 LOCALES = json.loads((ROOT / "website/locales.json").read_text())
 ICON = "branding/icons/256x256/tuxos.png"
+WALLPAPER = "branding/wallpaper/tuxos-saturn-4k.jpg"
 SCREENSHOT_LINK = re.compile(r"!?\[([^\]]+)\]\((docs/screenshots/[^)]+)\)")
 RUN_LINK = re.compile(r"https://github\.com/LiohMoeller/TuxOS/actions/runs/\d+")
 
@@ -70,7 +71,6 @@ def page(lang, prefix, auto=False):
     else:
         first, last = d["tagline"].split(" Linux ", 1)
         last = "Linux " + last
-    screen_path, screen_caption = next((path, caption) for path, caption in d["gallery"] if "-greeter." in path)
     gallery = ""
     for path, caption in d["gallery"]:
         gallery += f'<figure><a href="{prefix}{path}"><img src="{prefix}{path}" alt="{esc(caption)}" width="1280" height="800" loading="lazy"></a><figcaption>{esc(caption)}</figcaption></figure>'
@@ -112,7 +112,7 @@ def page(lang, prefix, auto=False):
 <p class="intro">{esc(d['hero_intro'])}</p>
 <div class="actions"><a class="primary" href="#detail-0">{esc(d['cta'])}<span aria-hidden="true">→</span></a></div>
 </div>
-<a class="cosmos" href="#screenshots" aria-label="{esc(d['screens'])}"><div class="monitor"><div class="monitor-frame"><img src="{prefix}{screen_path}" alt="{esc(screen_caption)}" width="1280" height="800" fetchpriority="high"></div><div class="monitor-stand" aria-hidden="true"></div></div></a>
+<a class="cosmos" href="#screenshots" aria-label="{esc(d['screens'])}"><div class="laptop"><div class="laptop-screen"><img src="{prefix}{WALLPAPER}" alt="" width="3840" height="2160" fetchpriority="high"></div><div class="laptop-base" aria-hidden="true"></div></div></a>
 </section>
 <div class="shell">
 <section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p><a href="{d['run']}">{esc(d['results'])}</a> · <a href="{REPO}/blob/main/docs/validation.md">QEMU</a></section>
@@ -131,7 +131,7 @@ def build():
     OUT.mkdir()
     for asset in ["site.css", "site.js"]:
         shutil.copy2(ROOT / "website" / asset, OUT / asset)
-    for asset in {ICON, *(path for lang in LOCALES for path, _ in overview(lang)["gallery"])}:
+    for asset in {ICON, WALLPAPER, *(path for lang in LOCALES for path, _ in overview(lang)["gallery"])}:
         target = OUT / asset
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / asset, target)
