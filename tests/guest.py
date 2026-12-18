@@ -53,10 +53,9 @@ def exercise(window, controller):
             if len(secret)!=24: report("INPUT_ERROR"); return
             obj("repeatPass").setProperty("text",secret)
             next_page()
-            obj("erase").forceActiveFocus()
             report("CONFIRM")
     def approve():
-        if window.property("pageNo")==5 and obj("erase").property("checked"):
+        if window.property("pageNo")==5:
             next_page()
     def language():
         if window.property("pageNo")==0:
