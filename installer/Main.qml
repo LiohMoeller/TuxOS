@@ -38,7 +38,6 @@ K.ApplicationWindow {
     function scan() {
         inventory = bridge.scan()
         drives.currentIndex = -1
-        erase.checked = false
     }
     function next() {
         if (pageNo === 1 && !(keyboardOK = bridge.keyboard(keys.currentText))) return
@@ -329,7 +328,7 @@ K.ApplicationWindow {
                     text:words[pageNo===5?55:pageNo===7?27:24]
                     icon.name:pageNo===7?"system-reboot":"go-next"
                     enabled:pageNo===3 ? !!chosen : pageNo===4 ?
-                        quality.value>0 && pass.text===repeatPass.text && bridge.valid(Object.assign({},request,{erase:true})) :
+                        quality.value>0 && pass.text===repeatPass.text && bridge.valid(request) :
                         pageNo===5 ? !!chosen && bridge.valid(request) : pageNo===2 ? keyboardOK : true
                     onClicked:next()
                 }
