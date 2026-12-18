@@ -58,7 +58,7 @@ K.ApplicationWindow {
             if (ok) pageNo=7
             else if (detail==="error cancelled") issue=words[56]
             else if (detail==="error disk") issue=words[57]
-            else if (detail==="error console") issue=words[58]
+            else if (detail.startsWith("error console")) issue=words[58]
             else issue=words[29]+" · "+detail
         }
     }

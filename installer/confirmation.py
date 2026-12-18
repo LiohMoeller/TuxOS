@@ -1,4 +1,6 @@
 """One physical confirmation on a root-owned Linux VT, independent of stdin."""
+import errno
+import time
 import fcntl
 import os
 import select
@@ -12,6 +14,19 @@ VT = 9
 
 def active(fd):
     return struct.unpack("HHH", fcntl.ioctl(fd, VT_GETSTATE, bytes(6)))[0]
+
+def release_console(console):
+    # tty_release() may still be completing asynchronously after the last close.
+    # VT_DISALLOCATE only frees the screen buffer, never grants authorization.
+    for delay in (0, .02, .05, .1, .2):
+        time.sleep(delay)
+        try:
+            fcntl.ioctl(console, 0x5608, VT)
+            return
+        except OSError as exc:
+            if exc.errno != errno.EBUSY:
+                raise
+    # Already blanked, restored and closed. Never evict another console user.
 
 def confirm(target, language):
     words = (Path(__file__).with_name("strings").read_text().splitlines()[language]).split("|")
@@ -51,4 +66,4 @@ def confirm(target, language):
     finally:
         os.close(fd)
         with open("/dev/tty0", "rb", buffering=0) as console:
-            fcntl.ioctl(console, 0x5608, VT)  # VT_DISALLOCATE
+            release_console(console)
