@@ -27,6 +27,24 @@ class Boundary(TestCase):
         self.calls=blocked.start()
         self.addCleanup(blocked.stop)
 
+    def test_ci_disk_guard_allows_only_serial_tagged_qemu_virtual_buses(self):
+        cases = ("/dev/vda", "/dev/sda", "/dev/nvme0n1")
+        with mock.patch.object(helper.Path, "read_text", return_value="QEMU"):
+            for path in cases:
+                target={"path":path,"id":path+"|252:0|123|TUXOSTEST|64000000000"}
+                with self.subTest(path=path):
+                    self.assertTrue(helper.is_ci_test_disk(target))
+            for target in (
+                {"path":"/dev/sdb","id":"/dev/sdb|8:16|123|TUXOSTEST|64000000000"},
+                {"path":"/dev/vda","id":"/dev/vda|252:0|123|OTHER|64000000000"},
+                {"path":"/dev/vda","id":"malformed"},
+            ):
+                with self.subTest(target=target):
+                    self.assertFalse(helper.is_ci_test_disk(target))
+        with mock.patch.object(helper.Path, "read_text", return_value="Dell Inc."):
+            self.assertFalse(helper.is_ci_test_disk(
+                {"path":"/dev/vda","id":"/dev/vda|252:0|123|TUXOSTEST|64000000000"}))
+
     def test_partition_paths_require_unique_complete_layout(self):
         device={"children":[
             {"partlabel":"TUXOS_ROOT","path":"/dev/vda1"},
