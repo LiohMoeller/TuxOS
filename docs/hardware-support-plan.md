@@ -152,3 +152,33 @@ Die Hardware-Unterstützung soll ausdrücklich nicht bei einem read-only Diagnos
 Vor dem ersten realen Schreibtest müssen die unabhängige Bestätigung ausserhalb des normalen Installer-UI-Prozesses, Gerätebindung, exklusive Sperre, Stromausfall-/Abbruchbehandlung und Wiederherstellung geprüft sein. Danach erfolgt der erste Test ausschliesslich auf einem dedizierten PC und einer leeren Ersatz-SSD ohne Nutzerdaten. Erst nach erfolgreicher Installation, Boot, Netzwerk/Grafik/Audio/Suspend und Update/Rollback darf das Gerät in die Hardware-Kompatibilitätsliste aufgenommen werden.
 
 **Wichtig:** Der aktuelle Code bleibt weiterhin QEMU-only. Diese Ergänzung ändert keine Schreibberechtigungen. Sie definiert das gewünschte, tatsächlich schreibende Hardware-Testziel und die Sicherheitsbedingungen für dessen Implementierung.
+
+
+## Testplattformen: VirtualBox und echter PC
+
+Die Qualifikation wird in zwei getrennten Testspuren durchgeführt. Beide sind ausdrücklich gewünscht; VirtualBox ersetzt den Test auf physischer Hardware nicht.
+
+### A. VirtualBox – reproduzierbare Installations- und Regressionstests
+
+- Aktuelle stabile VirtualBox-Version auf einem unterstützten Host.
+- Neue VM mit UEFI/EFI aktiviert und Secure Boot zunächst deaktiviert.
+- Virtuelle Systemplatte als leere VDI, zunächst 64 GiB oder grösser.
+- SATA als Baseline; NVMe-Controller zusätzlich separat testen, sofern von der eingesetzten VirtualBox-Version unterstützt.
+- Installations-ISO als virtuelles optisches Laufwerk; Netzwerk zunächst NAT, danach Bridged optional.
+- Snapshots vor Installation, nach Erststart und vor Updates.
+- Vollständigen Installationsablauf einschliesslich Partitionierung und Formatierung auf der virtuellen Platte ausführen.
+- Kaltstart, Neustart, Bootloader/EFI, Plasma, Auflösung, Maus/Tastatur, Netzwerk, Audio, Tuxupdate, Update und Rollback prüfen.
+- Fehlerfälle: zu kleine Platte, fehlender Speicherplatz, Installationsabbruch, beschädigtes/fehlendes Update-Artefakt und Rollback.
+- Keine physische Platte per Raw-Disk-/Passthrough in die VM einbinden.
+
+### B. Echter PC – Hardware- und Treiberqualifikation
+
+- Dedizierter Test-PC und separate, entbehrliche SSD; keine produktiven Datenträger anschliessen.
+- Zunächst nur UEFI x86-64, NVMe oder SATA, Secure Boot dokumentiert und zunächst deaktiviert.
+- Installation auf der leeren Test-SSD, sobald die Hardware-Schreibfreigabe nach dem Sicherheitsreview implementiert ist.
+- Grafikbeschleunigung, WLAN/Ethernet, Bluetooth, Audio, Suspend/Resume, Helligkeits-/Tastensteuerung, Neustart und Kaltstart prüfen.
+- Mehrere Update-/Rollback-Zyklen und Wiederherstellungsverhalten testen.
+
+### Ergebnisführung
+
+VirtualBox-Ergebnisse und physische Hardware-Ergebnisse werden getrennt protokolliert. Ein erfolgreicher VirtualBox-Test gilt nur als VM-Kompatibilität; eine Hardwarefreigabe erfordert erfolgreiche Tests auf dem jeweiligen realen Gerät.
