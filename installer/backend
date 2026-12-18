@@ -155,7 +155,7 @@ def cleanup_mounts(work):
         if path==Path("/home"):
             if not (root/"home").is_mount() or run("findmnt","-nro","MAJ:MIN","--mountpoint",root/"home")!=sources[key]:
                 continue
-            run("systemctl","stop","systemd-homed")
+            stop_homed()
         run("umount",path)
     journal.unlink()
 
@@ -213,13 +213,27 @@ def install_identity(root,state,user,machine):
     for f in ("local.private","local.public",user+".identity"):
         shutil.copy2(state/f,dest/f)
 
+def stop_homed():
+    # NSS and D-Bus can request another start while the live home bind changes.
+    # Do not allow a queued start to replace our stop job. Verify completion.
+    for delay in (0, .25, 1):
+        time.sleep(delay)
+        try:
+            run("systemctl","--job-mode=replace-irreversibly","stop","systemd-homed.service")
+            if run("systemctl","show","-p","ActiveState","--value","systemd-homed.service")=="inactive":
+                return
+        except subprocess.CalledProcessError:
+            if delay==1:
+                raise
+    raise RuntimeError("homed still active")
+
 def account(r,root):
     import dbus
     home = root/"home"
     state=Path("/var/lib/systemd/home")
     if list(state.glob("*.identity")):
         raise ValueError("existing homed state")
-    run("systemctl","stop","systemd-homed")
+    stop_homed()
     run("mount","--bind",home,"/home")
     try:
         run("systemctl","start","systemd-homed")
@@ -239,7 +253,7 @@ def account(r,root):
         run("/usr/lib/tuxos/verify-home",home/(user+".home"))
         install_identity(root,state,user,Path("/etc/machine-id").read_text().strip())
     finally:
-        run("systemctl","stop","systemd-homed")
+        stop_homed()
         run("umount","/home")
 
 def settings(root,r):
@@ -442,7 +456,7 @@ if __name__=="__main__":
         # Never report command arguments, request content or D-Bus exception text.
         frame=next((f for f in reversed(traceback.extract_tb(e.__traceback__)) if f.filename==__file__ and f.name!="run"),None)
         command=Path(e.cmd[0]).name if isinstance(e,subprocess.CalledProcessError) else "-"
-        if command in ("mount","mkfs.ext4","mkfs.vfat","systemd-repart","veritysetup","rsync","umount","udevadm"):
+        if command in ("systemctl","mount","mkfs.ext4","mkfs.vfat","systemd-repart","veritysetup","rsync","umount","udevadm"):
             print("error",command,e.returncode,e.stderr.strip().split("\n")[0][:190],flush=True)
             sys.exit(1)
         print("error",frame.lineno if frame else 0,type(e).__name__,command,flush=True)

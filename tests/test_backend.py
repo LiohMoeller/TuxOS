@@ -280,3 +280,16 @@ class Boundary(TestCase):
                 ioctl.side_effect=[value.to_bytes(8,"little") for value in (seq,size)]
                 with self.assertRaisesRegex(ValueError,"disk changed"):
                     helper.check_fd(42,disk)
+
+    def test_homed_stop_must_finish_before_unmount(self):
+        self.calls.side_effect=[helper.subprocess.CalledProcessError(1,["systemctl"]), "", "active", "", "inactive"]
+        with mock.patch.object(helper.time,"sleep"):
+            helper.stop_homed()
+        self.assertEqual(self.calls.call_count,5)
+        self.assertIn("--job-mode=replace-irreversibly",self.calls.call_args_list[0].args)
+
+    def test_homed_stop_fails_closed_after_three_attempts(self):
+        self.calls.side_effect=["","active"]*3
+        with mock.patch.object(helper.time,"sleep"),self.assertRaisesRegex(RuntimeError,"homed still active"):
+            helper.stop_homed()
+        self.assertEqual(self.calls.call_count,6)
