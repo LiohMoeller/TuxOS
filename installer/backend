@@ -77,8 +77,9 @@ def reserve_disk(target):
             raise ValueError("disk name")
         directory = Path("/run/udev/rules.d")
         directory.mkdir(parents=True, exist_ok=True)
-        rule = directory / "99-tuxos-install-reservation.rules"
-        with rule.open("x") as out:
+        candidate = directory / "99-tuxos-install-reservation.rules"
+        with candidate.open("x") as out:
+            rule = candidate
             out.write(f'SUBSYSTEM=="block", KERNEL=="{name}", ENV{{UDISKS_IGNORE}}="1"\n')
             out.write(f'SUBSYSTEM=="block", ENV{{DEVTYPE}}=="partition", KERNELS=="{name}", ENV{{UDISKS_IGNORE}}="1"\n')
         run("udevadm", "control", "--reload-rules")
@@ -91,11 +92,13 @@ def reserve_disk(target):
         run("udevadm", "settle", "--timeout=30")
         yield
     finally:
-        if rule is not None:
-            rule.unlink(missing_ok=True)
-            run("udevadm", "control", "--reload-rules")
-            run("udevadm", "trigger", "--action=change", "--subsystem-match=block")
-        os.close(fd)
+        try:
+            if rule is not None:
+                rule.unlink(missing_ok=True)
+                run("udevadm", "control", "--reload-rules")
+                run("udevadm", "trigger", "--action=change", "--subsystem-match=block")
+        finally:
+            os.close(fd)
 
 
 def verify_owned_mounts(parts, root):
