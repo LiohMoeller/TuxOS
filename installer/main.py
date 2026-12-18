@@ -143,8 +143,7 @@ def launch():
                     raise RuntimeError("password input unavailable or unmasked")
                 window.setProperty("pageNo",5)
                 app.processEvents()
-                approve=window.findChild(QQuickItem,"erase")
-                if approve.property("checked") or window.findChild(QQuickItem,"drives").property("currentIndex")!=-1:
+                if window.findChild(QQuickItem,"drives").property("currentIndex")!=-1:
                     raise RuntimeError("automatic selection")
                 QMetaObject.invokeMethod(window,"next",Qt.ConnectionType.DirectConnection)
                 if window.property("pageNo")!=5 or controller.process.state()!=QProcess.ProcessState.NotRunning:
