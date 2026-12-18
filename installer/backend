@@ -148,7 +148,6 @@ def install(r,layout,version,work):
     with contextlib.ExitStack() as mounts:
         args=["systemd-repart","--empty=force","--definitions="+str(defs),"--offline=yes"]
         # Re-resolve the same stable identity before and after the dry run.
-        selected_disk(layout, r["disk"])
         run(*args,"--dry-run=yes",dev)
         selected_disk(layout, r["disk"])
         progress(2)
