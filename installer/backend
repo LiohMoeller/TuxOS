@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """Live-only helper. One bounded JSON request on stdin, no arbitrary commands."""
-import contextlib, fcntl, json, os, pwd, grp, re, shutil, subprocess, sys, tempfile, time
+import contextlib, fcntl, json, os, pwd, grp, re, shutil, subprocess, sys, tempfile, time, stat
 from pathlib import Path
 from zoneinfo import available_timezones
 sys.path.insert(0, "/opt/installer")
@@ -54,6 +54,18 @@ def is_ci_test_disk(target):
         return Path("/sys/class/dmi/id/sys_vendor").read_text().strip() == "QEMU"
     except OSError:
         return False
+
+
+def verify_owned_mounts(parts, root):
+    """Check mount sources, not merely the installer-owned directory names."""
+    for label, path in (("TUXOS_ROOT", root), ("TUXOS_HOME", root/"home"),
+                        ("TUXOS_ESP", root/"efi")):
+        if not path.is_mount():
+            continue
+        source = run("findmnt", "-nro", "MAJ:MIN", "--mountpoint", str(path))
+        device = os.stat(parts[label])
+        if not stat.S_ISBLK(device.st_mode) or source != f"{os.major(device.st_rdev)}:{os.minor(device.st_rdev)}":
+            raise ValueError("mount source changed")
 
 
 def partition_paths(device, version=None):
@@ -180,6 +192,7 @@ def install(r,layout,version,work):
         def attach(label,path,fmt):
             # Re-check the parent disk identity and mounted/busy state immediately
             # before every formatter invocation, not only before repartitioning.
+            verify_owned_mounts(parts, root)
             owned_mounts=[str(p) for p in (root,root/"home",root/"efi") if p.is_mount()]
             current=selected_disk(layout, r["disk"], owned_mounts)
             current_parts=partition_paths(current, version)
@@ -211,6 +224,7 @@ def install(r,layout,version,work):
         progress(4)
         data,hashes=parts["tuxos-"+version],parts["verity-"+version]
         for src,dst in ((source,data),(tree,hashes)):
+            verify_owned_mounts(parts, root)
             owned_mounts=[str(p) for p in (root,root/"home",root/"efi") if p.is_mount()]
             current=selected_disk(layout, r["disk"], owned_mounts)
             current_parts=partition_paths(current)
