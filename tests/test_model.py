@@ -16,8 +16,9 @@ class Storage(unittest.TestCase):
         self.assertTrue(self.ok(self.disk))
         for device in ["259:0","259:1"]:
             self.assertFalse(self.ok(self.disk,{device}))
-        for prop,value in [("rm",True),("ro",True),("tran","usb"),("size",minimum(self.layout)-1),("path","/dev/loop0")]:
+        for prop,value in [("rm",True),("ro",True),("size",minimum(self.layout)-1),("path","/dev/loop0")]:
             self.assertFalse(self.ok(dict(self.disk,**{prop:value})))
+        self.assertTrue(self.ok(dict(self.disk,tran="usb")))
         for change in [dict(mountpoints=["/"]),dict(type="raid"),dict(children=[{"type":"crypt"}])]:
             d=copy.deepcopy(self.disk)
             d["children"][0].update(change)
