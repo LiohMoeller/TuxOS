@@ -77,7 +77,6 @@ with tempfile.TemporaryDirectory() as tmp:
         press("f7")
         wait_for("CONFIRM")
         qmp("screendump",filename=str((out/"review.ppm").absolute()))
-        press("spc")
         press("f8")
         wait_for("STEP",60)
         qmp("screendump",filename=str((out/"installation.ppm").absolute()))
