@@ -128,3 +128,27 @@ Quellen:
 5. **Modulare Grenzen übernehmen.** Hardwareinventar, Kompatibilitätsbewertung, Partitionsplanung und privilegierte Installation sollen getrennte Komponenten mit klaren Datenverträgen bleiben. Das passt zur bestehenden Kirigami-Oberfläche und zum eng begrenzten Backend.
 
 Calamares ist damit ein Architekturvorbild für Geräte- und Partitionsmodelle. Es ist kein Grund, den TuxOS-Installer durch Calamares zu ersetzen oder die bestehende QEMU-Schreibsperre zu lockern.
+
+
+## Nutzerziel: echte Hardwareinstallation zum Testen
+
+Die Hardware-Unterstützung soll ausdrücklich nicht bei einem read-only Diagnosewerkzeug enden. Ziel ist eine tatsächlich ausführbare Installation auf einem dedizierten Test-PC mit leerer, entbehrlicher SSD. Das read-only Inventar ist nur die erste Vorstufe, um das richtige Ziel sicher zu identifizieren.
+
+### Geplanter Hardware-Testmodus
+
+- Eigenständiger, ausdrücklich aktivierter Modus `TUXOS_HARDWARE_TEST=1`; niemals automatisch aus einer erkannten physischen Maschine ableiten.
+- Zielplattform in der ersten Runde: x86-64 UEFI, zunächst NVMe und SATA.
+- Datenträgerauswahl wie bei Calamares mit Modell, Hersteller, Transport, Kapazität, Serienkennung (UI lokal; exportierte Logs redigiert), vorhandenen Partitionen und Mountstatus.
+- Installation zunächst nur auf einen vollständig leeren, dedizierten Testdatenträger. Vorhandene Partitionen/OS-Installationen, Dual-Boot, RAID/VMD/RST, Multipath, USB-Zieldatenträger und mehrdeutige Gerätebeziehungen führen zum Abbruch.
+- Vor dem Schreiben: ausführliche Zusammenfassung des exakten Zieldatenträgers, vollständige Löschwarnung und bewusste Bestätigung durch Eingabe einer aus dem Gerätedatensatz abgeleiteten Bestätigungsphrase.
+- Privilegierter Helfer löst das Ziel selbst auf und bindet die Zustimmung an die vollständige Geräteidentität. Identität, Eltern-/Kindstruktur, Mounts und belegte Geräte werden unmittelbar vor Partitionierung und vor jedem Formatierungsschritt erneut geprüft.
+- Exklusive Geräte-/Block-Device-Sperren und erneute Prüfung minimieren Race-/TOCTOU-Risiken. Wenn die Plattform keine verlässliche exklusive Sperre zulässt, Abbruch.
+- Das TuxOS-Layout wird weiterhin exakt durch systemd-repart und den bestehenden verifizierten Image-/verity-Installationspfad erzeugt. KPMcore dient zunächst Geräte-/Partitionsmodell und UI; keine konkurrierenden Schreibpfade.
+- Keine automatische Änderung von Firmwareeinstellungen, Secure-Boot-Keys oder Bootreihenfolge. Boot-Einträge nur über den dokumentierten UEFI-Pfad, mit sicherem Fehler-/Recovery-Verhalten.
+- Der QEMU-Testmodus bleibt separat und unverändert. Hardwaremodus darf nicht durch CI-Runner aktiviert oder getestet werden.
+
+### Freigabe- und Testvoraussetzungen
+
+Vor dem ersten realen Schreibtest müssen die unabhängige Bestätigung ausserhalb des normalen Installer-UI-Prozesses, Gerätebindung, exklusive Sperre, Stromausfall-/Abbruchbehandlung und Wiederherstellung geprüft sein. Danach erfolgt der erste Test ausschliesslich auf einem dedizierten PC und einer leeren Ersatz-SSD ohne Nutzerdaten. Erst nach erfolgreicher Installation, Boot, Netzwerk/Grafik/Audio/Suspend und Update/Rollback darf das Gerät in die Hardware-Kompatibilitätsliste aufgenommen werden.
+
+**Wichtig:** Der aktuelle Code bleibt weiterhin QEMU-only. Diese Ergänzung ändert keine Schreibberechtigungen. Sie definiert das gewünschte, tatsächlich schreibende Hardware-Testziel und die Sicherheitsbedingungen für dessen Implementierung.
