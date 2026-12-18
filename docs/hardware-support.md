@@ -16,7 +16,7 @@ The installer inventory and eligibility checks cover these Linux block-device fa
 | eMMC | `/dev/mmcblk0` | Yes |
 | USB removable media | `/dev/sdX` | Deliberately excluded as a target for now |
 
-Removable devices remain excluded to reduce the chance of selecting the live installation medium or a portable backup disk. The live medium and its parent devices are independently excluded.
+External USB storage and removable eMMC/SD devices can be installation targets when they meet the capacity and safety checks. The live medium and its parent devices are independently excluded; mounted, read-only or otherwise busy devices are never offered. USB and removable-media targets are visibly identified in the drive inventory.
 
 ## Automated virtual-device qualification
 
