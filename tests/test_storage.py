@@ -28,11 +28,16 @@ class StorageInventory(unittest.TestCase):
         self.assertEqual(result["mount_status"], "Not mounted")
         self.assertTrue(result["available"])
 
-    def test_sata_and_virtual_disk_types(self):
-        sata = dict(self.disk, path="/dev/sda", tran="sata")
-        virtio = dict(self.disk, path="/dev/vda", tran="virtio")
-        self.assertEqual(inventory_entry(sata, "a")["transport"], "SATA")
-        self.assertEqual(inventory_entry(virtio, "b")["transport"], "VirtIO")
+    def test_sata_virtual_mmc_and_sas_disk_types(self):
+        cases = [
+            (dict(self.disk, path="/dev/sda", tran="sata"), "SATA"),
+            (dict(self.disk, path="/dev/vda", tran="virtio"), "VirtIO"),
+            (dict(self.disk, path="/dev/mmcblk0", tran="mmc"), "eMMC"),
+            (dict(self.disk, path="/dev/sdb", tran="sas"), "SAS"),
+        ]
+        for disk, expected in cases:
+            with self.subTest(path=disk["path"]):
+                self.assertEqual(inventory_entry(disk, disk["path"])["transport"], expected)
 
     def test_mount_status_includes_partition_mounts(self):
         disk = dict(self.disk)
