@@ -61,7 +61,11 @@ def partition_paths(device, version=None):
     for part in device.get("children") or []:
         label = part.get("partlabel")
         path = part.get("path")
-        if not label or not path or label in paths:
+        # systemd-repart uses the special _empty label for inactive A/B slots;
+        # these partitions are intentionally not addressed by label yet.
+        if not label or label == "_empty":
+            continue
+        if not path or label in paths:
             raise ValueError("partition layout")
         paths[label] = path
     required = {"TUXOS_ROOT", "TUXOS_HOME", "TUXOS_ESP"}
