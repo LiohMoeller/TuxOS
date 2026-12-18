@@ -21,7 +21,7 @@ def identity(d):
     seq = Path("/sys/dev/block",d["maj:min"],"diskseq").read_text().strip()
     return "|".join([d["path"],d["maj:min"],seq,d["serial"] or "",str(d["size"])])
 
-def disks(layout):
+def disks(layout, allowed_mounts=()):
     if not MEDIA.is_mount() or not BASE.is_mount():
         raise ValueError("live")
     origin=run("findmnt","-nro","SOURCE","--mountpoint",MEDIA)
@@ -31,11 +31,11 @@ def disks(layout):
     if not busy:
         raise ValueError("medium")
     for d in lsblk():
-        if eligible(d,minimum(layout),busy):
+        if eligible(d,minimum(layout),busy,allowed_mounts):
             yield inventory_entry(d, identity(d))
 
-def selected_disk(layout, selected_id):
-    matches = [disk for disk in disks(layout) if disk["id"] == selected_id]
+def selected_disk(layout, selected_id, allowed_mounts=()):
+    matches = [disk for disk in disks(layout, allowed_mounts) if disk["id"] == selected_id]
     if len(matches) != 1:
         raise ValueError("disk changed")
     return matches[0]
@@ -175,7 +175,8 @@ def install(r,layout,version,work):
         def attach(label,path,fmt):
             # Re-check the parent disk identity and mounted/busy state immediately
             # before every formatter invocation, not only before repartitioning.
-            current=selected_disk(layout, r["disk"])
+            owned_mounts=[str(p) for p in (root,root/"home",root/"efi") if p.is_mount()]
+            current=selected_disk(layout, r["disk"], owned_mounts)
             current_parts=partition_paths(current)
             if current_parts.get(label) != parts[label]:
                 raise ValueError("partition changed")
@@ -205,7 +206,8 @@ def install(r,layout,version,work):
         progress(4)
         data,hashes=parts["tuxos-"+version],parts["verity-"+version]
         for src,dst in ((source,data),(tree,hashes)):
-            current=selected_disk(layout, r["disk"])
+            owned_mounts=[str(p) for p in (root,root/"home",root/"efi") if p.is_mount()]
+            current=selected_disk(layout, r["disk"], owned_mounts)
             current_parts=partition_paths(current)
             if current_parts.get("tuxos-"+version) != data or current_parts.get("verity-"+version) != hashes:
                 raise ValueError("partition changed")
