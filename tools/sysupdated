@@ -2,6 +2,7 @@
 # Compile only the interfaces omitted by Debian's systemd release profile.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS="nocheck nodoc"
+tools=$PWD/tools
 out=$PWD/bridge
 mkdir -p "$out"
 if [[ -e "$out/version" ]]; then exit 1; fi
@@ -14,16 +15,23 @@ cd /tmp
 apt-get download "systemd-boot=$version"
 dpkg-deb -x systemd-boot_*deb /tmp/boot
 (cd /tmp/boot && cp --parents usr/lib/systemd/{systemd-bless-boot,system-generators/systemd-bless-boot-generator,system/systemd-bless-boot.service} "$out/")
-if command -v updatectl && test -x /usr/lib/systemd/systemd-sysupdated; then exit 0; fi
 apt-get build-dep -y --no-install-recommends --build-profiles=nocheck,nodoc "systemd=$version"
 mkdir /tmp/source
 cd /tmp/source
 apt-get source "systemd=$version"
 cd systemd-*/
+python3 "$tools/patch-pull.py"
 sed -i 's/-Dsysupdate=enabled$/-Dsysupdate=enabled -Dsysupdated=enabled/' debian/rules
 DEB_BUILD_PROFILES="nocheck nodoc noinsttest" debian/rules override_dh_auto_configure
 obj=obj-$(dpkg-architecture -qDEB_HOST_GNU_TYPE)
-ninja -C "$obj" -j3 updatectl systemd-sysupdated
+ninja -C "$obj" -j3 updatectl systemd-sysupdated systemd-pull
+python3 "$tools/check-pull.py" "$PWD/$obj/systemd-pull"
+pull="$out/usr/lib/tuxos/systemd-pull"
+install -Ds "$obj/systemd-pull" "$pull"
+patchelf --set-rpath "/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/systemd" "$pull"
+LD_BIND_NOW=1 "$pull" --help >/dev/null
+mkdir -p "$out/usr/lib/systemd/system/systemd-sysupdated.service.d"
+printf '%s\n' '[Service]' 'BindReadOnlyPaths=/usr/lib/tuxos/systemd-pull:/usr/lib/systemd/systemd-pull' > "$out/usr/lib/systemd/system/systemd-sysupdated.service.d/30-tuxos-pull.conf"
 install -Ds "$obj/updatectl" "$out/usr/bin/updatectl"
 install -Ds "$obj/systemd-sysupdated" "$out/usr/lib/systemd/systemd-sysupdated"
 unit=units/systemd-sysupdated.service

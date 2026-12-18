@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   workflow_call:
   push:
-    paths: ['tools/sysupdated','.github/workflows/sysupdated.yml']
+    paths: ['tools/sysupdated','tools/patch-pull.py','tools/check-pull.py','.github/workflows/sysupdated.yml']
 permissions:
   contents: read
 jobs:
@@ -21,7 +21,7 @@ jobs:
         id: cached
         with:
           path: bridge
-          key: tools-${{ steps.day.outputs.utc }}-${{ hashFiles('tools/sysupdated') }}
+          key: tools-${{ steps.day.outputs.utc }}-${{ hashFiles('tools/sysupdated','tools/patch-pull.py','tools/check-pull.py') }}
       - run: bash tools/sysupdated
         if: steps.cached.outputs.cache-hit != 'true'
       - run: tar cf bridge.tar bridge
