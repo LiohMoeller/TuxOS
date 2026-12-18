@@ -19,7 +19,7 @@ static QJsonArray partitionList(const PartitionNode *node)
     QJsonArray result;
     if (!node) return result;
 
-    for (const Partition *part : node->children()) {
+    for (Partition *part : node->children()) {
         QJsonObject item;
         item.insert(QStringLiteral("path"), part->partitionPath());
         item.insert(QStringLiteral("label"), part->label());
