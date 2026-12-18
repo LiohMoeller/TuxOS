@@ -27,6 +27,32 @@ class Boundary(TestCase):
         self.calls=blocked.start()
         self.addCleanup(blocked.stop)
 
+    def test_partition_paths_require_unique_complete_layout(self):
+        device={"children":[
+            {"partlabel":"TUXOS_ROOT","path":"/dev/vda1"},
+            {"partlabel":"TUXOS_HOME","path":"/dev/vda2"},
+            {"partlabel":"TUXOS_ESP","path":"/dev/vda3"},
+            {"partlabel":"tuxos-20261218070000","path":"/dev/vda4"},
+            {"partlabel":"verity-20261218070000","path":"/dev/vda5"},
+        ]}
+        self.assertEqual(helper.partition_paths(device)["TUXOS_HOME"],"/dev/vda2")
+        duplicate=dict(device,children=device["children"]+[{"partlabel":"TUXOS_HOME","path":"/dev/vda6"}])
+        with self.assertRaisesRegex(ValueError,"partition layout"):
+            helper.partition_paths(duplicate)
+        with self.assertRaisesRegex(ValueError,"partition layout"):
+            helper.partition_paths({"children":[{"partlabel":"TUXOS_ROOT","path":"/dev/vda1"}]})
+
+    def test_selected_disk_requires_exact_stable_identity(self):
+        disk={"id":"stable-id","path":"/dev/vda"}
+        with mock.patch.object(helper,"disks",return_value=iter([disk])):
+            self.assertEqual(helper.selected_disk([], "stable-id"),disk)
+        with mock.patch.object(helper,"disks",return_value=iter([])):
+            with self.assertRaisesRegex(ValueError,"disk changed"):
+                helper.selected_disk([], "stable-id")
+        with mock.patch.object(helper,"disks",return_value=iter([disk,disk])):
+            with self.assertRaisesRegex(ValueError,"disk changed"):
+                helper.selected_disk([], "stable-id")
+
     def test_no_consent(self):
         for flag in (False,1,"yes",None):
             with self.subTest(erase=flag),self.assertRaises(ValueError):
