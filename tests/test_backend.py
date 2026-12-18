@@ -82,6 +82,19 @@ class Boundary(TestCase):
             with self.assertRaisesRegex(ValueError,"disk changed"):
                 helper.selected_disk([], "stable-id")
 
+    def test_inventory_preserves_raw_topology_for_backend_only(self):
+        disk={"path":"/dev/vda","maj:min":"252:0","size":64000000000,
+              "children":[{"type":"part","path":"/dev/vda1","partlabel":"TUXOS_ROOT"}]}
+        with mock.patch.object(helper.Path,"is_mount",return_value=True), \
+                mock.patch.object(helper,"run",side_effect=["/dev/sr0","11:0"]*2), \
+                mock.patch.object(helper,"lsblk",return_value=[disk]), \
+                mock.patch.object(helper,"eligible",return_value=True), \
+                mock.patch.object(helper,"identity",return_value="stable-id"):
+            ui=list(helper.disks([]))[0]
+            raw=helper.selected_disk([], "stable-id")
+            self.assertNotIn("children",ui)
+            self.assertEqual(raw["children"],disk["children"])
+
     def test_no_consent(self):
         for flag in (False,1,"yes",None):
             with self.subTest(erase=flag),self.assertRaises(ValueError):
