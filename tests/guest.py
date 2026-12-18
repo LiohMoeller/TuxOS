@@ -66,6 +66,7 @@ def exercise(window, controller):
         shortcut=QShortcut(QKeySequence(key),window)
         shortcut.activated.connect(callback)
         setattr(window, "key"+key,shortcut)
+    controller.confirming.connect(lambda:report("CONSOLE"))
     controller.stage.connect(lambda n:report("STEP"+str(n)))
     controller.result.connect(lambda ok,d:report("INSTALLED" if ok else "FAIL "+d))
     QTimer.singleShot(1000,lambda:report("WIZARD"))

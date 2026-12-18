@@ -61,6 +61,8 @@ def eligible(disk, limit, busy, allowed_mounts=()):
                for n in [dict(disk,children=[]),*disk.get("children",[])])
 
 def validate(r, zones):
+    if isinstance(r,dict) and (type(r.get("language",1)) is not int or r.get("language",1) not in range(8)):
+        raise ValueError("language")
     if type(r) is not dict or r.get("erase") is not True:
         raise ValueError("erase")
     for k in ("disk","user","name","host","password","region","layout","zone"):

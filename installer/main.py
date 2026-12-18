@@ -10,6 +10,7 @@ from PyQt6.QtQuick import QQuickItem
 from PyQt6.QtQml import QQmlApplicationEngine
 
 class Controller(QObject):
+    confirming=pyqtSignal()
     stage=pyqtSignal(int)
     result=pyqtSignal(bool,str)
     def __init__(self):
@@ -68,6 +69,7 @@ class Controller(QObject):
     def read(self):
         while self.process.canReadLine():
             line=bytes(self.process.readLine()).decode().strip()
+            if line=="confirm": self.confirming.emit()
             if line.startswith("error "): self.detail=line
             elif line.isdigit():
                 self.step=int(line)

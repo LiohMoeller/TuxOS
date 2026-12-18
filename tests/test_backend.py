@@ -164,10 +164,14 @@ class Boundary(TestCase):
             raise AssertionError("unrecognized file")
         self.calls.side_effect=None
         with mock.patch.object(helper,"MEDIA",self.work),mock.patch.object(helper.os,"chdir"), \
-                mock.patch.object(helper,"disks",side_effect=[[first],[other]]), \
+                mock.patch.object(helper,"confirm") as confirmation, \
+                mock.patch.object(helper,"reserve_disk"), \
+                mock.patch.object(helper,"check_idle"), \
+                mock.patch.object(helper,"disks",side_effect=[[first],[first],[other]]), \
                 mock.patch.object(Path,"read_text",read),redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(ValueError,"disk changed"):
                 helper.install(self.request,[],"",self.work)
+        confirmation.assert_called_once_with(first,1)
         plans=[c.args for c in self.calls.call_args_list if c.args[0]=="systemd-repart"]
         self.assertEqual(len(plans),1)
         self.assertIn("--dry-run=yes",plans[0])
@@ -190,3 +194,60 @@ class Boundary(TestCase):
                 with self.assertRaises(ValueError):
                     helper.install_identity(root,state,"testuser",identifier)
                 self.assertEqual(list(root.iterdir()),[])
+
+    def test_reservation_releases_on_repart_failure(self):
+        target=dict(path="/dev/nvme0n1")
+        rule=self.work/"udev/rules.d/99-test.rules"
+        marker=self.work/"tuxos-reserved-nvme0n1"
+        with mock.patch.object(helper,"RULE",rule), mock.patch.object(helper,"refresh") as refresh, \
+                mock.patch.object(helper.os,"open",return_value=123),mock.patch.object(helper.os,"close") as close, \
+                mock.patch.object(helper,"check_fd"),mock.patch.object(helper.fcntl,"flock") as flock:
+            with self.assertRaisesRegex(RuntimeError,"repart"):
+                with helper.reserve_disk(target) as fd:
+                    self.assertTrue(marker.exists())
+                    self.assertIn('KERNELS=="nvme0n1"',rule.read_text())
+                    self.assertNotIn("sda",rule.read_text())
+                    flock.assert_not_called()
+                    raise RuntimeError("repart")
+            close.assert_called_once_with(123)
+            self.assertFalse(rule.exists())
+            self.assertFalse(marker.exists())
+            self.assertEqual(refresh.call_args_list,[mock.call("nvme0n1")]*2)
+
+    def test_write_failure_unlocks(self):
+        with mock.patch.object(helper,"check_fd"),mock.patch.object(helper.fcntl,"flock") as flock:
+            with self.assertRaises(OSError):
+                with helper.locked(42,{}):
+                    raise OSError("write")
+            self.assertEqual(flock.call_args_list,[mock.call(42,helper.fcntl.LOCK_EX|helper.fcntl.LOCK_NB),
+                                                   mock.call(42,helper.fcntl.LOCK_UN)])
+
+    def test_same_name_different_partition_offset(self):
+        target=dict(id="id",children=[dict(path="/dev/vda1",start=2048)])
+        with mock.patch.object(helper,"selected_disk",return_value=dict(target,children=[dict(path="/dev/vda1",start=4096)])):
+            with self.assertRaisesRegex(ValueError,"partition changed"):
+                helper.unchanged([],target)
+
+    def test_foreign_mount(self):
+        import stat
+        self.calls.side_effect=None
+        self.calls.return_value="8:2"
+        with mock.patch.object(Path,"is_mount",return_value=True), \
+                mock.patch.object(os,"stat",return_value=mock.Mock(st_mode=stat.S_IFBLK,st_rdev=os.makedev(8,1))):
+            with self.assertRaisesRegex(ValueError,"mount source"):
+                helper.verify_owned_mounts({"TUXOS_ROOT":"/dev/sda1"},self.work)
+
+    def test_erase_boolean_cannot_authorize_even_on_repeat(self):
+        self.calls.side_effect=None
+        (self.work/"hash").write_text("0"*64)
+        with mock.patch.object(helper,"MEDIA",self.work),mock.patch.object(helper.os,"chdir"), \
+                mock.patch.object(helper,"selected_disk",return_value={"path":"/dev/sda"}), \
+                mock.patch.object(helper,"confirm",side_effect=PermissionError) as confirm, \
+                mock.patch.object(helper,"reserve_disk") as reserve:
+            for attempt in ("first","second"):
+                work=self.work/attempt
+                work.mkdir()
+                with self.assertRaises(PermissionError):
+                    helper.install(self.request,[],"",work)
+            self.assertEqual(confirm.call_count,2)
+            reserve.assert_not_called()
