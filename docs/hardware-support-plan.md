@@ -182,3 +182,33 @@ Die Qualifikation wird in zwei getrennten Testspuren durchgeführt. Beide sind a
 ### Ergebnisführung
 
 VirtualBox-Ergebnisse und physische Hardware-Ergebnisse werden getrennt protokolliert. Ein erfolgreicher VirtualBox-Test gilt nur als VM-Kompatibilität; eine Hardwarefreigabe erfordert erfolgreiche Tests auf dem jeweiligen realen Gerät.
+
+
+## Vereinfachte Produktentscheidung: ein Installer für alle Umgebungen
+
+Die zuvor beschriebenen getrennten Hardware- und VM-Modi sind **nicht** das gewünschte Produktverhalten. TuxOS soll einen einzigen Installer und denselben Installationsablauf für QEMU, VirtualBox und physische PCs verwenden.
+
+### Gewünschtes Verhalten
+
+- Beim Start erkennt der Installer alle geeigneten Datenträger automatisch über die normalen Linux-Geräteschnittstellen.
+- Er zeigt sie in einer gemeinsamen Auswahl mit Modell/Name, Schnittstelle und Grösse an.
+- Der Nutzer wählt das Installationsziel selbst; es gibt keine automatische Vorauswahl eines destruktiven Ziels.
+- Nach Auswahl erscheint genau eine kurze, klare Bestätigung, zum Beispiel:  
+  **„Alle Daten auf ‘Samsung SSD, 500 GB’ werden gelöscht. Möchtest du TuxOS auf diesem Laufwerk installieren?“**
+- Aktionen: **Abbrechen** und **Laufwerk löschen und installieren**.
+- Nach Bestätigung wird ohne weitere künstliche Moduswahl oder zusätzliche Freigabestufen installiert.
+- Derselbe UI-Ablauf gilt für virtuelle Laufwerke in QEMU/VirtualBox und echte SSDs im PC.
+
+### Technische Sicherheitsregeln bleiben unsichtbar im Hintergrund
+
+Die Vereinfachung betrifft die Nutzerführung, nicht die Korrektheit des Schreibpfads:
+
+- Das Backend prüft vor dem Schreiben erneut, dass das ausgewählte Gerät noch dasselbe ist und dass keine System-/Live-Medien oder anderweitig belegten Datenträger betroffen sind.
+- Wenn sich das Gerät seit der Auswahl geändert hat, es gemountet/belegt ist oder nicht eindeutig identifiziert werden kann, bricht die Installation mit einer verständlichen Meldung ab.
+- Keine beliebigen Gerätepfade oder Kommandos aus der Oberfläche direkt als Root ausführen.
+- Das bestehende TuxOS-Partitionslayout wird weiterhin reproduzierbar über den vorgesehenen systemd-repart-/Installationspfad erstellt.
+- QEMU und VirtualBox verwenden denselben Installer und dürfen ihre eigens angelegten virtuellen Testplatten vollständig partitionieren und formatieren.
+- Physische Geräte werden ebenfalls unterstützt; es gibt keinen künstlichen QEMU-only-Modus als Produktfunktion. CI bleibt trotzdem auf virtuelle Testdatenträger begrenzt und erhält keinen Zugriff auf echte Hostplatten.
+- Keine separaten Hardware-Testschalter, keine zusätzliche Bestätigungsphrase, kein verpflichtender separater Freigabeprozess und keine Dual-Boot-/RAID-Sonderunterstützung als Voraussetzung für die erste einfache Installation. Nicht unterstützte oder mehrdeutige Konfigurationen werden mit einer verständlichen Fehlermeldung abgelehnt.
+
+Diese Produktentscheidung ersetzt die vorherigen Vorschläge zu separaten `TUXOS_HARDWARE_TEST`- und VM-Modi. Sie hebt nicht die technische Pflicht auf, das ausgewählte Ziel korrekt zu identifizieren und das Live-System vor versehentlichem Überschreiben zu schützen.
