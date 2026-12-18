@@ -20,6 +20,8 @@ TuxOS è la controparte desktop di Tuxphone. I due progetti condividono basi tec
 
 [Build e test](https://github.com/LiohMoeller/TuxOS/actions) · [Schermate QEMU della build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
+**ISO di prova per QEMU (AMD64):** [Build CI attuali](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) · [Build 35 testata](https://github.com/LiohMoeller/TuxOS/actions/runs/50261124669). Scegli un’esecuzione riuscita degli ultimi due giorni e scarica `unqualified-ci-media` in «Artifacts» (accesso a GitHub richiesto). L’archivio contiene la ISO e i file di verifica. Gli artefatti scadono dopo due giorni. Solo per VM QEMU di prova isolate; ISO non approvata.
+
 ## Prova TuxOS in QEMU
 
 La VM di riferimento usa UEFI, due core CPU, 6 GiB di RAM e un SSD virtuale vuoto da 64 GiB. La dimensione minima dipende dall’immagine. Segui la [guida alla compilazione](docs/build.md) per creare un’immagine di prova e verificare firme e checksum SHA-256. Un certificato di prova incluso non basta a stabilirne l’autenticità.

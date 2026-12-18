@@ -20,6 +20,8 @@ TuxOS est le pendant de Tuxphone pour ordinateur. Les deux projets partagent des
 
 [Compilations et tests](https://github.com/LiohMoeller/TuxOS/actions) · [Captures QEMU du build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
+**ISO de test pour QEMU (AMD64) :** [Builds CI actuels](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) · [Build 35 testé](https://github.com/LiohMoeller/TuxOS/actions/runs/50261124669). Choisissez une exécution réussie datant de moins de deux jours et téléchargez `unqualified-ci-media` dans « Artifacts » (connexion à GitHub requise). L’archive contient l’ISO et les fichiers de vérification. Les artefacts expirent après deux jours. Réservé aux VM QEMU de test isolées ; ISO non approuvée.
+
 ## Essayer TuxOS dans QEMU
 
 Notre machine virtuelle de référence utilise UEFI, deux cœurs CPU, 6 Gio de RAM et un SSD virtuel vide de 64 Gio. La taille minimale dépend de l’image. Suivez le [guide de compilation](docs/build.md) pour créer une image de test et vérifier ses signatures et sommes SHA-256. Un certificat de test fourni ne suffit pas à établir l’authenticité.
