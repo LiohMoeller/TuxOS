@@ -34,6 +34,8 @@ install -Dm755 live/installed "$root/etc/initramfs-tools/scripts/local-bottom/tu
 install -Dm755 live/session "$root/etc/initramfs-tools/scripts/live-bottom/tuxos"
 install -Dm755 live/check "$root/etc/initramfs-tools/scripts/live-realpremount/tuxos"
 cp -a installer "$root/tmp/"
+# The KPMcore executable is a CI-only inventory prototype, not part of the live runtime.
+rm -f "$root/tmp/installer/CMakeLists.txt" "$root/tmp/installer/kpmcore-inventory.cpp"
 cp work/public.pem "$root/tmp/installer/"
 if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then cp tests/guest.py tests/installed tests/update "$root/tmp/installer/"; fi
 mount -t proc proc "$root/proc"
