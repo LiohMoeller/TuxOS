@@ -14,6 +14,14 @@ class SingleConfirmationFlow(unittest.TestCase):
         self.assertNotIn('press("spc")', boot)
         self.assertIn('press("f8")', boot)
 
+    def test_qemu_uses_same_install_flow_for_all_disk_controllers(self):
+        boot = Path("tests/boot.py").read_text()
+        for bus in ("virtio", "sata", "nvme"):
+            self.assertIn('disk_bus == "' + bus + '"', boot)
+        update = Path("tests/update").read_text()
+        self.assertIn('TUXOSUPDATE', update)
+        self.assertIn('lsblk -dnpo PATH,SERIAL', update)
+
 
 if __name__ == "__main__":
     unittest.main()
