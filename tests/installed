@@ -30,7 +30,7 @@ fi
 test "$(findmnt -rn -M /tmp -o FSTYPE)" = tmpfs
 test "$(systemctl is-enabled packagekit.service)" = masked
 command -v tuxupdate
-test "$(dpkg-query -W -f='${Version}' tuxupdate)" = '0.1.0~alpha8'
+test "$(dpkg-query -W -f='${Version}' tuxupdate)" = '0.1.0~alpha13'
 dpkg-query -W tuxupdate
 updatectl --version
 for n in $(seq 1 120); do
