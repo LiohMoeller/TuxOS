@@ -20,7 +20,7 @@ for size in 16 22 24 32 48 64 96 128 256 512 1024; do
 done
 install -Dm644 branding/icons/256x256/tuxos.png "$root/usr/share/pixmaps/tuxos.png"
 
-fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha13/tuxupdate_0.1.0.alpha13_amd64.deb b58fdee9885630c85ba5dced76a46c695dbff630b7a95db59c39e0ecdfd1588b "$root/tmp/tuxupdate.deb"
+fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha14/tuxupdate_0.1.0.alpha14_amd64.deb 1d25f03ea2aac5eeb9980b557eaa9012d738f9a755db332528559a86cd3e6f3a "$root/tmp/tuxupdate.deb"
 mkdir -p "$root/usr/lib/sysupdate.d" "$root/var/lib/tuxos/inbox"
 cp ota/*.transfer "$root/usr/lib/sysupdate.d/"
 cp work/update-key.gpg "$root/etc/systemd/import-pubring.pgp"

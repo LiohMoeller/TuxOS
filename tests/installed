@@ -30,8 +30,10 @@ fi
 test "$(findmnt -rn -M /tmp -o FSTYPE)" = tmpfs
 test "$(systemctl is-enabled packagekit.service)" = masked
 command -v tuxupdate
-test "$(dpkg-query -W -f='${Version}' tuxupdate)" = '0.1.0~alpha13'
+test "$(dpkg-query -W -f='${Version}' tuxupdate)" = '0.1.0~alpha14'
 dpkg-query -W tuxupdate
+test -s /usr/lib/tuxupdate/provider.py
+test -L /usr/lib/systemd/user/timers.target.wants/tuxupdate-clean.timer
 updatectl --version
 for n in $(seq 1 120); do
     if systemctl is-active --quiet plasmalogin && pgrep -u plasmalogin -x kwin_wayland >/dev/null; then
