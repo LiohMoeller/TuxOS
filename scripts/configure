@@ -20,7 +20,7 @@ for size in 16 22 24 32 48 64 96 128 256 512 1024; do
 done
 install -Dm644 branding/icons/256x256/tuxos.png "$root/usr/share/pixmaps/tuxos.png"
 
-fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha8/tuxupdate_0.1.0.alpha8_amd64.deb 98b1413704f2eac41255e55e0d802f8957f103973bf117f9ae813102a5c53dea "$root/tmp/tuxupdate.deb"
+fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha11/tuxupdate_0.1.0.alpha11_amd64.deb 5df5b69699870fc1194b82a61ab04f37943d8344988c3c8519a53f29b0746812 "$root/tmp/tuxupdate.deb"
 mkdir -p "$root/usr/lib/sysupdate.d" "$root/var/lib/tuxos/inbox"
 cp ota/*.transfer "$root/usr/lib/sysupdate.d/"
 cp work/update-key.gpg "$root/etc/systemd/import-pubring.pgp"
@@ -43,3 +43,7 @@ mount --rbind /dev "$root/dev"
 mount --rbind /sys "$root/sys"
 trap 'umount -R "$root/dev"; umount -R "$root/sys"; umount "$root/proc"' EXIT
 chroot "$root" /bin/bash -seu -- "$VERSION" < config/desktop
+bash scripts/sid-index > "$root/tmp/sid.index"
+cp scripts/audit-packages.py config/package-exceptions "$root/tmp/"
+chroot "$root" python3 /tmp/audit-packages.py /tmp/sid.index /tmp/package-exceptions > dist/package-origins.tsv
+rm "$root/tmp/"{sid.index,audit-packages.py,package-exceptions}
