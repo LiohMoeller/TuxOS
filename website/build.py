@@ -101,7 +101,7 @@ def page(lang, prefix, auto=False):
 <header class="shell">
 <a class="brand" href="{prefix}{lang}/"><img src="{prefix}{ICON}" width="52" height="52" alt=""><span>TUXOS</span></a>
 <nav class="nav" aria-label="{esc(d['discover'])}">
-<a href="#detail-0">{esc(d['devices'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
+<a href="#detail-0">{esc(d['devices'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="#support">{esc(d['support'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
 <details class="languages"><summary>{esc(d['name'])}<span class="sr-only"> · {esc(d['language'])}</span></summary><div class="language-menu">{nav}</div></details>
 </header>
 <main>
@@ -118,7 +118,17 @@ def page(lang, prefix, auto=False):
 <section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p><a href="{d['run']}">{esc(d['results'])}</a> · <a href="{REPO}/blob/main/docs/validation.md">QEMU</a></section>
 <section id="discover" aria-label="{esc(d['discover'])}"><p class="overview">{esc(d['intro'])}</p><div class="features">{cards}</div></section>
 <section class="screens" id="screenshots"><div class="section-title"><h2>{esc(d['screens'])}</h2><p>{esc(d['evidence'])}</p></div><div class="gallery">{gallery}</div></section>
-<div class="documentation">{details}</div>
+<div class="documentation">{details}
+<section class="support prose" id="support" aria-labelledby="support-title">
+<h2 id="support-title">{esc(d['support'])}</h2>
+<p><strong>{esc(d['support_appeal'])}</strong> {esc(d['support_why'])}</p>
+<div class="actions"><a class="primary" href="https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS">{esc(d['support_paypal'])}</a>
+<a href="taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate">{esc(d['support_taler'])}</a></div>
+<details><summary>{esc(d['support_bank'])}</summary>
+<p>{esc(d['support_holder'])}: LIOH MÖLLER<br>IBAN: DE66 1001 1001 2629 7105 30<br>BIC: NTSBDEB1XXX</p></details>
+<p><a href="https://kde.org/donate/">{esc(d['support_kde'])} ↗</a></p>
+</section>
+</div>
 </div>
 </main>
 <footer class="shell"><span>TUXOS · <a href="{REPO}/blob/main/LICENSE">GPL-3.0-or-later</a></span><a href="#technology">{esc(d['tech'])}</a><a href="{REPO}">GitHub</a><a href="{REPO}/blob/main/{d['file']}">README</a><a href="{REPO}/issues">{esc(d['contribute'])}</a></footer>

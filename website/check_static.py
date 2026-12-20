@@ -35,7 +35,8 @@ class Document(HTMLParser):
 for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") for l in LOCALES)]:
     doc = Document(page)
     assert doc.lang == locale
-    assert {"discover", "installation", "technology", "screenshots", "status"} <= doc.ids
+    assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title"} <= doc.ids
+    assert {"#support", "https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS", "taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate", "https://kde.org/donate/"} <= set(doc.links)
     assert len(doc.images) >= 5
     for url in doc.links:
         ref = urlsplit(url)

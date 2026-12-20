@@ -22,7 +22,15 @@
     "evidence": "Originalaufnahmen aus QEMU.",
     "devices": "Computer",
     "cta": "Passt mein Computer?",
-    "hero_intro": "TuxOS bringt die Freiheit von Debian auf deinen Computer. Mit KDE Plasma und einer unveränderlichen Systembasis verbindet es Offenheit, Sicherheit und Zuverlässigkeit."
+    "hero_intro": "TuxOS bringt die Freiheit von Debian auf deinen Computer. Mit KDE Plasma und einer unveränderlichen Systembasis verbindet es Offenheit, Sicherheit und Zuverlässigkeit.",
+    "support": "TuxOS unterstützen",
+    "support_appeal": "Freie Software braucht Unterstützung",
+    "support_why": "TuxOS ist kostenlos und unabhängig. Entwicklung, Hardwaretests und die Infrastruktur für Updates kosten Zeit und Geld. Deine Spende macht es möglich, TuxOS weiterzuentwickeln. Auch kleine, regelmässige Beiträge helfen.",
+    "support_paypal": "Mit PayPal spenden",
+    "support_bank": "Per Banküberweisung",
+    "support_holder": "Kontoinhaber",
+    "support_taler": "Mit GNU Taler spenden",
+    "support_kde": "Auch KDE unterstützen"
   },
   "en": {
     "name": "English",
@@ -47,7 +55,15 @@
     "evidence": "Original QEMU screenshots.",
     "devices": "Computers",
     "cta": "Will my computer work?",
-    "hero_intro": "TuxOS brings the freedom of Debian to your computer. With KDE Plasma and an immutable system base, it combines openness, security and reliability."
+    "hero_intro": "TuxOS brings the freedom of Debian to your computer. With KDE Plasma and an immutable system base, it combines openness, security and reliability.",
+    "support": "Support TuxOS",
+    "support_appeal": "Free software needs your support",
+    "support_why": "TuxOS is free and independent. Development, hardware testing and update infrastructure take time and money. Your donation helps keep TuxOS going. Even small, recurring contributions make a difference.",
+    "support_paypal": "Donate with PayPal",
+    "support_bank": "Bank transfer",
+    "support_holder": "Account holder",
+    "support_taler": "Donate with GNU Taler",
+    "support_kde": "Support KDE too"
   },
   "fr": {
     "name": "Français",
@@ -72,7 +88,15 @@
     "evidence": "Captures originales de QEMU.",
     "devices": "Ordinateurs",
     "cta": "Mon ordinateur est-il compatible ?",
-    "hero_intro": "TuxOS apporte la liberté de Debian à votre ordinateur. Avec KDE Plasma et une base système immuable, il allie ouverture, sécurité et fiabilité."
+    "hero_intro": "TuxOS apporte la liberté de Debian à votre ordinateur. Avec KDE Plasma et une base système immuable, il allie ouverture, sécurité et fiabilité.",
+    "support": "Soutenir TuxOS",
+    "support_appeal": "Le logiciel libre a besoin de soutien",
+    "support_why": "TuxOS est gratuit et indépendant. Le développement, les tests matériels et l’infrastructure de mise à jour demandent du temps et de l’argent. Votre don permet de poursuivre le projet. Même un petit don régulier fait la différence.",
+    "support_paypal": "Faire un don via PayPal",
+    "support_bank": "Par virement bancaire",
+    "support_holder": "Titulaire du compte",
+    "support_taler": "Faire un don via GNU Taler",
+    "support_kde": "Soutenir aussi KDE"
   },
   "it": {
     "name": "Italiano",
@@ -97,7 +121,15 @@
     "evidence": "Screenshot originali di QEMU.",
     "devices": "Computer",
     "cta": "Il mio computer è compatibile?",
-    "hero_intro": "TuxOS porta la libertà di Debian sul tuo computer. Con KDE Plasma e una base di sistema immutabile, unisce apertura, sicurezza e affidabilità."
+    "hero_intro": "TuxOS porta la libertà di Debian sul tuo computer. Con KDE Plasma e una base di sistema immutabile, unisce apertura, sicurezza e affidabilità.",
+    "support": "Sostieni TuxOS",
+    "support_appeal": "Il software libero ha bisogno di sostegno",
+    "support_why": "TuxOS è gratuito e indipendente. Lo sviluppo, i test hardware e l’infrastruttura degli aggiornamenti richiedono tempo e denaro. La tua donazione aiuta il progetto a proseguire. Anche piccoli contributi regolari fanno la differenza.",
+    "support_paypal": "Dona con PayPal",
+    "support_bank": "Bonifico bancario",
+    "support_holder": "Intestatario del conto",
+    "support_taler": "Dona con GNU Taler",
+    "support_kde": "Sostieni anche KDE"
   },
   "es": {
     "name": "Español",
@@ -122,7 +154,15 @@
     "evidence": "Capturas originales de QEMU.",
     "devices": "Ordenadores",
     "cta": "¿Es compatible mi ordenador?",
-    "hero_intro": "TuxOS lleva la libertad de Debian a tu ordenador. Con KDE Plasma y una base de sistema inmutable, combina apertura, seguridad y fiabilidad."
+    "hero_intro": "TuxOS lleva la libertad de Debian a tu ordenador. Con KDE Plasma y una base de sistema inmutable, combina apertura, seguridad y fiabilidad.",
+    "support": "Apoya TuxOS",
+    "support_appeal": "El software libre necesita apoyo",
+    "support_why": "TuxOS es gratuito e independiente. El desarrollo, las pruebas de hardware y la infraestructura de actualizaciones requieren tiempo y dinero. Tu donación ayuda a que TuxOS siga adelante. Incluso las pequeñas aportaciones periódicas cuentan.",
+    "support_paypal": "Dona con PayPal",
+    "support_bank": "Transferencia bancaria",
+    "support_holder": "Titular de la cuenta",
+    "support_taler": "Dona con GNU Taler",
+    "support_kde": "Apoya también a KDE"
   },
   "nl": {
     "name": "Nederlands",
@@ -147,7 +187,15 @@
     "evidence": "Originele QEMU-schermafbeeldingen.",
     "devices": "Computers",
     "cta": "Is mijn computer geschikt?",
-    "hero_intro": "TuxOS brengt de vrijheid van Debian naar je computer. Met KDE Plasma en een onveranderlijke systeembasis combineert het openheid, veiligheid en betrouwbaarheid."
+    "hero_intro": "TuxOS brengt de vrijheid van Debian naar je computer. Met KDE Plasma en een onveranderlijke systeembasis combineert het openheid, veiligheid en betrouwbaarheid.",
+    "support": "Steun TuxOS",
+    "support_appeal": "Vrije software heeft steun nodig",
+    "support_why": "TuxOS is gratis en onafhankelijk. Ontwikkeling, hardwaretests en update-infrastructuur kosten tijd en geld. Je donatie helpt TuxOS verder te ontwikkelen. Ook kleine, regelmatige bijdragen maken een verschil.",
+    "support_paypal": "Doneer met PayPal",
+    "support_bank": "Bankoverschrijving",
+    "support_holder": "Rekeninghouder",
+    "support_taler": "Doneer met GNU Taler",
+    "support_kde": "Steun ook KDE"
   },
   "pt": {
     "name": "Português",
@@ -172,7 +220,15 @@
     "evidence": "Capturas originais do QEMU.",
     "devices": "Computadores",
     "cta": "Meu computador é compatível?",
-    "hero_intro": "O TuxOS leva a liberdade do Debian ao seu computador. Com KDE Plasma e uma base de sistema imutável, combina abertura, segurança e confiabilidade."
+    "hero_intro": "O TuxOS leva a liberdade do Debian ao seu computador. Com KDE Plasma e uma base de sistema imutável, combina abertura, segurança e confiabilidade.",
+    "support": "Apoie o TuxOS",
+    "support_appeal": "O software livre precisa de apoio",
+    "support_why": "O TuxOS é gratuito e independente. O desenvolvimento, os testes de hardware e a infraestrutura de atualizações exigem tempo e dinheiro. Sua doação ajuda o projeto a continuar. Mesmo pequenas contribuições regulares fazem a diferença.",
+    "support_paypal": "Doe via PayPal",
+    "support_bank": "Transferência bancária",
+    "support_holder": "Titular da conta",
+    "support_taler": "Doe via GNU Taler",
+    "support_kde": "Apoie também o KDE"
   },
   "ja": {
     "name": "日本語",
@@ -197,6 +253,14 @@
     "evidence": "QEMU のオリジナル画像。",
     "devices": "コンピューター",
     "cta": "対応機種を確認",
-    "hero_intro": "TuxOS は Debian の自由をあなたのコンピューターへ届けます。KDE Plasma と変更不可のシステム基盤により、オープン性、安全性、信頼性を兼ね備えています。"
+    "hero_intro": "TuxOS は Debian の自由をあなたのコンピューターへ届けます。KDE Plasma と変更不可のシステム基盤により、オープン性、安全性、信頼性を兼ね備えています。",
+    "support": "TuxOS を支援する",
+    "support_appeal": "自由なソフトウェアには支援が必要です",
+    "support_why": "TuxOS は無料で独立したプロジェクトです。開発、実機テスト、アップデートの基盤には時間と費用がかかります。皆様の寄付が TuxOS の継続的な開発を支えます。少額でも継続的な支援が大きな力になります。",
+    "support_paypal": "PayPal で寄付",
+    "support_bank": "銀行振込",
+    "support_holder": "口座名義",
+    "support_taler": "GNU Taler で寄付",
+    "support_kde": "KDE も支援する"
   }
 }

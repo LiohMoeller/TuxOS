@@ -44,6 +44,13 @@ def main():
                     assert page.locator(".gallery img").count() == len(d["gallery"])
                     assert [img.get_attribute("src") for img in page.locator(".gallery img").all()] == ["../" + path for path, _ in d["gallery"]]
                     assert page.locator(".brand img").get_attribute("src").endswith("branding/icons/256x256/tuxos.png")
+                    support = page.locator("#support")
+                    assert support.locator("h2").inner_text() == d["support"]
+                    assert support.locator("a.primary").inner_text() == d["support_paypal"]
+                    assert support.locator('a[href^="taler:"]').inner_text() == d["support_taler"]
+                    support.locator("summary").click()
+                    assert support.locator("details").evaluate("el => el.open")
+                    assert "IBAN:" in support.locator("details p").inner_text()
                     for size in (1440, 1024, 390, 320):
                         page.set_viewport_size({"width": size, "height": 900})
                         page.evaluate("document.fonts.ready")

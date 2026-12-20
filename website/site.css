@@ -67,3 +67,8 @@ footer span{margin-right:auto}
 @media(max-width:740px){.brand{font-size:14px;gap:6px;letter-spacing:1px}.brand img{width:34px;height:34px}header{padding:16px 0;gap:14px 4px}.nav{font-size:14px;gap:10px 17px}.languages summary{font-size:12px;padding:12px 9px;gap:9px}.hero{grid-template-columns:1fr;padding:60px 0 40px;gap:20px}.platform{font-size:11px;letter-spacing:1.2px;margin-bottom:28px}h1{font-size:clamp(32px,9.3vw,55px);margin-bottom:25px}.intro{font-size:19px;line-height:1.55}.actions{margin-top:30px}.primary{font-size:16px}.cosmos{padding:42px 8px 48px}.laptop{width:83%}.laptop-screen{padding:8px 5px 5px;border-radius:11px 11px 3px 3px}.laptop-screen img{border-radius:5px 5px 1px 1px}.laptop-base{height:11px}.features,.gallery{grid-template-columns:1fr}.features{gap:12px;margin-bottom:45px}.status{padding:18px}.screens{margin:42px 0}.prose{padding:24px 0}}
 @media(max-width:365px){.brand img{width:26px;height:26px}.brand{letter-spacing:0}.languages summary{font-size:11px;padding:8px}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.laptop{transition:none}}
+
+.support .actions{align-items:center;margin:22px 0;gap:16px;flex-wrap:wrap}
+.support details{padding:16px 20px;margin:0 0 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.support summary{cursor:pointer;color:var(--gold);font-weight:600;overflow-wrap:anywhere}
+.support details p{margin:14px 0 0;overflow-wrap:anywhere}
