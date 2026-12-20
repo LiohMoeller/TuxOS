@@ -130,7 +130,7 @@ def page(lang, prefix, auto=False):
 {download}
 <section id="discover" aria-label="{esc(d['discover'])}"><p class="overview">{esc(d['intro'])}</p><div class="features">{cards}</div></section>
 <section class="screens" id="screenshots"><div class="section-title"><h2>{esc(d['screens'])}</h2><p>{esc(d['evidence'])}</p></div><div class="gallery">{gallery}</div></section>
-<div class="documentation">{details}</div>
+<div class="documentation">{details}
 <section class="support prose" id="support" aria-labelledby="support-title">
 <h2 id="support-title">{esc(d['support'])}</h2>
 <p><strong>{esc(d['support_appeal'])}</strong> {esc(d['support_why'])}</p>
@@ -140,7 +140,7 @@ def page(lang, prefix, auto=False):
 <p>{esc(d['support_holder'])}: LIOH MÖLLER<br>IBAN: DE66 1001 1001 2629 7105 30<br>BIC: NTSBDEB1XXX</p></details>
 <p><a href="https://kde.org/donate/">{esc(d['support_kde'])} ↗</a></p>
 </section>
-<div class="documentation">{technical}</div>
+{technical}</div>
 </div>
 </main>
 <footer class="shell"><span>TUXOS · <a href="{REPO}/blob/main/LICENSE">GPL-3.0-or-later</a></span><a href="#technology">{esc(d['tech'])}</a><a href="{REPO}">GitHub</a><a href="{REPO}/blob/main/{d['file']}">README</a><a href="{REPO}/issues">{esc(d['contribute'])}</a></footer>
