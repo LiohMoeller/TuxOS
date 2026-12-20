@@ -4,7 +4,7 @@ ProtectVersion=%A
 
 [Source]
 Type=url-file
-Path=https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64/
+Path=provider:[/run/tuxupdate-provider.sock]/feed
 MatchPattern=tuxos_@v.efi
 
 [Target]

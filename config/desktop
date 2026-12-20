@@ -1,6 +1,11 @@
 export DEBIAN_FRONTEND=noninteractive
 dpkg -i /tmp/tuxupdate.deb
 rm /tmp/tuxupdate.deb
+# Use the shared upstream systemd 263 ResourceProvider, not a second updater.
+install -d /usr/lib/tuxupdate
+printf '%s\n' 'https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64' >/usr/lib/tuxupdate/feed
+systemctl enable tuxupdate-provider.socket
+systemctl --global enable tuxupdate-clean.timer
 cat >/usr/lib/os-release <<OS
 NAME=TuxOS
 PRETTY_NAME="TuxOS $1"

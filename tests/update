@@ -32,18 +32,23 @@ if [ ! -f "$stamp" ]; then
     echo "$IMAGE_VERSION" > "$stamp"
     runuser -u tuxqa -- sh -c 'umask 077; echo TuxOS > "$HOME/keep"; echo Test > "$HOME/.config/qa-settings"'
     test "$IMAGE_VERSION" != "$expected"
-    # Exercise a network transfer from the signed fixture. Only this isolated
-    # QEMU test overrides the real HTTPS feed; released images retain it.
-    mkdir -p /run/sysupdate.d
+    # Test the real ResourceProvider transport. Only the isolated QA VM
+    # mounts a loopback feed on top of the verified production URL.
+    test "$(dpkg-query -W -f='${Version}' tuxupdate)" = "0.1.0~alpha17"
+    test "$(cat /usr/lib/tuxupdate/feed)" = "https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64"
     for definition in /usr/lib/sysupdate.d/*.transfer; do
-        sed 's|^Path=https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64/$|Path=http://127.0.0.1:18765/|'             "$definition" > "/run/sysupdate.d/${definition##*/}"
+        grep -Fxq 'Path=provider:[/run/tuxupdate-provider.sock]/feed' "$definition"
     done
-    systemd-run --unit=tuxos-qa-feed /usr/bin/python3 -m http.server 18765 --bind 127.0.0.1 --directory "$inbox"
+    printf '%s\n' http://127.0.0.1:8080 >/run/tuxos-qa-feed-url
+    mount --bind /run/tuxos-qa-feed-url /usr/lib/tuxupdate/feed
+    systemctl start tuxupdate-provider.socket
+    test -S /run/tuxupdate-provider.sock
+    systemd-run --unit=tuxos-qa-feed /usr/bin/python3 -m http.server 8080 --bind 127.0.0.1 --directory "$inbox"
     python3 - <<'PYTHON'
 import time, urllib.request
 for attempt in range(30):
     try:
-        with urllib.request.urlopen("http://127.0.0.1:18765/SHA256SUMS", timeout=2) as response:
+        with urllib.request.urlopen("http://127.0.0.1:8080/SHA256SUMS", timeout=2) as response:
             assert response.status == 200
         break
     except OSError:
@@ -60,7 +65,9 @@ PYTHON
     /usr/lib/systemd/systemd-sysupdate list
     systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
     test ! -e "/efi/EFI/Linux/tuxos_$expected.efi"
-    systemctl stop tuxos-qa-feed.service
+    echo QA_PROVIDER_TRANSFER
+    systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
+    umount /usr/lib/tuxupdate/feed
     umount "$inbox"
     systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate --offline update "$expected"
     test -f "/efi/EFI/Linux/tuxos_$IMAGE_VERSION.efi"

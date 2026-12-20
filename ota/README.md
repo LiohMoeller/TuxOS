@@ -63,6 +63,15 @@ installation, signed network update and rollback using the isolated QA image
 on VirtIO, SATA and NVMe. Do not equate this with certification on physical PCs.
 
 The regular HTTPS OTA source for AMD64 is the release tag `ota-amd64`.
+Tuxupdate 0.1.0~alpha17 uses the systemd 263 ResourceProvider via its
+socket-activated transport. Only large immutable system files may be cached in
+the active user's encrypted home; metadata is always fetched and systemd still
+verifies the signed manifest, payload checksums and version before activation.
+The isolated VM overrides the URL with the provider's supported loopback test
+source and must successfully acquire through the provider and install offline.
+Resuming against the real public endpoint remains to be exercised on hardware.
+Automatic background download policy remains Tuxupdate's existing Wi-Fi policy;
+manual downloads also work over Ethernet.
 The publisher checks the pinned identity, media and OTA signatures, all
 checksums, the UKI and dm-verity, and uploads and checks the complete draft
 before opening the feed. It refuses to overwrite an existing tag/release.
