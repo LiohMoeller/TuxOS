@@ -128,9 +128,10 @@ def page(lang, prefix, auto=False):
 <a class="cosmos" href="#screenshots" aria-label="{esc(d['screens'])}"><div class="laptop"><div class="laptop-screen"><img src="{prefix}{WALLPAPER}" alt="" width="3840" height="2160" fetchpriority="high"></div><div class="laptop-base" aria-hidden="true"></div></div></a>
 </section>
 <div class="shell">
+<section id="discover" aria-label="{esc(d['discover'])}"><div class="features">{cards}</div></section>
 <section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p></section>
 {download}
-<section id="discover" aria-label="{esc(d['discover'])}"><p class="overview">{esc(d['intro'])}</p><div class="features">{cards}</div></section>
+<p class="overview">{esc(d['intro'])}</p>
 <section class="screens" id="screenshots"><div class="section-title"><h2>{esc(d['screens'])}</h2><p>{esc(d['evidence'])}</p></div><div class="gallery">{gallery}</div></section>
 <div class="documentation">{details}
 <section class="support prose" id="support" aria-labelledby="support-title">
