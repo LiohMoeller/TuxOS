@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build static multilingual pages from the repository READMEs."""
 from pathlib import Path
+import hashlib
 import html
 import json
 import re
@@ -8,6 +9,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
+CSS_VERSION = hashlib.sha256((ROOT / "website/site.css").read_bytes()).hexdigest()[:12]
 OUT = ROOT / "_site"
 REPO = "https://github.com/LiohMoeller/TuxOS"
 BASE = "https://liohmoeller.github.io/TuxOS/"
@@ -105,7 +107,7 @@ def page(lang, prefix, auto=False):
 <link rel="canonical" href="{BASE}{lang}/">
 {alternates}<link rel="alternate" hreflang="x-default" href="{BASE}">
 <link rel="icon" type="image/png" href="{prefix}{ICON}">
-<link rel="stylesheet" href="{prefix}site.css">
+<link rel="stylesheet" href="{prefix}site.css?v={CSS_VERSION}">
 <script src="{prefix}site.js" defer></script>
 </head>
 <body>
