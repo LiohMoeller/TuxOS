@@ -28,4 +28,13 @@ Das Verzeichnis work/ota enthält Systemimage, Hashbaum, UKI, SHA256SUMS und des
 
 Der Hauptworkflow läuft montags um 04.15 UTC und auf manuellen Aufruf. Push-Builds können den am selben UTC-Tag gebauten, unveränderten mkosi-Verzeichnisbaum verwenden. Die Signierschlüssel entstehen erst danach. Ein frischer Clone ohne Cache ist der Referenzbuild. Die Pakete kommen aus dem rollenden Sid-Archiv. Mit dem Versionsstempel allein ist ein Image nicht bitgenau rekonstruierbar.
 
-Die Jobs für die Kirigami-Oberfläche, den signierten Transfer und die systemd-Erweiterung sind getrennt. Die VM muss die ISO aus demselben Build starten. Die Workflows besitzen nur Lesezugriff auf den Quellcode. Ein erfolgreiches CI-Artefakt ist noch keine Freigabe. Für grosse ISOs ist ein einzelnes Release-Asset nur unterhalb von 2 GiB geeignet. Bei Überschreitung bleibt eine Freigabe bis zur Bereitstellung eines geprüften Downloadziels gesperrt.
+Die Jobs für die Kirigami-Oberfläche, den signierten Transfer und die systemd-Erweiterung sind getrennt. Die VM startet eine separate QA-ISO aus demselben Build mit identischem SquashFS und Verity-Baum; die öffentliche ISO ohne QA-Automatisierung wird zusätzlich von optischem Medium und USB bis zum Plasma-Live-Desktop gestartet. Build- und Testjobs besitzen nur Lesezugriff auf den Quellcode; allein der explizite Alpha-Publisher bekommt Schreibzugriff auf Releases. Ein erfolgreiches gewöhnliches CI-Artefakt ist noch keine Freigabe. Für grosse ISOs teilt die Alpha-Veröffentlichung das unveränderte signierte ISO in einzelne GitHub-Assets unter 2 GiB; der ursprüngliche signierte SHA256-Wert gilt nach dem Zusammenfügen.
+
+## Dauerhafte TuxOS-Signierschlüssel
+
+Die einmalige Einrichtung auf dem eigenen Linux-Rechner ist in
+[ota/README.md](../ota/README.md) beschrieben. Ein expliziter manueller Build
+auf main mit `persistent_signing=true` verwendet die verifizierten,
+fest hinterlegten öffentlichen Fingerabdrücke und die separaten TuxOS-Schlüssel.
+Alle automatischen CI-Builds verwenden weiterhin kurzlebige Testschlüssel.
+Die signierte Qualifikation veröffentlicht standardmässig kein OTA. Die explizit freigegebene erste Alpha nutzt die normalen Prüfungen und anschliessend den öffentlichen Feed ota-amd64; siehe ota/README.md.

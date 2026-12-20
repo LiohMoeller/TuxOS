@@ -32,6 +32,25 @@ if [ ! -f "$stamp" ]; then
     echo "$IMAGE_VERSION" > "$stamp"
     runuser -u tuxqa -- sh -c 'umask 077; echo TuxOS > "$HOME/keep"; echo Test > "$HOME/.config/qa-settings"'
     test "$IMAGE_VERSION" != "$expected"
+    # Exercise a network transfer from the signed fixture. Only this isolated
+    # QEMU test overrides the real HTTPS feed; released images retain it.
+    mkdir -p /run/sysupdate.d
+    for definition in /usr/lib/sysupdate.d/*.transfer; do
+        sed 's|^Path=https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64/$|Path=http://127.0.0.1:18765/|'             "$definition" > "/run/sysupdate.d/${definition##*/}"
+    done
+    systemd-run --unit=tuxos-qa-feed /usr/bin/python3 -m http.server 18765 --bind 127.0.0.1 --directory "$inbox"
+    python3 - <<'PYTHON'
+import time, urllib.request
+for attempt in range(30):
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:18765/SHA256SUMS", timeout=2) as response:
+            assert response.status == 200
+        break
+    except OSError:
+        time.sleep(1)
+else:
+    raise RuntimeError("Test OTA feed unavailable")
+PYTHON
     sleep 6
     user_session systemd-run --user --wait --collect --unit=qa-tuxupdate-navigation --property=Type=exec /usr/bin/tuxupdate --smoke-test
     echo QA_TUXUPDATE_NAVIGATION
@@ -41,6 +60,7 @@ if [ ! -f "$stamp" ]; then
     /usr/lib/systemd/systemd-sysupdate list
     systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
     test ! -e "/efi/EFI/Linux/tuxos_$expected.efi"
+    systemctl stop tuxos-qa-feed.service
     umount "$inbox"
     systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate --offline update "$expected"
     test -f "/efi/EFI/Linux/tuxos_$IMAGE_VERSION.efi"

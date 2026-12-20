@@ -22,7 +22,7 @@ class Media(TestCase):
             version="20261216000000"
             (media/"build.json").write_text(json.dumps(dict(version=version,architecture="amd64",
                                                          suite="sid",commit="test")))
-            for file in ("packages.tsv","update.fingerprint","commit.txt","changes.txt"):
+            for file in ("packages.tsv","package-origins.tsv","update.fingerprint","commit.txt","changes.txt"):
                 (media/file).write_text("test\n")
             iso=media/f"TuxOS-{version}.iso"
             iso.write_bytes(b"test payload")

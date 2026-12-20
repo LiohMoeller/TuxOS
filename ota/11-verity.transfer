@@ -4,7 +4,7 @@ ProtectVersion=%A
 
 [Source]
 Type=url-file
-Path=file:///var/lib/tuxos/inbox/
+Path=https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64/
 MatchPattern=tuxos_@v.verity.raw
 
 [Target]

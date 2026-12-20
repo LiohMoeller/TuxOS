@@ -37,7 +37,10 @@ cp -a installer "$root/tmp/"
 # The KPMcore executable is a CI-only inventory prototype, not part of the live runtime.
 rm -f "$root/tmp/installer/CMakeLists.txt" "$root/tmp/installer/kpmcore-inventory.cpp"
 cp work/public.pem "$root/tmp/installer/"
-if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then cp tests/guest.py tests/installed tests/update "$root/tmp/installer/"; fi
+if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then
+    mkdir -p "$root/tmp/tuxos-qa"
+    cp tests/guest.py tests/installed tests/update "$root/tmp/tuxos-qa/"
+fi
 mount -t proc proc "$root/proc"
 mount --rbind /dev "$root/dev"
 mount --rbind /sys "$root/sys"

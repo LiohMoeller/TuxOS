@@ -29,7 +29,7 @@ def verify(folder, expected):
     read("SHA256SUMS.sig")
     subprocess.run(["openssl","dgst","-sha256","-verify","/dev/stdin","-signature",
                     "SHA256SUMS.sig","SHA256SUMS"],cwd=folder,input=public,check=True)
-    names = {"build.json","packages.tsv","test.pem","update.fingerprint","commit.txt","changes.txt"}
+    names = {"build.json","packages.tsv","package-origins.tsv","test.pem","update.fingerprint","commit.txt","changes.txt"}
     build = json.loads(read("build.json"))
     version = build["version"]
     require(re.fullmatch("[0-9]{14}", version), "version")

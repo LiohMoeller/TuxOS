@@ -5,7 +5,8 @@ import secrets, string
 
 out = Path(os.environ.get("TUXOS_EVIDENCE", "evidence"))
 out.mkdir(parents=True, exist_ok=True)
-iso, = Path("dist").glob("*.iso")
+clean_smoke = os.environ.get("TUXOS_SMOKE_CLEAN") == "1"
+iso, = Path("dist" if clean_smoke else "work/qa").glob("*.iso")
 with tempfile.TemporaryDirectory() as tmp:
     disk = Path(tmp, "target.raw")
     disk.touch()
@@ -25,10 +26,15 @@ with tempfile.TemporaryDirectory() as tmp:
         target_device = ["-device", "nvme,drive=ssd,serial=TUXOSTEST"]
     else:
         raise ValueError("Unsupported TUXOS_QEMU_DISK: " + disk_bus)
+    usb_smoke = clean_smoke and os.environ.get("TUXOS_SMOKE_USB") == "1"
+    live_device = (["-device", "qemu-xhci,id=live-xhci",
+                    "-drive", f"file={iso},format=raw,if=none,id=liveusb,readonly=on",
+                    "-device", "usb-storage,drive=liveusb,bus=live-xhci.0,bootindex=1"]
+                   if usb_smoke else ["-cdrom", str(iso), "-boot", "once=d"])
     command = ["qemu-system-x86_64","-machine","q35,accel=kvm","-cpu","host",
         "-smbios","type=1,manufacturer=QEMU,product=TUXOS-CI","-m","6144","-smp","2","-display","none","-vga","virtio","-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd","-drive","if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd",
         "-nic","user,model=virtio-net-pci",*drive,*target_device,
-        "-cdrom",str(iso),"-boot","once=d","-serial","file:"+str(out/"kernel.txt"),"-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"]
+        *live_device,"-serial","file:"+str(out/"kernel.txt"),"-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"]
     proc = subprocess.Popen(command)
     try:
         for _ in range(40):
@@ -62,6 +68,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 break
             time.sleep(1)
         else: raise TimeoutError("Plasma readiness probe failed")
+        if clean_smoke:
+            assert "QA_WIZARD" not in serial.read_text(errors="replace")
+            print("Clean public ISO reached the Plasma live desktop via", "USB" if usb_smoke else "optical media")
+            sys.exit(0)
         def press(key):
             qmp("send-key",keys=[{"type":"qcode","data":key}],**{"hold-time":60})
             time.sleep(.14)
