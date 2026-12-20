@@ -54,7 +54,6 @@ figure:first-child:nth-last-child(3){grid-column:1/-1}
 figure a{display:block}
 figure img{display:block;width:100%;height:auto}
 figcaption{padding:13px 17px;color:var(--muted);font-size:.9rem}
-.documentation{max-width:900px;margin:0 auto}
 .prose{padding:30px 0;border-top:1px solid var(--line)}
 .prose table{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:20px}.prose td,.prose th{border-bottom:1px solid var(--line);padding:10px;text-align:left;overflow-wrap:anywhere}.prose h3{font-size:1.15rem;margin:24px 0 10px}
 .prose p,.prose li{color:var(--muted);overflow-wrap:anywhere}
@@ -69,7 +68,7 @@ footer span{margin-right:auto}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.laptop{transition:none}}
 
 
-.installation figure{margin:20px 0 32px;max-width:840px}.installation h3{margin-top:32px}.installation figure img{width:100%;height:auto}.download{max-width:900px;margin:0 auto 34px}.technical{margin:18px 0;background:#131c30;border:0;border-radius:16px;padding:20px;overflow-wrap:anywhere}.technical summary{cursor:pointer;font-weight:650}.technical[open]>summary{margin-bottom:18px;color:var(--gold)}
+.installation figure{margin:20px 0 32px}.installation h3{margin-top:32px}.installation figure img{width:100%;height:auto}.download{margin-bottom:34px}.technical{margin:18px 0;background:#131c30;border:0;border-radius:16px;padding:20px;overflow-wrap:anywhere}.technical summary{cursor:pointer;font-weight:650}.technical[open]>summary{margin-bottom:18px;color:var(--gold)}
 .support .actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;margin:22px 0 16px}.support details{background:#131c30;padding:20px;border:0;border-radius:16px;margin:10px 0;overflow-wrap:anywhere}.support summary{font-weight:650;cursor:pointer;color:var(--text)}.support summary:hover,.support details[open]>summary{color:var(--gold)}.support details[open]>summary{margin-bottom:18px}.support details p,.support>p{max-width:75ch;font-size:16px;margin:16px 0;overflow-wrap:anywhere}@media(max-width:740px){.support details,.technical{padding:15px}}
 
-.support{margin:48px 0 25px}.support details{max-width:900px}.support>p{max-width:75ch}
+.support{margin:48px 0 25px}.support>p{max-width:75ch}
