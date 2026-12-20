@@ -86,16 +86,11 @@ for name in build.json changes.txt commit.txt packages.tsv package-origins.tsv t
 done
 cp "$media/SHA256SUMS" "$stage/ISO-SHA256SUMS"
 cp "$media/SHA256SUMS.sig" "$stage/ISO-SHA256SUMS.sig"
-# GitHub's per-asset cap is strictly below 2 GiB. Preserve the exact signed
-# ISO; split only when needed and verify that concatenation restores every byte.
-if (( $(stat -c %s "$media/$iso") >= 2147483648 )); then
-    split -b 1900M -d -a 2 "$media/$iso" "$stage/$iso.part"
-    cat "$stage/$iso.part"* | cmp - "$media/$iso"
-    iso_note="The signed ISO is split because of GitHub's asset limit. Download all $iso.part* files and reassemble with: \`cat $iso.part* > $iso\`."
-else
-    ln "$media/$iso" "$stage/$iso" || cp "$media/$iso" "$stage/$iso"
-    iso_note="Download the signed $iso."
-fi
+# Publish one directly bootable ISO. Never silently split or substitute an
+# expiring CI artifact. Fail before creating a draft if the image cannot fit.
+(( $(stat -c %s "$media/$iso") < 2147483648 )) || die 'ISO exceeds the single GitHub Release asset limit'
+ln "$media/$iso" "$stage/$iso" || cp "$media/$iso" "$stage/$iso"
+iso_note="Download the signed $iso and write it directly to a USB drive."
 for f in "$stage"/*; do
     (( $(stat -c %s "$f") < 2147483648 )) || die "asset too large: ${f##*/}"
 done

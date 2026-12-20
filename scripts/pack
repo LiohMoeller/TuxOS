@@ -5,12 +5,23 @@ root=$PWD/work/desktop
 mkdir -p dist work/iso/live work/esp/EFI/{BOOT,Linux} work/esp/loader
 chroot "$root" dpkg-query -W >dist/packages.tsv
 base=work/iso/live/filesystem.squashfs
-mksquashfs "$root" "$base" -noappend -no-progress -comp zstd -b 1M -Xcompression-level 13 -mem 1400M -wildcards -e "boot/*"
+# The same signed compressed filesystem goes on the ISO, installed disk and OTA.
+# XZ with an x86 filter reduces media size without removing packages, firmware
+# or translations. Retain 1 MiB blocks and verify both live and installed boots.
+kernel=$(ls "$root"/boot/vmlinuz-* | sort -V | tail -1)
+kernel_config="$root/boot/config-${kernel##*/vmlinuz-}"
+grep -qx 'CONFIG_SQUASHFS_XZ=y' "$kernel_config" || {
+    echo "The selected kernel does not support XZ SquashFS: $kernel" >&2
+    exit 1
+}
+pack_system() {
+    mksquashfs "$root" "$1" -noappend -no-progress -comp xz -b 1M -Xbcj x86 -mem 1400M -wildcards -e "boot/*"
+}
+pack_system "$base"
 veritysetup format "$base" "$base.verity" --root-hash-file=work/hash
 hash=$(cat work/hash)
 veritysetup verify "$base" "$base.verity" "$hash"
 # Trust anchor selected by scripts/build. Never export private material from this container.
-kernel=$(ls "$root"/boot/vmlinuz-* | sort -V | tail -1)
 uki() {
     ukify build --linux="$kernel" --initrd="$initrd" --cmdline="$1" --os-release="@$root/usr/lib/os-release" \
         --secureboot-private-key="$keys/key" --secureboot-certificate=dist/test.pem --output="$2"
@@ -60,6 +71,11 @@ make_iso "$iso"
 openssl x509 -in dist/test.pem -noout -fingerprint -sha256
 gpg --batch --with-colons --fingerprint | awk -F: '$1=="fpr"{print $10}' >dist/update.fingerprint
 stat -c '%n %s bytes' "$iso"
+# One directly bootable ISO must fit in a single persistent GitHub Release asset.
+if (( $(stat -c %s "$iso") >= 2147483648 )); then
+    echo "ISO exceeds GitHub's 2 GiB per-asset limit; optimise the image before release." >&2
+    exit 1
+fi
 (cd dist && sha256sum TuxOS-*.iso build.json changes.txt commit.txt packages.tsv package-origins.tsv test.pem update.fingerprint | tee SHA256SUMS)
 openssl dgst -sha256 -sign "$keys/key" -out dist/SHA256SUMS.sig dist/SHA256SUMS
 tools/verify-media dist "$(openssl x509 -in dist/test.pem -noout -fingerprint -sha256 | cut -d= -f2)"
