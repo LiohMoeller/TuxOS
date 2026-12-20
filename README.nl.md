@@ -23,55 +23,55 @@ Zodra de eerste ISO is goedgekeurd, vind je deze samen met de controlesommen op 
 
 Als je TuxOS wilt installeren, open je **TuxOS installeren** op het livebureaublad. Het grafische installatieprogramma begeleidt je stap voor stap.
 
-Deze originele schermafbeeldingen komen uit de geslaagde [build 104](https://github.com/LiohMoeller/TuxOS/actions/runs/50674920732). Het welkomstscherm is Nederlands; de volgende stappen tonen het Engelstalige testsysteem. De schijf- en accountgegevens zijn voorbeelden.
+Deze originele schermafbeeldingen komen uit de geslaagde [build 119](https://github.com/LiohMoeller/TuxOS/actions/runs/50680319895). Het welkomstscherm is Nederlands; de volgende stappen tonen het Engelstalige testsysteem. De schijf- en accountgegevens zijn voorbeelden.
 
 ### 1. Kies je taal
 
 Kies je voorkeurstaal. Het welkomstscherm stelt TuxOS aan je voor en begeleidt je bij de volgende stappen.
 
-![Kies je taal (Build 104)](docs/screenshots/installer-104/installer-nl.png)
+![Kies je taal (Build 119)](docs/screenshots/installer-119/installer-nl.png)
 
 ### 2. Stel je toetsenbord in
 
 Kies de indeling van je fysieke toetsenbord en test letters, cijfers en speciale tekens in het invoerveld.
 
-![Stel je toetsenbord in (Build 104)](docs/screenshots/installer-104/keyboard.png)
+![Stel je toetsenbord in (Build 119)](docs/screenshots/installer-119/keyboard.png)
 
 ### 3. Stel regio en tijd in
 
 Kies je regio en tijdzone, zodat datums, getallen en tijden juist worden weergegeven.
 
-![Stel regio en tijd in (Build 104)](docs/screenshots/installer-104/region.png)
+![Stel regio en tijd in (Build 119)](docs/screenshots/installer-119/region.png)
 
 ### 4. Selecteer de doelschijf
 
 Kies voor de huidige testversie de lege virtuele SSD. Controleer de naam en grootte van de schijf. **De installatie wist alle gegevens op de gekozen schijf.**
 
-![Selecteer de doelschijf (Build 104)](docs/screenshots/installer-104/drive.png)
+![Selecteer de doelschijf (Build 119)](docs/screenshots/installer-119/drive.png)
 
 ### 5. Maak je account aan
 
 Vul je naam, gebruikersnaam en computernaam in. Kies een lang, uniek wachtwoord waarmee je je aanmeldt en je met LUKS2 versleutelde persoonlijke map ontgrendelt.
 
-![Maak je account aan (Build 104)](docs/screenshots/installer-104/account.png)
+![Maak je account aan (Build 119)](docs/screenshots/installer-119/account.png)
 
 ### 6. Controleer de instellingen
 
 Neem even de tijd om de samenvatting te lezen en let vooral op de doelschijf. Bevestig uitdrukkelijk dat de hele schijf mag worden gewist voordat je de installatie start.
 
-![Controleer de instellingen (Build 104)](docs/screenshots/installer-104/review.png)
+![Controleer de instellingen (Build 119)](docs/screenshots/installer-119/review.png)
 
 ### 7. Installeer TuxOS
 
 Het installatieprogramma controleert handtekeningen en stelt het systeem in. Laat de computer aanstaan en verwijder het installatiemedium nog niet.
 
-![Installeer TuxOS (Build 104)](docs/screenshots/installer-104/installation.png)
+![Installeer TuxOS (Build 119)](docs/screenshots/installer-119/installation.png)
 
 ### 8. Herstart
 
 Wanneer de installatie succesvol is voltooid, herstart je de computer en verwijder je het installatiemedium. Daarna kun je je aanmelden met je nieuwe account.
 
-![Herstart (Build 104)](docs/screenshots/installer-104/complete.png)
+![Herstart (Build 119)](docs/screenshots/installer-119/complete.png)
 
 ## Eerste start
 

@@ -23,55 +23,55 @@ Quando la prima ISO sarà approvata, la troverai insieme ai checksum nella [pagi
 
 Quando vuoi installare TuxOS, apri **Installa TuxOS** dal desktop live. Il programma grafico ti accompagnerà passo dopo passo.
 
-Le schermate originali provengono dalla [build 104](https://github.com/LiohMoeller/TuxOS/actions/runs/50674920732) completata con successo. La schermata iniziale è in italiano; i passaggi successivi mostrano il sistema di prova in inglese. Disco e account sono esempi.
+Le schermate originali provengono dalla [build 119](https://github.com/LiohMoeller/TuxOS/actions/runs/50680319895) completata con successo. La schermata iniziale è in italiano; i passaggi successivi mostrano il sistema di prova in inglese. Disco e account sono esempi.
 
 ### 1. Scegli la lingua
 
 Scegli la lingua che preferisci. La schermata di benvenuto ti presenta TuxOS e ti guida nei passaggi successivi.
 
-![Scegli la lingua (Build 104)](docs/screenshots/installer-104/installer-it.png)
+![Scegli la lingua (Build 119)](docs/screenshots/installer-119/installer-it.png)
 
 ### 2. Configura la tastiera
 
 Scegli il layout della tastiera fisica e prova lettere, numeri e caratteri speciali nel campo di testo.
 
-![Configura la tastiera (Build 104)](docs/screenshots/installer-104/keyboard.png)
+![Configura la tastiera (Build 119)](docs/screenshots/installer-119/keyboard.png)
 
 ### 3. Imposta area e ora
 
 Seleziona la regione e il fuso orario per visualizzare correttamente date, numeri e ora.
 
-![Imposta area e ora (Build 104)](docs/screenshots/installer-104/region.png)
+![Imposta area e ora (Build 119)](docs/screenshots/installer-119/region.png)
 
 ### 4. Scegli il disco di destinazione
 
 Per l’attuale versione di prova, seleziona l’SSD virtuale vuoto. Controlla con cura nome e dimensioni del disco. **L’installazione cancella tutti i dati del disco selezionato.**
 
-![Scegli il disco di destinazione (Build 104)](docs/screenshots/installer-104/drive.png)
+![Scegli il disco di destinazione (Build 119)](docs/screenshots/installer-119/drive.png)
 
 ### 5. Crea il tuo account
 
 Inserisci il tuo nome, il nome utente e un nome per il computer. Scegli una password lunga e unica, che userai per accedere e sbloccare la cartella personale cifrata con LUKS2.
 
-![Crea il tuo account (Build 104)](docs/screenshots/installer-104/account.png)
+![Crea il tuo account (Build 119)](docs/screenshots/installer-119/account.png)
 
 ### 6. Controlla le impostazioni
 
 Prenditi un momento per leggere il riepilogo, prestando particolare attenzione al disco. Conferma esplicitamente che il disco può essere cancellato completamente prima di avviare l’installazione.
 
-![Controlla le impostazioni (Build 104)](docs/screenshots/installer-104/review.png)
+![Controlla le impostazioni (Build 119)](docs/screenshots/installer-119/review.png)
 
 ### 7. Installa TuxOS
 
 L’installer verifica le firme e configura il sistema. Lascia acceso il computer e non rimuovere ancora il supporto di installazione.
 
-![Installa TuxOS (Build 104)](docs/screenshots/installer-104/installation.png)
+![Installa TuxOS (Build 119)](docs/screenshots/installer-119/installation.png)
 
 ### 8. Riavvia
 
 Una volta completata l’installazione con successo, riavvia il computer e rimuovi il supporto di installazione. Potrai accedere con il tuo nuovo account.
 
-![Riavvia (Build 104)](docs/screenshots/installer-104/complete.png)
+![Riavvia (Build 119)](docs/screenshots/installer-119/complete.png)
 
 ## Primo avvio
 

@@ -23,55 +23,55 @@ Sobald die erste ISO freigegeben ist, findest du sie zusammen mit den Prüfsumme
 
 Wenn du TuxOS installieren möchtest, öffne auf dem Live-Desktop die Anwendung **TuxOS installieren**. Der grafische Assistent begleitet dich Schritt für Schritt durch die Einrichtung.
 
-Die folgenden Originalaufnahmen stammen aus dem erfolgreichen [Build 104](https://github.com/LiohMoeller/TuxOS/actions/runs/50674920732). Die Startseite ist auf Deutsch, die weiteren Schritte zeigen das englische Testsystem. Die Angaben zu Laufwerk und Benutzerkonto sind Beispiele.
+Die folgenden Originalaufnahmen stammen aus dem erfolgreichen [Build 119](https://github.com/LiohMoeller/TuxOS/actions/runs/50680319895). Die Startseite ist auf Deutsch, die weiteren Schritte zeigen das englische Testsystem. Die Angaben zu Laufwerk und Benutzerkonto sind Beispiele.
 
 ### 1. Sprache wählen
 
 Wähle deine Sprache. Auf der Willkommensseite stellt dir der Assistent TuxOS vor und führt dich durch die weiteren Schritte.
 
-![Sprache wählen (Build 104)](docs/screenshots/installer-104/installer-de.png)
+![Sprache wählen (Build 119)](docs/screenshots/installer-119/installer-de.png)
 
 ### 2. Tastatur einrichten
 
 Wähle die Belegung deiner physischen Tastatur und prüfe im Eingabefeld, ob Buchstaben, Zahlen und Sonderzeichen wie erwartet funktionieren.
 
-![Tastatur einrichten (Build 104)](docs/screenshots/installer-104/keyboard.png)
+![Tastatur einrichten (Build 119)](docs/screenshots/installer-119/keyboard.png)
 
 ### 3. Region und Zeit einstellen
 
 Wähle die passende Region und Zeitzone, damit Datum, Zahlen und Uhrzeit richtig angezeigt werden. Für die Schweiz kannst du zum Beispiel die passende deutsche oder französische Region wählen.
 
-![Region und Zeit einstellen (Build 104)](docs/screenshots/installer-104/region.png)
+![Region und Zeit einstellen (Build 119)](docs/screenshots/installer-119/region.png)
 
 ### 4. Ziellaufwerk auswählen
 
 Wähle für die aktuelle Testversion die leere virtuelle SSD. Prüfe besonders sorgfältig die Laufwerksbezeichnung und die Grösse. **Die Installation löscht sämtliche Daten auf dem gewählten Laufwerk.**
 
-![Ziellaufwerk auswählen (Build 104)](docs/screenshots/installer-104/drive.png)
+![Ziellaufwerk auswählen (Build 119)](docs/screenshots/installer-119/drive.png)
 
 ### 5. Dein Benutzerkonto erstellen
 
 Gib deinen Namen, Benutzernamen und einen Namen für den Computer ein. Wähle ein langes, einzigartiges Passwort, mit dem du dich später anmeldest und gleichzeitig dein LUKS2-verschlüsseltes Home-Verzeichnis entsperrst.
 
-![Dein Benutzerkonto erstellen (Build 104)](docs/screenshots/installer-104/account.png)
+![Dein Benutzerkonto erstellen (Build 119)](docs/screenshots/installer-119/account.png)
 
 ### 6. Alles überprüfen
 
 Nimm dir Zeit, die Zusammenfassung zu lesen. Kontrolliere insbesondere das Ziellaufwerk und bestätige ausdrücklich, dass es vollständig gelöscht werden darf. Erst danach startet die Installation.
 
-![Alles überprüfen (Build 104)](docs/screenshots/installer-104/review.png)
+![Alles überprüfen (Build 119)](docs/screenshots/installer-119/review.png)
 
 ### 7. TuxOS installieren
 
 Der Assistent prüft die Signaturen und richtet das System ein. Lass den Computer eingeschaltet und entferne das Installationsmedium noch nicht.
 
-![TuxOS installieren (Build 104)](docs/screenshots/installer-104/installation.png)
+![TuxOS installieren (Build 119)](docs/screenshots/installer-119/installation.png)
 
 ### 8. Neu starten
 
 Sobald die Installation erfolgreich abgeschlossen ist, starte den Computer neu und entferne das Installationsmedium. Danach kannst du dich mit deinem neuen Benutzerkonto anmelden.
 
-![Neu starten (Build 104)](docs/screenshots/installer-104/complete.png)
+![Neu starten (Build 119)](docs/screenshots/installer-119/complete.png)
 
 ## Erster Start
 
