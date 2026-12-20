@@ -4,9 +4,9 @@
 
 [Deutsch](README.md) · English · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-TuxOS combines **KDE Plasma** with an immutable Debian Sid base. The desktop runs on Wayland and can be customised as usual. Install additional apps as Flatpaks in your own account using Discover. Your home directory is encrypted with LUKS2.
+With TuxOS, we would like to bring the freedom of Linux to your computer. We combine **KDE Plasma** with an immutable Debian Sid base, giving you a desktop that runs on Wayland and that you can make your own. Discover lets you install additional Flatpak apps in your own account, while LUKS2 protects your home directory with encryption.
 
-TuxOS is the desktop counterpart to Tuxphone. Both projects share technical foundations and Tuxupdate. You do not need a smartphone, online account or cloud service.
+You may already know Tuxphone, our Linux system for smartphones. TuxOS is its desktop counterpart, sharing both its technical foundations and the Tuxupdate application. You can enjoy TuxOS on its own, without needing a smartphone, an online account or a cloud service.
 
 ## Computers and images
 
@@ -30,43 +30,43 @@ Boot the VM with the ISO attached as an optical drive. Choose **Try or install T
 
 ## Install TuxOS with the graphical installer
 
-Open **Install TuxOS** on the live desktop.
+When you are ready to install TuxOS, open **Install TuxOS** on the live desktop. The graphical installer will guide you through each step.
 
 ### 1. Choose a language
 
-The welcome page introduces TuxOS and guides you through the installation.
+Once you have chosen your language, the welcome page introduces TuxOS and guides you through the remaining steps.
 
 ![TuxOS installer welcome page (build 32)](docs/screenshots/TuxOS-20261217213544-en.webp)
 
 ### 2. Configure keyboard and region
 
-Select your keyboard layout and test special characters. Then choose your region and time zone.
+Choose your preferred keyboard layout and try typing a few special characters to make sure everything works as expected. You can then select your region and time zone.
 
 ### 3. Choose a drive and create an account
 
-Select the empty virtual SSD. Create your account, name your computer and choose a long, unique password. This password also unlocks your encrypted home directory.
+Select the empty virtual SSD for installation, then create your account, give your computer a name and choose a long, unique password. This is also the password you will use to unlock your encrypted home directory.
 
 ### 4. Confirm installation
 
-Review your settings and the target drive. Installation starts only after your explicit confirmation. Keep the computer switched on. After successful installation, remove the ISO when restarting.
+Take a moment to review your settings, paying particular attention to the target drive. The installer will only begin once you explicitly confirm your choices. Please keep the computer switched on throughout the installation and remove the ISO when restarting after it completes successfully.
 
 ## First start
 
-Sign in with your new account using Plasma Login Manager. KDE Plasma opens after login.
+After restarting, sign in with your new account using Plasma Login Manager, and your KDE Plasma desktop will welcome you.
 
 ![Plasma Login Manager (build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
-Keep your password safe. Without it or a recovery method set up beforehand, you may lose access to your files. Keep separate encrypted backups.
+Please keep your password somewhere safe, as you could lose access to your files without it or a recovery method set up beforehand. We recommend keeping separate, encrypted backups of important files.
 
 ## Install apps
 
-TuxOS includes Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview and Okular. Use **Discover** to install and update Flatpak apps from Flathub. Flathub is configured for your account. If the list is empty, check your Internet connection and open Discover again. Run `flatpak remotes --user` to inspect your personal sources.
+TuxOS comes with a selection of useful applications, including Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview and Okular. If you need more, **Discover** lets you install and update Flatpak apps from Flathub, which is configured for your account. Should the list be empty, check your Internet connection and reopen Discover. You can also use `flatpak remotes --user` to see which sources are configured for your account.
 
 ![Discover on the installed Plasma desktop (build 27)](docs/screenshots/TuxOS-20261217202918-desktop.webp)
 
 ## How do I get updates?
 
-Use **Tuxupdate** for system updates and Discover for app updates. The immutable base is updated as a whole, not with individual apt upgrades. Two system slots let you return to the previous available version; they do not roll back personal files or settings.
+There are two ways to keep your computer up to date: **Tuxupdate** takes care of system updates, while Discover handles app updates. Unlike a traditional Debian installation, TuxOS updates its immutable base as a whole rather than upgrading individual system packages with apt. Two system slots let you return to the previous available version if needed without rolling back your personal files or settings.
 
 ![Tuxupdate alpha8 – system update (build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
@@ -74,7 +74,7 @@ The [build workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/prev
 
 ## Help and licences
 
-[Report an issue](https://github.com/LiohMoeller/TuxOS/issues) with your image version and error message. Remove personal data from logs.
+We would love to hear about your experience with TuxOS. If something does not work as expected, please [report an issue](https://github.com/LiohMoeller/TuxOS/issues) with the image version and error message so that we can help. Remember to remove any personal data before sharing logs.
 
 [Architecture](docs/architecture.md) · [Security](docs/security.md) · [Test evidence](docs/validation.md)
 

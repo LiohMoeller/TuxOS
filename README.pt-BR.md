@@ -4,9 +4,9 @@
 
 [Deutsch](README.md) · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · Português (Brasil) · [日本語](README.ja.md)
 
-O TuxOS combina **KDE Plasma** com uma base imutável do Debian Sid. A área de trabalho funciona com Wayland e pode ser personalizada. Instale aplicativos adicionais como Flatpaks na sua conta pelo Discover. Seu diretório pessoal é criptografado com LUKS2.
+Com o TuxOS, queremos levar a liberdade do Linux ao seu computador. Combinamos o **KDE Plasma** com uma base imutável do Debian Sid para oferecer uma área de trabalho que funciona com Wayland e que você pode personalizar à sua maneira. Pelo Discover, você instala outros aplicativos Flatpak na sua própria conta, enquanto o LUKS2 protege seu diretório pessoal com criptografia.
 
-O TuxOS é a versão desktop do Tuxphone. Os dois projetos compartilham fundamentos técnicos e o Tuxupdate. Não é necessário ter smartphone, conta on-line ou serviço em nuvem.
+Talvez você já conheça o Tuxphone, nosso sistema Linux para smartphones. O TuxOS é sua versão para computadores e compartilha tanto os fundamentos técnicos quanto o aplicativo Tuxupdate. Você pode usar o TuxOS de forma independente, sem precisar de smartphone, conta on-line ou serviço em nuvem.
 
 ## Computadores e imagens
 
@@ -30,43 +30,43 @@ Inicie a VM com a ISO como unidade óptica e escolha a opção de experimentar o
 
 ## Instale o TuxOS com o instalador gráfico
 
-Abra **Instalar TuxOS** na área de trabalho live.
+Quando quiser instalar o TuxOS, abra **Instalar TuxOS** na área de trabalho live. O instalador gráfico vai orientar você em cada etapa.
 
 ### 1. Escolha o idioma
 
-A tela de boas-vindas apresenta o TuxOS e orienta você durante a instalação.
+Depois de escolher o idioma, a tela de boas-vindas apresenta o TuxOS e acompanha você nas próximas etapas.
 
 ![Boas-vindas do instalador TuxOS (build 32)](docs/screenshots/TuxOS-20261217213544-pt-BR.webp)
 
 ### 2. Configure teclado e região
 
-Escolha o layout do teclado e teste os caracteres especiais. Depois, selecione a região e o fuso horário.
+Escolha o layout de teclado que prefere e teste alguns caracteres especiais para conferir se tudo funciona como esperado. Em seguida, selecione sua região e o fuso horário.
 
 ### 3. Escolha o disco e crie uma conta
 
-Selecione o SSD virtual vazio. Crie sua conta, dê um nome ao computador e escolha uma senha longa e exclusiva. Ela também desbloqueia seu diretório pessoal criptografado.
+Selecione o SSD virtual vazio e, em seguida, crie sua conta, dê um nome ao computador e escolha uma senha longa e exclusiva. Essa mesma senha permitirá desbloquear seu diretório pessoal criptografado.
 
 ### 4. Confirme a instalação
 
-Revise o resumo e o disco de destino. A instalação só começa após sua confirmação explícita. Mantenha o computador ligado. Após a conclusão, remova a ISO ao reiniciar.
+Reserve um momento para revisar o resumo, prestando especial atenção ao disco de destino. A instalação só começará após sua confirmação explícita. Mantenha o computador ligado durante o processo e remova a ISO ao reiniciar, depois que a instalação for concluída com sucesso.
 
 ## Primeira inicialização
 
-Entre com a nova conta no Plasma Login Manager. O KDE Plasma será aberto.
+Após reiniciar, entre com a nova conta no Plasma Login Manager e sua área de trabalho KDE Plasma dará as boas-vindas a você.
 
 ![Login do Plasma (build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
-Guarde a senha com segurança. Sem ela ou um método de recuperação previamente configurado, você pode perder o acesso aos arquivos. Mantenha backups criptografados separados.
+Guarde sua senha em um local seguro, pois sem ela ou um método de recuperação previamente configurado você poderá perder o acesso aos arquivos. Recomendamos manter backups criptografados e separados dos seus arquivos importantes.
 
 ## Instale aplicativos
 
-O TuxOS inclui Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview e Okular. Use o **Discover** para instalar e atualizar Flatpaks do Flathub, configurado para sua conta. Se a lista estiver vazia, verifique a conexão e reabra o Discover. `flatpak remotes --user` mostra suas fontes pessoais.
+O TuxOS já inclui vários aplicativos, como Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview e Okular. Se desejar outros, use o **Discover** para instalar e atualizar Flatpaks do Flathub, configurado para sua conta. Se a lista estiver vazia, verifique a conexão com a Internet e reabra o Discover. Você também pode usar `flatpak remotes --user` para consultar suas fontes pessoais.
 
 ![Discover no desktop Plasma instalado (build 27)](docs/screenshots/TuxOS-20261217202918-desktop.webp)
 
 ## Como recebo atualizações?
 
-Use o **Tuxupdate** para atualizações do sistema e o Discover para os aplicativos. A base imutável é atualizada por inteiro, não por pacotes individuais com apt. Dois slots de sistema permitem voltar à versão anterior disponível, sem restaurar arquivos e configurações pessoais.
+Para manter seu computador atualizado, o **Tuxupdate** cuida do sistema enquanto o Discover gerencia os aplicativos. Ao contrário de uma instalação Debian tradicional, o TuxOS atualiza a base imutável por inteiro, em vez de atualizar pacotes individuais do sistema com apt. Dois slots de sistema permitem voltar à versão anterior disponível quando necessário, sem restaurar arquivos ou configurações pessoais.
 
 ![Tuxupdate alpha8 – atualização do sistema (build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
@@ -74,7 +74,7 @@ O [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml)
 
 ## Ajuda e licenças
 
-[Relate um problema](https://github.com/LiohMoeller/TuxOS/issues) com a versão da imagem e o erro. Remova dados pessoais dos logs.
+Adoraríamos conhecer sua experiência com o TuxOS. Se algo não funcionar como esperado, você pode [relatar um problema](https://github.com/LiohMoeller/TuxOS/issues) informando a versão da imagem e a mensagem de erro. Lembre-se de remover dados pessoais dos logs antes de compartilhá-los.
 
 [Arquitetura](docs/architecture.md) · [Segurança](docs/security.md) · [Testes](docs/validation.md)
 

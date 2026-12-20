@@ -4,9 +4,9 @@
 
 [Deutsch](README.md) · [English](README.en.md) · Français · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-TuxOS associe **KDE Plasma** à une base Debian Sid immuable. Le bureau fonctionne sous Wayland et reste personnalisable. Installez des applications supplémentaires sous forme de Flatpaks dans votre compte avec Discover. Votre dossier personnel est chiffré avec LUKS2.
+Avec TuxOS, nous souhaitons vous apporter la liberté de Linux sur votre ordinateur. Nous associons **KDE Plasma** à une base Debian Sid immuable, pour vous offrir un bureau sous Wayland que vous pouvez personnaliser à votre guise. Discover vous permet d’installer des applications Flatpak dans votre propre compte, tandis que LUKS2 protège votre dossier personnel par chiffrement.
 
-TuxOS est le pendant de Tuxphone pour ordinateur. Les deux projets partagent des bases techniques et Tuxupdate. Aucun smartphone, compte en ligne ou service cloud n’est nécessaire.
+Vous connaissez peut-être déjà Tuxphone, notre système Linux pour smartphones. TuxOS en est le pendant pour ordinateur et partage avec lui ses bases techniques et l’application Tuxupdate. Vous pouvez l’utiliser de manière autonome, sans smartphone, compte en ligne ni service cloud.
 
 ## Ordinateurs et images
 
@@ -30,43 +30,43 @@ Démarrez la VM avec l’ISO comme lecteur optique et choisissez l’option d’
 
 ## Installer TuxOS avec l’assistant graphique
 
-Ouvrez **Installer TuxOS** sur le bureau live.
+Lorsque vous souhaitez installer TuxOS, ouvrez **Installer TuxOS** depuis le bureau live. L’assistant graphique vous accompagne à chaque étape.
 
 ### 1. Choisir la langue
 
-L’écran d’accueil présente TuxOS et vous guide dans l’installation.
+Une fois votre langue choisie, l’écran d’accueil vous présente TuxOS et vous accompagne dans les étapes suivantes.
 
 ![Écran d’accueil de l’installateur TuxOS (build 32)](docs/screenshots/TuxOS-20261217213544-fr.webp)
 
 ### 2. Configurer le clavier et la région
 
-Choisissez la disposition du clavier et testez les caractères spéciaux. Sélectionnez la région et le fuseau horaire.
+Choisissez la disposition de votre clavier, puis essayez quelques caractères spéciaux pour vérifier que tout fonctionne comme prévu. Vous pourrez ensuite sélectionner votre région et votre fuseau horaire.
 
 ### 3. Choisir le disque et créer un compte
 
-Sélectionnez le SSD virtuel vide. Créez votre compte, nommez l’ordinateur et choisissez un mot de passe long et unique. Il permet aussi de déverrouiller votre dossier personnel chiffré.
+Sélectionnez le SSD virtuel vide, puis créez votre compte, donnez un nom à votre ordinateur et choisissez un mot de passe long et unique. Ce même mot de passe vous servira à déverrouiller votre dossier personnel chiffré.
 
 ### 4. Confirmer l’installation
 
-Vérifiez le récapitulatif et le disque cible. L’installation ne commence qu’après votre confirmation explicite. Laissez l’ordinateur allumé et retirez l’ISO au redémarrage après réussite.
+Prenez un moment pour relire le récapitulatif, en vérifiant tout particulièrement le disque cible. L’installation ne commencera qu’après votre confirmation explicite. Laissez votre ordinateur allumé pendant toute l’opération, puis retirez l’ISO au redémarrage une fois l’installation terminée avec succès.
 
 ## Premier démarrage
 
-Connectez-vous avec votre nouveau compte dans Plasma Login Manager. KDE Plasma s’ouvre.
+Après le redémarrage, connectez-vous avec votre nouveau compte dans Plasma Login Manager : votre bureau KDE Plasma vous accueille.
 
 ![Écran de connexion Plasma (build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
-Conservez votre mot de passe en lieu sûr. Sans lui ni méthode de récupération prévue, vous risquez de perdre vos données. Faites des sauvegardes chiffrées séparées.
+Veillez à conserver votre mot de passe en lieu sûr : sans celui-ci ou une méthode de récupération configurée au préalable, vous pourriez perdre l’accès à vos fichiers. Nous vous recommandons donc de conserver des sauvegardes chiffrées séparées de vos fichiers importants.
 
 ## Installer des applications
 
-Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview et Okular sont inclus. **Discover** permet d’installer et de mettre à jour les Flatpaks de Flathub, configuré pour votre compte. Si la liste est vide, vérifiez votre connexion et relancez Discover. La commande `flatpak remotes --user` affiche vos sources.
+TuxOS vous propose déjà Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview et Okular. Si vous souhaitez d’autres applications, **Discover** vous permet d’installer et de mettre à jour les Flatpaks de Flathub, configuré pour votre compte. Si la liste est vide, vérifiez votre connexion Internet, puis relancez Discover. La commande `flatpak remotes --user` vous permet également de consulter vos sources.
 
 ![Discover sur le bureau Plasma installé (build 27)](docs/screenshots/TuxOS-20261217202918-desktop.webp)
 
 ## Comment recevoir les mises à jour ?
 
-Utilisez **Tuxupdate** pour le système et Discover pour les applications. La base immuable est mise à jour dans son ensemble, pas avec apt paquet par paquet. Deux emplacements système permettent de revenir à la version précédente disponible, sans restaurer vos fichiers ni réglages.
+Pour maintenir votre ordinateur à jour, **Tuxupdate** s’occupe du système tandis que Discover gère les applications. Contrairement à une installation Debian classique, TuxOS actualise sa base immuable dans son ensemble, plutôt que de mettre à jour les paquets système un à un avec apt. Deux emplacements système permettent de revenir à la version précédente disponible si nécessaire, sans restaurer vos fichiers personnels ni vos réglages.
 
 ![Tuxupdate alpha8 – mise à jour du système (build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
@@ -74,7 +74,7 @@ Le [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml
 
 ## Aide et licences
 
-[Signalez un problème](https://github.com/LiohMoeller/TuxOS/issues) en indiquant la version de l’image et l’erreur, sans données personnelles dans les journaux.
+Nous serions heureux de connaître votre expérience avec TuxOS. Si quelque chose ne fonctionne pas comme prévu, vous pouvez [signaler un problème](https://github.com/LiohMoeller/TuxOS/issues) en précisant la version de l’image et le message d’erreur. Pensez à retirer vos données personnelles des journaux avant de les partager.
 
 [Architecture](docs/architecture.md) · [Sécurité](docs/security.md) · [Tests](docs/validation.md)
 

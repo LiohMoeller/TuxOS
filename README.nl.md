@@ -4,9 +4,9 @@
 
 [Deutsch](README.md) · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · Nederlands · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-TuxOS combineert **KDE Plasma** met een onveranderlijke Debian Sid-basis. Het bureaublad draait onder Wayland en blijft aanpasbaar. Installeer extra apps als Flatpaks in je eigen account met Discover. Je persoonlijke map is versleuteld met LUKS2.
+Met TuxOS willen we de vrijheid van Linux naar je computer brengen. We combineren **KDE Plasma** met een onveranderlijke Debian Sid-basis, zodat je een bureaublad hebt dat onder Wayland draait en dat je helemaal naar wens kunt aanpassen. Via Discover installeer je extra Flatpak-apps in je eigen account, terwijl LUKS2 je persoonlijke map met versleuteling beschermt.
 
-TuxOS is de desktopvariant van Tuxphone. Beide projecten delen technische grondslagen en Tuxupdate. Je hebt geen smartphone, online account of clouddienst nodig.
+Misschien ken je Tuxphone al, ons Linux-systeem voor smartphones. TuxOS is de desktopvariant en deelt zowel de technische grondslag als de Tuxupdate-app met Tuxphone. Je kunt TuxOS zelfstandig gebruiken, zonder smartphone, online account of clouddienst.
 
 ## Computers en images
 
@@ -30,43 +30,43 @@ Start de VM met de ISO als optisch station en kies de optie om TuxOS uit te prob
 
 ## TuxOS installeren met het grafische installatieprogramma
 
-Open **TuxOS installeren** op het livebureaublad.
+Als je TuxOS wilt installeren, open je **TuxOS installeren** op het livebureaublad. Het grafische installatieprogramma begeleidt je stap voor stap.
 
 ### 1. Taal kiezen
 
-Het welkomstscherm introduceert TuxOS en begeleidt je door de installatie.
+Na het kiezen van je taal stelt het welkomstscherm TuxOS aan je voor en helpt het je bij de volgende stappen.
 
 ![Welkomstscherm van TuxOS (build 32)](docs/screenshots/TuxOS-20261217213544-nl.webp)
 
 ### 2. Toetsenbord en regio instellen
 
-Kies de toetsenbordindeling en test speciale tekens. Kies daarna de regio en tijdzone.
+Kies de gewenste toetsenbordindeling en probeer enkele speciale tekens te typen om te controleren of alles naar wens werkt. Daarna kun je je regio en tijdzone instellen.
 
 ### 3. Schijf kiezen en account maken
 
-Selecteer de lege virtuele SSD. Maak je account, geef de computer een naam en kies een lang, uniek wachtwoord. Het ontgrendelt ook je versleutelde persoonlijke map.
+Selecteer de lege virtuele SSD en maak daarna je account aan, geef je computer een naam en kies een lang, uniek wachtwoord. Met datzelfde wachtwoord ontgrendel je later ook je versleutelde persoonlijke map.
 
 ### 4. Installatie bevestigen
 
-Controleer de samenvatting en doelschijf. De installatie begint pas na je uitdrukkelijke bevestiging. Laat de computer aanstaan. Verwijder de ISO tijdens het herstarten na een geslaagde installatie.
+Neem even de tijd om de samenvatting te controleren en let vooral op de geselecteerde doelschijf. De installatie begint pas nadat je je keuzes uitdrukkelijk hebt bevestigd. Laat je computer tijdens de installatie aanstaan en verwijder de ISO bij het herstarten nadat de installatie succesvol is voltooid.
 
 ## Eerste start
 
-Meld je aan met je nieuwe account in Plasma Login Manager. KDE Plasma opent.
+Meld je na het herstarten met je nieuwe account aan in Plasma Login Manager, waarna je KDE Plasma-bureaublad je verwelkomt.
 
 ![Plasma-aanmelding (build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
-Bewaar je wachtwoord veilig. Zonder wachtwoord of vooraf ingestelde herstelmethode kun je de toegang tot je bestanden verliezen. Bewaar afzonderlijke versleutelde back-ups.
+Bewaar je wachtwoord op een veilige plek, want zonder dit wachtwoord of een vooraf ingestelde herstelmethode kun je de toegang tot je bestanden verliezen. We raden daarom aan belangrijke bestanden ook afzonderlijk en versleuteld te back-uppen.
 
 ## Apps installeren
 
-TuxOS bevat Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview en Okular. Gebruik **Discover** voor Flatpaks van Flathub, dat voor je account wordt ingesteld. Als de lijst leeg is, controleer je internetverbinding en open Discover opnieuw. Met `flatpak remotes --user` bekijk je je persoonlijke bronnen.
+TuxOS bevat al verschillende apps, waaronder Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview en Okular. Wil je er meer, dan kun je met **Discover** Flatpaks van Flathub installeren en bijwerken; Flathub wordt voor je account ingesteld. Als de lijst leeg is, controleer dan je internetverbinding en open Discover opnieuw. Met `flatpak remotes --user` kun je ook bekijken welke bronnen voor je account zijn ingesteld.
 
 ![Discover op het geïnstalleerde Plasma-bureaublad (build 27)](docs/screenshots/TuxOS-20261217202918-desktop.webp)
 
 ## Hoe krijg ik updates?
 
-Gebruik **Tuxupdate** voor systeemupdates en Discover voor apps. De onveranderlijke basis wordt als geheel bijgewerkt, niet via losse apt-pakketten. Twee systeemsleuven maken terugkeer naar de vorige beschikbare versie mogelijk; persoonlijke bestanden en instellingen worden niet teruggezet.
+Om je computer actueel te houden zorgt **Tuxupdate** voor systeemupdates, terwijl Discover je apps bijwerkt. Anders dan bij een traditionele Debian-installatie werkt TuxOS de onveranderlijke basis als geheel bij in plaats van losse systeempakketten met apt. Dankzij twee systeemsleuven kun je zo nodig terugkeren naar de vorige beschikbare versie, zonder je persoonlijke bestanden of instellingen terug te zetten.
 
 ![Tuxupdate alpha8 – systeemupdate (build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
@@ -74,7 +74,7 @@ De [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml
 
 ## Hulp en licenties
 
-[Meld een probleem](https://github.com/LiohMoeller/TuxOS/issues) met de imageversie en foutmelding. Verwijder persoonlijke gegevens uit logs.
+We horen graag hoe je TuxOS ervaart. Werkt iets niet zoals verwacht, dan kun je [een probleem melden](https://github.com/LiohMoeller/TuxOS/issues) met de imageversie en de foutmelding. Vergeet niet persoonlijke gegevens uit de logs te verwijderen voordat je ze deelt.
 
 [Architectuur](docs/architecture.md) · [Beveiliging](docs/security.md) · [Tests](docs/validation.md)
 

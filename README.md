@@ -4,9 +4,9 @@
 
 Deutsch · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Nederlands](README.nl.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-TuxOS kombiniert **KDE Plasma** mit einem unveränderlichen Debian Sid. Der Desktop läuft unter Wayland und lässt sich wie gewohnt anpassen. Zusätzliche Apps installierst du über Discover als Flatpaks in deinem Benutzerkonto. Dein persönliches Verzeichnis ist mit LUKS2 verschlüsselt.
+Mit TuxOS möchten wir dir die Freiheit von Linux auf deinen Computer bringen. Dazu verbinden wir **KDE Plasma** mit einer unveränderlichen Basis aus Debian Sid. Dein Desktop läuft unter Wayland und lässt sich ganz nach deinen Wünschen gestalten. Über Discover kannst du zusätzliche Apps als Flatpaks in deinem eigenen Benutzerkonto installieren, während dein persönliches Verzeichnis durch LUKS2 geschützt ist.
 
-TuxOS ist das Desktop-Pendant zu Tuxphone. Beide Projekte teilen technische Grundlagen und das Updateprogramm Tuxupdate. Du brauchst kein Smartphone, kein Onlinekonto und keinen Cloud-Dienst.
+Vielleicht kennst du bereits Tuxphone, unser Linux-System für Smartphones. TuxOS ist das Gegenstück für deinen Computer und teilt mit Tuxphone sowohl die technische Grundlage als auch das Updateprogramm Tuxupdate. Dabei bleibt dein Computer ganz für sich nutzbar: Du brauchst weder ein Smartphone noch ein Onlinekonto oder einen Cloud-Dienst.
 
 ## Computer und Images
 
@@ -32,43 +32,43 @@ Starte die virtuelle Maschine mit der ISO als optischem Laufwerk. Wähle **TuxOS
 
 ## TuxOS mit dem grafischen Installer installieren
 
-Öffne **TuxOS installieren** auf dem Live-Desktop.
+Wenn du TuxOS installieren möchtest, öffne auf dem Live-Desktop die Anwendung **TuxOS installieren**. Der grafische Assistent begleitet dich Schritt für Schritt durch die Einrichtung.
 
 ### 1. Sprache wählen
 
-Wähle deine Sprache. Der Assistent stellt dir TuxOS vor und führt dich durch die Installation.
+Nachdem du deine Sprache ausgewählt hast, stellt dir der Assistent TuxOS vor und begleitet dich durch die weiteren Schritte.
 
 ![Willkommensseite des TuxOS-Installers (Build 32)](docs/screenshots/TuxOS-20261217213544-de.webp)
 
 ### 2. Tastatur und Region einrichten
 
-Wähle deine Tastaturbelegung und teste Sonderzeichen im Eingabefeld. Stelle danach Region und Zeitzone ein. Für die Schweiz stehen deutsche und französische Tastaturbelegungen sowie die entsprechenden Regionen bereit.
+Wähle zunächst deine Tastaturbelegung. Im Eingabefeld kannst du ausprobieren, ob auch Sonderzeichen wie erwartet funktionieren. Anschliessend stellst du deine Region und Zeitzone ein. Für die Schweiz stehen deutsche und französische Tastaturbelegungen sowie die entsprechenden Regionen bereit.
 
 ### 3. Laufwerk und Benutzerkonto wählen
 
-Wähle die leere virtuelle SSD. Erstelle dein Benutzerkonto, gib dem Computer einen Namen und vergib ein langes, einzigartiges Passwort. Das Passwort entsperrt auch dein verschlüsseltes Home-Verzeichnis.
+Für die Installation wählst du die leere virtuelle SSD aus. Anschliessend erstellst du dein Benutzerkonto, gibst deinem Computer einen Namen und legst ein langes, einzigartiges Passwort fest. Mit diesem Passwort entsperrst du später auch dein verschlüsseltes Home-Verzeichnis.
 
 ### 4. Installation bestätigen
 
-Prüfe die Zusammenfassung und kontrolliere besonders das Ziellaufwerk. Erst deine ausdrückliche Zustimmung startet die Installation. Lass den Computer eingeschaltet. Entferne nach erfolgreicher Installation die ISO beim Neustart.
+Nimm dir einen Moment Zeit, um die Zusammenfassung zu prüfen, und achte besonders darauf, dass du das richtige Ziellaufwerk ausgewählt hast. Erst wenn du ausdrücklich zustimmst, beginnt die Installation. Lass deinen Computer währenddessen eingeschaltet und entferne die ISO beim Neustart, sobald die Installation erfolgreich abgeschlossen ist.
 
 ## Erster Start
 
-Melde dich mit dem gerade erstellten Konto am Plasma Login Manager an. Danach öffnet sich KDE Plasma.
+Nach dem Neustart kannst du dich mit deinem neuen Benutzerkonto am Plasma Login Manager anmelden. Anschliessend begrüsst dich dein KDE-Plasma-Desktop.
 
 ![Plasma Login Manager (Build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
-Bewahre dein Passwort sicher auf. Ohne Passwort oder einen zuvor eingerichteten Wiederherstellungsweg kannst du den Zugriff auf deine Daten verlieren. Sichere wichtige Dateien separat und verschlüsselt.
+Bitte bewahre dein Passwort gut auf: Ohne dieses oder einen zuvor eingerichteten Wiederherstellungsweg kannst du den Zugriff auf deine Dateien verlieren. Wir empfehlen dir deshalb, wichtige Dateien zusätzlich separat und verschlüsselt zu sichern.
 
 ## Apps installieren
 
-TuxOS bringt unter anderem Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview und Okular mit. In **Discover** kannst du weitere Apps von Flathub installieren und aktualisieren. Flathub wird für dein Benutzerkonto eingerichtet. Wenn die Liste leer ist, prüfe deine Internetverbindung und öffne Discover erneut. Mit `flatpak remotes --user` kannst du deine persönlichen Quellen anzeigen.
+Mit TuxOS erhältst du bereits eine Auswahl an Anwendungen wie Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview und Okular. Wenn du weitere Apps benötigst, findest du sie in **Discover**, wo du Flatpaks aus Flathub für dein Benutzerkonto installieren und aktualisieren kannst. Sollte die Liste einmal leer sein, prüfe deine Internetverbindung und öffne Discover erneut. Mit `flatpak remotes --user` kannst du bei Bedarf nachsehen, welche Quellen für dein Konto eingerichtet sind.
 
 ![Discover auf dem installierten Plasma-Desktop (Build 27)](docs/screenshots/TuxOS-20261217202918-desktop.webp)
 
 ## Wie bekomme ich Updates?
 
-Systemupdates installierst du über **Tuxupdate**, App-Updates über Discover. TuxOS aktualisiert das unveränderliche Basissystem als Ganzes, statt einzelne Systempakete mit apt zu aktualisieren. Die beiden System-Slots erlauben die Rückkehr zur vorherigen vorhandenen Version; persönliche Dateien und Einstellungen werden dabei nicht zurückgesetzt.
+Für Aktualisierungen gibt es zwei Anlaufstellen: **Tuxupdate** kümmert sich um dein System, während du deine Apps über Discover auf dem neuesten Stand hältst. Anders als bei einem herkömmlichen Debian wird das unveränderliche Basissystem als Ganzes aktualisiert, statt einzelne Systempakete mit apt zu aktualisieren. Durch die beiden System-Slots kannst du bei Bedarf zur vorherigen vorhandenen Version zurückkehren, ohne dabei deine persönlichen Dateien und Einstellungen zurückzusetzen.
 
 ![Tuxupdate alpha8 – Systemupdate (Build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
@@ -76,7 +76,7 @@ Der [Build-Workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/prev
 
 ## Hilfe und Lizenzen
 
-Bei Problemen kannst du [einen Fehler melden](https://github.com/LiohMoeller/TuxOS/issues). Gib die Image-Version und Fehlermeldung an und entferne persönliche Daten aus Protokollen.
+Wir freuen uns, wenn du TuxOS ausprobierst und deine Erfahrungen mit uns teilst. Falls etwas nicht wie erwartet funktioniert, kannst du [einen Fehler melden](https://github.com/LiohMoeller/TuxOS/issues). Gib bitte die Image-Version und die Fehlermeldung an, damit wir dir möglichst gut weiterhelfen können, und entferne vor dem Teilen persönliche Daten aus den Protokollen.
 
 Weitere Informationen: [Architektur](docs/architecture.md) · [Sicherheit](docs/security.md) · [Testnachweise](docs/validation.md)
 

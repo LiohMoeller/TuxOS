@@ -4,9 +4,9 @@
 
 [Deutsch](README.md) · [English](README.en.md) · [Français](README.fr.md) · [Italiano](README.it.md) · Español · [Nederlands](README.nl.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-TuxOS combina **KDE Plasma** con una base inmutable de Debian Sid. El escritorio funciona con Wayland y se puede personalizar como siempre. Instala aplicaciones adicionales como Flatpaks en tu cuenta con Discover. Tu carpeta personal está cifrada con LUKS2.
+Con TuxOS queremos llevar la libertad de Linux a tu ordenador. Combinamos **KDE Plasma** con una base inmutable de Debian Sid para ofrecerte un escritorio que funciona con Wayland y que puedes personalizar a tu gusto. Desde Discover puedes instalar más aplicaciones Flatpak en tu propia cuenta, mientras LUKS2 protege tu carpeta personal mediante cifrado.
 
-TuxOS es la variante de escritorio de Tuxphone. Ambos proyectos comparten bases técnicas y Tuxupdate. No necesitas un teléfono, cuenta en línea ni servicios en la nube.
+Quizá ya conozcas Tuxphone, nuestro sistema Linux para teléfonos inteligentes. TuxOS es su equivalente para ordenadores y comparte con él tanto sus bases técnicas como la aplicación Tuxupdate. Puedes disfrutar de TuxOS por sí solo, sin necesitar un teléfono, una cuenta en línea ni un servicio en la nube.
 
 ## Ordenadores e imágenes
 
@@ -30,43 +30,43 @@ Arranca la VM con la ISO como unidad óptica y elige la opción de probar o inst
 
 ## Instalar TuxOS con el instalador gráfico
 
-Abre **Instalar TuxOS** en el escritorio live.
+Cuando quieras instalar TuxOS, abre **Instalar TuxOS** desde el escritorio live. El instalador gráfico te acompañará paso a paso.
 
 ### 1. Elegir el idioma
 
-La pantalla inicial presenta TuxOS y te guía durante la instalación.
+Después de elegir tu idioma, la pantalla de bienvenida te presenta TuxOS y te guía por los siguientes pasos.
 
 ![Pantalla de bienvenida de TuxOS (compilación 32)](docs/screenshots/TuxOS-20261217213544-es.webp)
 
 ### 2. Configurar teclado y región
 
-Elige la distribución del teclado y prueba caracteres especiales. Después elige la región y la zona horaria.
+Elige la distribución del teclado que prefieras y prueba algunos caracteres especiales para comprobar que todo funciona como esperas. Después podrás seleccionar tu región y zona horaria.
 
 ### 3. Elegir el disco y crear una cuenta
 
-Selecciona el SSD virtual vacío, crea tu cuenta, asigna un nombre al ordenador y elige una contraseña larga y única. También desbloquea tu carpeta personal cifrada.
+Selecciona el SSD virtual vacío, crea tu cuenta, ponle un nombre al ordenador y elige una contraseña larga y única. Esa misma contraseña te permitirá desbloquear tu carpeta personal cifrada.
 
 ### 4. Confirmar la instalación
 
-Revisa el resumen y el disco de destino. La instalación solo comienza tras tu confirmación explícita. Mantén el ordenador encendido y retira la ISO al reiniciar tras finalizar correctamente.
+Tómate un momento para revisar el resumen, prestando especial atención al disco de destino. La instalación solo empezará cuando confirmes expresamente tu elección. Mantén el ordenador encendido durante el proceso y retira la ISO al reiniciar, una vez que haya terminado correctamente.
 
 ## Primer inicio
 
-Inicia sesión con tu nueva cuenta en Plasma Login Manager. Se abre KDE Plasma.
+Tras reiniciar, inicia sesión con tu nueva cuenta en Plasma Login Manager y tu escritorio KDE Plasma te dará la bienvenida.
 
 ![Inicio de sesión de Plasma (compilación 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
 
-Guarda tu contraseña de forma segura. Sin ella ni un método de recuperación preparado, puedes perder el acceso a tus archivos. Conserva copias de seguridad cifradas por separado.
+Guarda la contraseña en un lugar seguro, ya que sin ella o un método de recuperación configurado de antemano podrías perder el acceso a tus archivos. Te recomendamos conservar copias de seguridad cifradas y separadas de tus archivos importantes.
 
 ## Instalar aplicaciones
 
-TuxOS incluye Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview y Okular. Usa **Discover** para instalar y actualizar Flatpaks de Flathub, configurado para tu cuenta. Si la lista está vacía, comprueba Internet y vuelve a abrir Discover. `flatpak remotes --user` muestra tus fuentes personales.
+TuxOS ya incluye varias aplicaciones, como Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview y Okular. Si necesitas más, **Discover** te permite instalar y actualizar Flatpaks de Flathub, configurado para tu cuenta. Si la lista está vacía, comprueba tu conexión a Internet y vuelve a abrir Discover. También puedes usar `flatpak remotes --user` para consultar tus fuentes personales.
 
 ![Discover en el escritorio Plasma instalado (compilación 27)](docs/screenshots/TuxOS-20261217202918-desktop.webp)
 
 ## ¿Cómo recibo actualizaciones?
 
-Usa **Tuxupdate** para el sistema y Discover para las aplicaciones. La base inmutable se actualiza como un todo, no mediante paquetes individuales de apt. Dos ranuras de sistema permiten volver a la versión anterior disponible; no restauran archivos ni ajustes personales.
+Para mantener tu ordenador al día, **Tuxupdate** se ocupa del sistema y Discover gestiona las aplicaciones. A diferencia de una instalación tradicional de Debian, TuxOS actualiza su base inmutable en conjunto en lugar de actualizar paquetes individuales del sistema con apt. Gracias a las dos ranuras de sistema, puedes volver a la versión anterior disponible si lo necesitas, sin restaurar tus archivos ni ajustes personales.
 
 ![Tuxupdate alpha8 – actualización del sistema (compilación 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
 
@@ -74,7 +74,7 @@ El [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml
 
 ## Ayuda y licencias
 
-[Informa de un problema](https://github.com/LiohMoeller/TuxOS/issues) con la versión de la imagen y el error. Elimina datos personales de los registros.
+Nos encantaría conocer tu experiencia con TuxOS. Si algo no funciona como esperabas, puedes [informar de un problema](https://github.com/LiohMoeller/TuxOS/issues) indicando la versión de la imagen y el mensaje de error. Recuerda eliminar tus datos personales de los registros antes de compartirlos.
 
 [Arquitectura](docs/architecture.md) · [Seguridad](docs/security.md) · [Pruebas](docs/validation.md)
 
