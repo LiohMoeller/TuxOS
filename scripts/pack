@@ -9,7 +9,7 @@ mksquashfs "$root" "$base" -noappend -no-progress -comp zstd -b 1M -Xcompression
 veritysetup format "$base" "$base.verity" --root-hash-file=work/hash
 hash=$(cat work/hash)
 veritysetup verify "$base" "$base.verity" "$hash"
-# Test-only trust anchor. Never export private material from this container.
+# Trust anchor selected by scripts/build. Never export private material from this container.
 kernel=$(ls "$root"/boot/vmlinuz-* | sort -V | tail -1)
 uki() {
     ukify build --linux="$kernel" --initrd="$root/boot/tuxos.img" --cmdline="$1" --os-release="@$root/usr/lib/os-release" \

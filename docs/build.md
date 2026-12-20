@@ -29,3 +29,12 @@ Das Verzeichnis work/ota enthält Systemimage, Hashbaum, UKI, SHA256SUMS und des
 Der Hauptworkflow läuft montags um 04.15 UTC und auf manuellen Aufruf. Push-Builds können den am selben UTC-Tag gebauten, unveränderten mkosi-Verzeichnisbaum verwenden. Die Signierschlüssel entstehen erst danach. Ein frischer Clone ohne Cache ist der Referenzbuild. Die Pakete kommen aus dem rollenden Sid-Archiv. Mit dem Versionsstempel allein ist ein Image nicht bitgenau rekonstruierbar.
 
 Die Jobs für die Kirigami-Oberfläche, den signierten Transfer und die systemd-Erweiterung sind getrennt. Die VM muss die ISO aus demselben Build starten. Die Workflows besitzen nur Lesezugriff auf den Quellcode. Ein erfolgreiches CI-Artefakt ist noch keine Freigabe. Für grosse ISOs ist ein einzelnes Release-Asset nur unterhalb von 2 GiB geeignet. Bei Überschreitung bleibt eine Freigabe bis zur Bereitstellung eines geprüften Downloadziels gesperrt.
+
+## Dauerhafte TuxOS-Signierschlüssel
+
+Die einmalige Einrichtung auf dem eigenen Linux-Rechner ist in
+[ota/README.md](../ota/README.md) beschrieben. Ein expliziter manueller Build
+auf main mit `persistent_signing=true` verwendet die verifizierten,
+fest hinterlegten öffentlichen Fingerabdrücke und die separaten TuxOS-Schlüssel.
+Alle automatischen CI-Builds verwenden weiterhin kurzlebige Testschlüssel.
+Die signierte VM-Qualifikation veröffentlicht noch kein OTA.

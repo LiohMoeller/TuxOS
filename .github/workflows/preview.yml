@@ -1,6 +1,11 @@
 name: TuxOS Sid
 on:
   workflow_dispatch:
+    inputs:
+      persistent_signing:
+        description: 'Qualify with pinned TuxOS signing keys (VM test only, no publication)'
+        type: boolean
+        default: false
   pull_request:
   schedule:
     - cron: '15 4 * * 1'
@@ -33,11 +38,31 @@ jobs:
         with:
           path: cache/base.tar
           key: sid-${{ steps.day.outputs.utc }}-${{ hashFiles('mkosi.conf') }}
+      - name: Reject persistent signing outside the official main branch
+        if: inputs.persistent_signing == true && (github.repository != 'LiohMoeller/TuxOS' || github.ref != 'refs/heads/main' || github.event_name != 'workflow_dispatch')
+        run: exit 1
       - name: Build Debian Sid desktop
+        if: inputs.persistent_signing != true
         run: |
           df -h .
           if [ "$GITHUB_EVENT_NAME" = push ]; then mkdir -p cache; fi
           docker run --rm --privileged -e TUXOS_VM_TEST=1 -v "$PWD:/src" -w /src debian:sid bash scripts/build
+      - name: Build with dedicated TuxOS persistent signing keys (VM only)
+        if: inputs.persistent_signing == true && github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        env:
+          TUXOS_BUNDLE: ${{ secrets.TUXOS_OTA_SIGNING_V1 }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          test -s ota/signing.fingerprints || { echo 'Public TuxOS signing fingerprints are not pinned yet.' >&2; exit 1; }
+          test -n "$TUXOS_BUNDLE" || { echo 'Run ota/setup.sh on the owner workstation first.' >&2; exit 1; }
+          signing=$(mktemp "$RUNNER_TEMP/tuxos-signing.XXXXXXXX")
+          trap 'rm -f -- "$signing"' EXIT
+          printf '%s' "$TUXOS_BUNDLE" > "$signing"
+          unset TUXOS_BUNDLE
+          docker run --rm --privileged -e TUXOS_VM_TEST=1 -e TUXOS_SIGNING_MODE=persistent \
+            -v "$signing:/run/tuxos-signing:ro" -v "$PWD:/src" -w /src debian:sid bash scripts/build
       - uses: actions/cache/save@v5
         if: always() && github.event_name == 'push' && steps.base.outputs.cache-hit != 'true' && hashFiles('cache/base.tar') != ''
         with:

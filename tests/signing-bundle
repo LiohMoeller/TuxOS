@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+source ota/signing-bundle.sh
+tmp=$(mktemp -d /dev/shm/tuxos-sign-test.XXXXXXXX)
+trap 'for d in "$tmp"/gpg-*; do gpgconf --homedir "$d" --kill all >/dev/null 2>&1 || true; done; rm -rf "$tmp"' EXIT
+mkdir -m700 "$tmp"/{material,check,broken,gpg-generate,gpg-check,gpg-other,gpg-backup}
+GNUPGHOME="$tmp/gpg-generate" tuxos_generate_bundle "$tmp/material" "$tmp/bundle"
+tuxos_unpack_bundle "$tmp/bundle" "$tmp/check"
+GNUPGHOME="$tmp/gpg-check" tuxos_validate_bundle "$tmp/check" > "$tmp/pins"
+grep -Eq '^GPG_FINGERPRINT=[0-9A-F]{40}$' "$tmp/pins"
+grep -Eq '^IMAGE_CERT_SHA256=[0-9a-f]{64}$' "$tmp/pins"
+# The real setup prompts, but CI uses a disposable passphrase for this fixture.
+export GNUPGHOME="$tmp/gpg-backup"
+gpg --no-options --batch --pinentry-mode loopback --passphrase 'test-fixture-only' \
+    --no-symkey-cache --cipher-algo AES256 --symmetric -o "$tmp/encrypted" "$tmp/bundle"
+gpg --no-options --batch --pinentry-mode loopback --passphrase 'test-fixture-only' \
+    --no-symkey-cache --decrypt "$tmp/encrypted" | cmp - "$tmp/bundle"
+# Wrong private image key must be rejected.
+cp -a "$tmp/check/." "$tmp/broken/"
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$tmp/broken/image.key"
+# A subprocess is required: Bash disables errexit inside a conditional function.
+if GNUPGHOME="$tmp/gpg-other" bash -ec 'source ota/signing-bundle.sh; tuxos_validate_bundle "$1"' _ "$tmp/broken"; then
+    echo 'Accepted a mismatched image key' >&2; exit 1
+fi
+# Missing/extra archive entries must be rejected.
+tar -cf "$tmp/bad.tar" -C "$tmp/material" image.key image.crt ota.public
+if bash -ec 'source ota/signing-bundle.sh; tuxos_unpack_bundle "$1" "$2"' _ "$tmp/bad.tar" "$tmp/broken"; then
+    echo 'Accepted an incomplete bundle' >&2; exit 1
+fi
+echo 'Signing bundle crypto and rejection tests passed.'

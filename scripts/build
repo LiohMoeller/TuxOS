@@ -16,14 +16,25 @@ else
 fi
 chroot work/desktop dpkg-query -W plasma-login-manager plasma-desktop systemd-homed systemd-container
 du -sh work/desktop
-keys=$(mktemp -d /run/tuxos.XXXXXXXX)
+keys=$(mktemp -d /dev/shm/tuxos-build.XXXXXXXX)
 export keys
 export GNUPGHOME=$keys/gnupg
 mkdir -m700 "$GNUPGHOME"
-gpg --batch --passphrase '' --quick-gen-key "TuxOS QA $VERSION" ed25519 sign 1d
-gpg --export > work/update-key.gpg
-trap 'rm -rf "$keys"' EXIT
+trap 'gpgconf --homedir "$GNUPGHOME" --kill all >/dev/null 2>&1 || true; rm -rf -- "$keys"' EXIT
 mkdir -p dist
+case "${TUXOS_SIGNING_MODE:-qa}" in
+    qa)
+        # CI and local preview builds always get disposable signing keys.
+        gpg --batch --passphrase '' --quick-gen-key "TuxOS QA $VERSION" ed25519 sign 1d
+        gpg --export > work/update-key.gpg
+        openssl req -new -x509 -newkey rsa:3072 -nodes -days 3 -subj "/CN=TuxOS CI $VERSION/" -keyout "$keys/key" -out dist/test.pem
+        ;;
+    persistent)
+        # Explicitly requested VM qualification only; never a release by itself.
+        source ota/load.sh
+        ;;
+    *) echo 'Invalid TuxOS signing mode.' >&2; exit 1 ;;
+esac
 git -c safe.directory="$PWD" log -1 --format="%H %s" >dist/commit.txt
 git -c safe.directory="$PWD" log -20 --pretty=format:"%h %s" >dist/changes.txt
 python3 - "$VERSION" >dist/build.json <<'PYTHON'
@@ -32,7 +43,6 @@ print(json.dumps(dict(version=sys.argv[1],distribution="debian",suite="sid",arch
                        commit=open("dist/commit.txt").read().split()[0],
                        mkosi=subprocess.check_output(["mkosi","--version"],text=True).strip()),indent=2))
 PYTHON
-openssl req -new -x509 -newkey rsa:3072 -nodes -days 3 -subj "/CN=TuxOS CI $VERSION/" -keyout "$keys/key" -out dist/test.pem
 openssl x509 -in dist/test.pem -pubkey -noout > work/public.pem
 bash scripts/configure
 bash scripts/pack
