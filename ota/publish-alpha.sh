@@ -91,7 +91,7 @@ cp "$media/SHA256SUMS.sig" "$stage/ISO-SHA256SUMS.sig"
 if (( $(stat -c %s "$media/$iso") >= 2147483648 )); then
     split -b 1900M -d -a 2 "$media/$iso" "$stage/$iso.part"
     cat "$stage/$iso.part"* | cmp - "$media/$iso"
-    iso_note="The signed ISO is split because of GitHub's asset limit. Download all $iso.part* files and reassemble with: `cat $iso.part* > $iso`."
+    iso_note="The signed ISO is split because of GitHub's asset limit. Download all $iso.part* files and reassemble with: \`cat $iso.part* > $iso\`."
 else
     ln "$media/$iso" "$stage/$iso" || cp "$media/$iso" "$stage/$iso"
     iso_note="Download the signed $iso."
@@ -152,12 +152,17 @@ gh release edit "$tag" -R "github.com/$repo" --draft=false --prerelease
 # Check that the normal feed really serves the signed manifest, and that all
 # referenced full resources are reachable; compare public metadata bytewise.
 feed="https://github.com/$repo/releases/download/$tag"
-for name in SHA256SUMS SHA256SUMS.gpg; do
+for name in SHA256SUMS SHA256SUMS.gpg ISO-SHA256SUMS ISO-SHA256SUMS.sig; do
     curl --proto '=https' --proto-redir '=https' --retry 6 --retry-all-errors -fsSL "$feed/$name" -o "$tmp/public-$name"
     cmp "$tmp/public-$name" "$stage/$name"
 done
 gpgv --keyring "$keyring" "$tmp/public-SHA256SUMS.gpg" "$tmp/public-SHA256SUMS"
 for name in "tuxos_$version.usr.raw" "tuxos_$version.verity.raw" "tuxos_$version.efi"; do
     curl --proto '=https' --proto-redir '=https' --retry 6 --retry-all-errors -fsSLI "$feed/$name" >/dev/null
+done
+# Also check the actual public installer download, not an expiring CI artifact.
+for f in "$stage"/"$iso"*; do
+    [[ -f "$f" ]] || die 'ISO release asset missing'
+    curl --proto '=https' --proto-redir '=https' --retry 6 --retry-all-errors -fsSLI "$feed/${f##*/}" >/dev/null
 done
 echo "Published and verified: https://github.com/$repo/releases/tag/$tag"
