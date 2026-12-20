@@ -42,6 +42,10 @@ def main():
                     assert page.locator(".laptop-screen img").get_attribute("src") == "../" + WALLPAPER
                     assert d["warning"] in page.locator(".status").inner_text()
                     assert page.locator(".gallery img").count() == len(d["gallery"])
+                    assert page.locator("#installation img").count() == 8
+                    assert page.locator(".technical").count() == 1
+                    assert not page.locator(".technical").evaluate("el => el.open")
+                    page.locator(".technical summary").click()
                     assert [img.get_attribute("src") for img in page.locator(".gallery img").all()] == ["../" + path for path, _ in d["gallery"]]
                     assert page.locator(".brand img").get_attribute("src").endswith("branding/icons/256x256/tuxos.png")
                     support = page.locator("#support")

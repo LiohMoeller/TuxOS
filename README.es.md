@@ -8,47 +8,70 @@ Con TuxOS queremos llevar la libertad de Linux a tu ordenador. Combinamos **KDE 
 
 Quizá ya conozcas Tuxphone, nuestro sistema Linux para teléfonos inteligentes. TuxOS es su equivalente para ordenadores y comparte con él tanto sus bases técnicas como la aplicación Tuxupdate. Puedes disfrutar de TuxOS por sí solo, sin necesitar un teléfono, una cuenta en línea ni un servicio en la nube.
 
-## Ordenadores e imágenes
+## Descargar TuxOS
 
 | Plataforma | Estado |
 | --- | --- |
 | PC Intel y AMD (64 bits, UEFI) | En desarrollo |
-| QEMU (AMD64, UEFI) | Probado en máquina virtual |
+
+Cuando se apruebe la primera ISO, la encontrarás junto a sus sumas de comprobación en la [página de versiones](https://github.com/LiohMoeller/TuxOS/releases).
 
 > [!WARNING]
 > TuxOS está en una fase temprana de desarrollo. Aún no hay una ISO aprobada. El instalador solo acepta el disco virtual de prueba dedicado. **La instalación borra todo el disco de destino.** No uses todavía un ordenador de trabajo.
-
-[Compilaciones y pruebas](https://github.com/LiohMoeller/TuxOS/actions) · [Capturas QEMU de la compilación 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
-
-**ISO de prueba para QEMU (AMD64):** [Compilaciones CI actuales](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) · [Compilación 35 probada](https://github.com/LiohMoeller/TuxOS/actions/runs/50261124669). Elige una ejecución correcta de los últimos dos días y descarga `unqualified-ci-media` en «Artifacts» (requiere iniciar sesión en GitHub). El archivo contiene la ISO y los ficheros de verificación. Los artefactos caducan tras dos días. Solo para VM QEMU de prueba aisladas; ISO no aprobada.
-
-## Probar TuxOS en QEMU
-
-Nuestra VM de referencia utiliza UEFI, dos núcleos, 6 GiB de RAM y un SSD virtual vacío de 64 GiB. El tamaño mínimo depende de la imagen. Sigue la [guía de compilación](docs/build.md) para crear una imagen de prueba y verificar firmas y sumas SHA-256. Un certificado de prueba incluido no demuestra por sí solo la autenticidad.
-
-Arranca la VM con la ISO como unidad óptica y elige la opción de probar o instalar TuxOS. Los cambios de la sesión live se pierden al apagar.
 
 ## Instalar TuxOS con el instalador gráfico
 
 Cuando quieras instalar TuxOS, abre **Instalar TuxOS** desde el escritorio live. El instalador gráfico te acompañará paso a paso.
 
+Estas capturas originales proceden de la [compilación 104](https://github.com/LiohMoeller/TuxOS/actions/runs/50674920732), completada correctamente. La bienvenida está en español; las demás imágenes muestran el sistema de prueba en inglés. Los datos del disco y la cuenta son ejemplos.
+
 ### 1. Elegir el idioma
 
-Después de elegir tu idioma, la pantalla de bienvenida te presenta TuxOS y te guía por los siguientes pasos.
+Elige el idioma que prefieras. La pantalla de bienvenida te presenta TuxOS y te guía por los siguientes pasos.
 
-![Pantalla de bienvenida de TuxOS (compilación 32)](docs/screenshots/TuxOS-20261217213544-es.webp)
+![Elegir el idioma (Build 104)](docs/screenshots/installer-104/installer-es.png)
 
-### 2. Configurar teclado y región
+### 2. Configurar el teclado
 
-Elige la distribución del teclado que prefieras y prueba algunos caracteres especiales para comprobar que todo funciona como esperas. Después podrás seleccionar tu región y zona horaria.
+Elige la distribución de tu teclado físico y prueba letras, números y caracteres especiales.
 
-### 3. Elegir el disco y crear una cuenta
+![Configurar el teclado (Build 104)](docs/screenshots/installer-104/keyboard.png)
 
-Selecciona el SSD virtual vacío, crea tu cuenta, ponle un nombre al ordenador y elige una contraseña larga y única. Esa misma contraseña te permitirá desbloquear tu carpeta personal cifrada.
+### 3. Configurar la región y la hora
 
-### 4. Confirmar la instalación
+Selecciona tu región y zona horaria para que las fechas, los números y la hora se muestren correctamente.
 
-Tómate un momento para revisar el resumen, prestando especial atención al disco de destino. La instalación solo empezará cuando confirmes expresamente tu elección. Mantén el ordenador encendido durante el proceso y retira la ISO al reiniciar, una vez que haya terminado correctamente.
+![Configurar la región y la hora (Build 104)](docs/screenshots/installer-104/region.png)
+
+### 4. Elegir el disco de destino
+
+Para la versión de prueba actual, selecciona el SSD virtual vacío. Comprueba cuidadosamente el nombre y el tamaño del disco. **La instalación borra todos los datos del disco seleccionado.**
+
+![Elegir el disco de destino (Build 104)](docs/screenshots/installer-104/drive.png)
+
+### 5. Crear tu cuenta
+
+Introduce tu nombre, nombre de usuario y un nombre para el ordenador. Elige una contraseña larga y única para iniciar sesión y desbloquear tu carpeta personal cifrada con LUKS2.
+
+![Crear tu cuenta (Build 104)](docs/screenshots/installer-104/account.png)
+
+### 6. Revisar los ajustes
+
+Dedica un momento a revisar el resumen, prestando especial atención al disco de destino. Confirma expresamente que se puede borrar todo el disco antes de iniciar la instalación.
+
+![Revisar los ajustes (Build 104)](docs/screenshots/installer-104/review.png)
+
+### 7. Instalar TuxOS
+
+El instalador comprueba las firmas y configura el sistema. Mantén el ordenador encendido y no retires aún el medio de instalación.
+
+![Instalar TuxOS (Build 104)](docs/screenshots/installer-104/installation.png)
+
+### 8. Reiniciar
+
+Cuando la instalación termine correctamente, reinicia el ordenador y retira el medio de instalación. Podrás iniciar sesión con tu nueva cuenta.
+
+![Reiniciar (Build 104)](docs/screenshots/installer-104/complete.png)
 
 ## Primer inicio
 
@@ -81,3 +104,15 @@ Nos encantaría conocer tu experiencia con TuxOS. Si algo no funciona como esper
 Código original bajo [GPL-3.0-or-later](LICENSE). Consulta los [créditos](branding/CREDITS) de imágenes e iconos.
 
 Proyectos relacionados: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate)
+
+## Para desarrolladores y testers: probar TuxOS en QEMU
+
+[Compilaciones y pruebas](https://github.com/LiohMoeller/TuxOS/actions) · [Capturas QEMU de la compilación 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
+
+**ISO de prueba para QEMU (AMD64):** [Compilaciones CI actuales](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml). Elige una ejecución correcta de los últimos dos días y descarga `unqualified-ci-media` en «Artifacts» (requiere iniciar sesión en GitHub). El archivo contiene la ISO y los ficheros de verificación. Los artefactos caducan tras dos días. Solo para VM QEMU de prueba aisladas; ISO no aprobada.
+
+
+Nuestra VM de referencia utiliza UEFI, dos núcleos, 6 GiB de RAM y un SSD virtual vacío de 64 GiB. El tamaño mínimo depende de la imagen. Sigue la [guía de compilación](docs/build.md) para crear una imagen de prueba y verificar firmas y sumas SHA-256. Un certificado de prueba incluido no demuestra por sí solo la autenticidad.
+
+Arranca la VM con la ISO como unidad óptica y elige la opción de probar o instalar TuxOS. Los cambios de la sesión live se pierden al apagar.
+

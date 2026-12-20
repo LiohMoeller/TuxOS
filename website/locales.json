@@ -7,7 +7,7 @@
     "language": "Sprache",
     "source": "Quellcode",
     "status": "Entwicklungsstand",
-    "screens": "Echte Aufnahmen aus QEMU",
+    "screens": "TuxOS-Desktop und Systemverwaltung",
     "f1": "Unveränderliches Basissystem",
     "d1": "Das System bleibt von Anwendungen und persönlichen Dateien getrennt.",
     "f2": "KDE Plasma",
@@ -19,7 +19,7 @@
     "contribute": "Mitmachen",
     "related": "Weitere Projekte",
     "file": "README.md",
-    "evidence": "Originalaufnahmen aus QEMU.",
+    "evidence": "Originalaufnahmen aus früheren TuxOS-Builds.",
     "devices": "Computer",
     "cta": "Passt mein Computer?",
     "hero_intro": "TuxOS bringt die Freiheit von Debian auf deinen Computer. Mit KDE Plasma und einer unveränderlichen Systembasis verbindet es Offenheit, Sicherheit und Zuverlässigkeit.",
@@ -30,7 +30,8 @@
     "support_bank": "Per Banküberweisung",
     "support_holder": "Kontoinhaber",
     "support_taler": "Mit GNU Taler spenden",
-    "support_kde": "Auch KDE unterstützen"
+    "support_kde": "Auch KDE unterstützen",
+    "download": "Download"
   },
   "en": {
     "name": "English",
@@ -40,7 +41,7 @@
     "language": "Language",
     "source": "Source code",
     "status": "Development status",
-    "screens": "Real QEMU screenshots",
+    "screens": "TuxOS desktop and system tools",
     "f1": "Immutable base system",
     "d1": "The system stays separate from apps and personal files.",
     "f2": "KDE Plasma",
@@ -52,7 +53,7 @@
     "contribute": "Contribute",
     "related": "Related projects",
     "file": "README.en.md",
-    "evidence": "Original QEMU screenshots.",
+    "evidence": "Original screenshots from earlier TuxOS builds.",
     "devices": "Computers",
     "cta": "Will my computer work?",
     "hero_intro": "TuxOS brings the freedom of Debian to your computer. With KDE Plasma and an immutable system base, it combines openness, security and reliability.",
@@ -63,7 +64,8 @@
     "support_bank": "Bank transfer",
     "support_holder": "Account holder",
     "support_taler": "Donate with GNU Taler",
-    "support_kde": "Support KDE too"
+    "support_kde": "Support KDE too",
+    "download": "Download"
   },
   "fr": {
     "name": "Français",
@@ -73,7 +75,7 @@
     "language": "Langue",
     "source": "Code source",
     "status": "État du développement",
-    "screens": "Captures réelles de QEMU",
+    "screens": "Bureau et outils système TuxOS",
     "f1": "Système de base immuable",
     "d1": "Le système reste séparé des applications et des fichiers personnels.",
     "f2": "KDE Plasma",
@@ -85,7 +87,7 @@
     "contribute": "Participer",
     "related": "Projets associés",
     "file": "README.fr.md",
-    "evidence": "Captures originales de QEMU.",
+    "evidence": "Captures originales de versions antérieures de TuxOS.",
     "devices": "Ordinateurs",
     "cta": "Mon ordinateur est-il compatible ?",
     "hero_intro": "TuxOS apporte la liberté de Debian à votre ordinateur. Avec KDE Plasma et une base système immuable, il allie ouverture, sécurité et fiabilité.",
@@ -96,7 +98,8 @@
     "support_bank": "Par virement bancaire",
     "support_holder": "Titulaire du compte",
     "support_taler": "Faire un don via GNU Taler",
-    "support_kde": "Soutenir aussi KDE"
+    "support_kde": "Soutenir aussi KDE",
+    "download": "Télécharger"
   },
   "it": {
     "name": "Italiano",
@@ -106,7 +109,7 @@
     "language": "Lingua",
     "source": "Codice sorgente",
     "status": "Stato dello sviluppo",
-    "screens": "Schermate reali di QEMU",
+    "screens": "Desktop e strumenti di sistema TuxOS",
     "f1": "Sistema di base immutabile",
     "d1": "Il sistema rimane separato dalle applicazioni e dai file personali.",
     "f2": "KDE Plasma",
@@ -118,7 +121,7 @@
     "contribute": "Contribuisci",
     "related": "Progetti correlati",
     "file": "README.it.md",
-    "evidence": "Screenshot originali di QEMU.",
+    "evidence": "Schermate originali di build precedenti di TuxOS.",
     "devices": "Computer",
     "cta": "Il mio computer è compatibile?",
     "hero_intro": "TuxOS porta la libertà di Debian sul tuo computer. Con KDE Plasma e una base di sistema immutabile, unisce apertura, sicurezza e affidabilità.",
@@ -129,7 +132,8 @@
     "support_bank": "Bonifico bancario",
     "support_holder": "Intestatario del conto",
     "support_taler": "Dona con GNU Taler",
-    "support_kde": "Sostieni anche KDE"
+    "support_kde": "Sostieni anche KDE",
+    "download": "Scarica"
   },
   "es": {
     "name": "Español",
@@ -139,7 +143,7 @@
     "language": "Idioma",
     "source": "Código fuente",
     "status": "Estado del desarrollo",
-    "screens": "Capturas reales de QEMU",
+    "screens": "Escritorio y herramientas del sistema TuxOS",
     "f1": "Sistema base inmutable",
     "d1": "El sistema permanece separado de las aplicaciones y los archivos personales.",
     "f2": "KDE Plasma",
@@ -151,7 +155,7 @@
     "contribute": "Colaborar",
     "related": "Proyectos relacionados",
     "file": "README.es.md",
-    "evidence": "Capturas originales de QEMU.",
+    "evidence": "Capturas originales de compilaciones anteriores de TuxOS.",
     "devices": "Ordenadores",
     "cta": "¿Es compatible mi ordenador?",
     "hero_intro": "TuxOS lleva la libertad de Debian a tu ordenador. Con KDE Plasma y una base de sistema inmutable, combina apertura, seguridad y fiabilidad.",
@@ -162,7 +166,8 @@
     "support_bank": "Transferencia bancaria",
     "support_holder": "Titular de la cuenta",
     "support_taler": "Dona con GNU Taler",
-    "support_kde": "Apoya también a KDE"
+    "support_kde": "Apoya también a KDE",
+    "download": "Descargar"
   },
   "nl": {
     "name": "Nederlands",
@@ -172,7 +177,7 @@
     "language": "Taal",
     "source": "Broncode",
     "status": "Ontwikkelingsstatus",
-    "screens": "Echte QEMU-schermafbeeldingen",
+    "screens": "TuxOS-bureaublad en systeemhulpmiddelen",
     "f1": "Onveranderlijk basissysteem",
     "d1": "Het systeem blijft gescheiden van apps en persoonlijke bestanden.",
     "f2": "KDE Plasma",
@@ -184,7 +189,7 @@
     "contribute": "Bijdragen",
     "related": "Verwante projecten",
     "file": "README.nl.md",
-    "evidence": "Originele QEMU-schermafbeeldingen.",
+    "evidence": "Originele screenshots van eerdere TuxOS-builds.",
     "devices": "Computers",
     "cta": "Is mijn computer geschikt?",
     "hero_intro": "TuxOS brengt de vrijheid van Debian naar je computer. Met KDE Plasma en een onveranderlijke systeembasis combineert het openheid, veiligheid en betrouwbaarheid.",
@@ -195,7 +200,8 @@
     "support_bank": "Bankoverschrijving",
     "support_holder": "Rekeninghouder",
     "support_taler": "Doneer met GNU Taler",
-    "support_kde": "Steun ook KDE"
+    "support_kde": "Steun ook KDE",
+    "download": "Downloaden"
   },
   "pt": {
     "name": "Português",
@@ -205,7 +211,7 @@
     "language": "Idioma",
     "source": "Código-fonte",
     "status": "Estado do desenvolvimento",
-    "screens": "Capturas reais do QEMU",
+    "screens": "Área de trabalho e ferramentas do TuxOS",
     "f1": "Sistema base imutável",
     "d1": "O sistema fica separado dos aplicativos e arquivos pessoais.",
     "f2": "KDE Plasma",
@@ -217,7 +223,7 @@
     "contribute": "Contribuir",
     "related": "Projetos relacionados",
     "file": "README.pt-BR.md",
-    "evidence": "Capturas originais do QEMU.",
+    "evidence": "Capturas originais de builds anteriores do TuxOS.",
     "devices": "Computadores",
     "cta": "Meu computador é compatível?",
     "hero_intro": "O TuxOS leva a liberdade do Debian ao seu computador. Com KDE Plasma e uma base de sistema imutável, combina abertura, segurança e confiabilidade.",
@@ -228,7 +234,8 @@
     "support_bank": "Transferência bancária",
     "support_holder": "Titular da conta",
     "support_taler": "Doe via GNU Taler",
-    "support_kde": "Apoie também o KDE"
+    "support_kde": "Apoie também o KDE",
+    "download": "Baixar"
   },
   "ja": {
     "name": "日本語",
@@ -238,7 +245,7 @@
     "language": "言語",
     "source": "ソースコード",
     "status": "開発状況",
-    "screens": "QEMU の実際の画面",
+    "screens": "TuxOS のデスクトップとシステムツール",
     "f1": "変更不可のベースシステム",
     "d1": "システムはアプリや個人ファイルから分離されています。",
     "f2": "KDE Plasma",
@@ -250,7 +257,7 @@
     "contribute": "開発に参加",
     "related": "関連プロジェクト",
     "file": "README.ja.md",
-    "evidence": "QEMU のオリジナル画像。",
+    "evidence": "過去の TuxOS ビルドの実際の画面。",
     "devices": "コンピューター",
     "cta": "対応機種を確認",
     "hero_intro": "TuxOS は Debian の自由をあなたのコンピューターへ届けます。KDE Plasma と変更不可のシステム基盤により、オープン性、安全性、信頼性を兼ね備えています。",
@@ -261,6 +268,7 @@
     "support_bank": "銀行振込",
     "support_holder": "口座名義",
     "support_taler": "GNU Taler で寄付",
-    "support_kde": "KDE も支援する"
+    "support_kde": "KDE も支援する",
+    "download": "ダウンロード"
   }
 }

@@ -33,7 +33,7 @@ def render(markdown, prefix):
         return "](" + REPO + "/blob/main/" + target + ")"
     markdown = re.sub(r"\]\(([^)]+)\)", link, markdown)
     return subprocess.run(["pandoc", "--from=gfm", "--to=html5", "--wrap=none"],
-                          input=markdown, text=True, capture_output=True, check=True).stdout
+                          input=markdown, text=True, capture_output=True, check=True).stdout.replace("<img ", '<img loading="lazy" width="1280" height="800" ')
 
 def overview(lang):
     """Read the short visitor-facing introduction directly from the README."""
@@ -47,7 +47,8 @@ def overview(lang):
     status = " ".join(line.removeprefix("> ") for line in status.group(1).splitlines())
     status = re.sub(r"\*\*([^*]+)\*\*", r"\1", status)
     d["warning"] = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", status).strip()
-    d["gallery"] = [(path, caption) for caption, path in SCREENSHOT_LINK.findall(readme)]
+    d["images"] = [(path, caption) for caption, path in SCREENSHOT_LINK.findall(readme)]
+    d["gallery"] = [(path, caption) for path, caption in d["images"] if not path.startswith("docs/screenshots/installer-104/")]
     d["run"] = RUN_LINK.search(readme).group()
     assert len(d["gallery"]) >= 3 and d["warning"] and d["intro"] and d["tagline"]
     return d
@@ -75,14 +76,24 @@ def page(lang, prefix, auto=False):
     for path, caption in d["gallery"]:
         gallery += f'<figure><a href="{prefix}{path}"><img src="{prefix}{path}" alt="{esc(caption)}" width="1280" height="800" loading="lazy"></a><figcaption>{esc(caption)}</figcaption></figure>'
     details = ""
+    download = ""
+    technical = ""
     for i, part in enumerate(parts[1:]):
         heading, _, body = part.partition("\n")
         if i == 4:
             details += '<div id="technology"></div>'
-        # The gallery already displays all screenshot captures, so do not duplicate them.
-        body = re.sub(r"^!\[[^]]+\]\(docs/screenshots/[^)]+\)\s*$", "", body, flags=re.M)
+        # Keep installer screenshots next to their instructions; other images have a gallery.
+        body = re.sub(r"^!\[[^]]+\]\(docs/screenshots/(?!installer-104/)[^)]+\)\s*$", "", body, flags=re.M)
         body = re.sub(r"^> \[!WARNING\]\n(?:> [^\n]+(?:\n|$))+", "", body, flags=re.M)
-        details += f'<section class="prose" id="{ "installation" if i == 2 else f"detail-{i}" }"><h2>{esc(heading)}</h2>{render(body,prefix)}</section>' 
+        if i == len(parts[1:]) - 1:
+            # Detailed QEMU instructions are intentionally secondary for desktop users.
+            technical = f'<details class="prose technical" id="detail-{i}"><summary>{esc(heading)}</summary>{render(body,prefix)}</details>'
+        elif i == 0:
+            download = f'<section class="prose download" id="detail-0"><h2>{esc(heading)}</h2>{render(body,prefix)}</section>'
+        else:
+            section_id = "installation" if i == 1 else f"detail-{i}"
+            section_class = "prose installation" if i == 1 else "prose"
+            details += f'<section class="{section_class}" id="{section_id}"><h2>{esc(heading)}</h2>{render(body,prefix)}</section>'
     return f"""<!doctype html>
 <html lang="{lang}"{' data-auto-language="true"' if auto else ''}>
 <head>
@@ -101,7 +112,7 @@ def page(lang, prefix, auto=False):
 <header class="shell">
 <a class="brand" href="{prefix}{lang}/"><img src="{prefix}{ICON}" width="52" height="52" alt=""><span>TUXOS</span></a>
 <nav class="nav" aria-label="{esc(d['discover'])}">
-<a href="#detail-0">{esc(d['devices'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="#support">{esc(d['support'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
+<a href="#detail-0">{esc(d['download'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="#support">{esc(d['support'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
 <details class="languages"><summary>{esc(d['name'])}<span class="sr-only"> · {esc(d['language'])}</span></summary><div class="language-menu">{nav}</div></details>
 </header>
 <main>
@@ -110,15 +121,16 @@ def page(lang, prefix, auto=False):
 <p class="platform">Debian · KDE Plasma · Immutable</p>
 <h1 id="title"><span>{esc(first)}</span> <em>{esc(last)}</em></h1>
 <p class="intro">{esc(d['hero_intro'])}</p>
-<div class="actions"><a class="primary" href="#detail-0">{esc(d['cta'])}<span aria-hidden="true">→</span></a></div>
+<div class="actions"><a class="primary" href="#detail-0">{esc(d['download'])}<span aria-hidden="true">→</span></a></div>
 </div>
 <a class="cosmos" href="#screenshots" aria-label="{esc(d['screens'])}"><div class="laptop"><div class="laptop-screen"><img src="{prefix}{WALLPAPER}" alt="" width="3840" height="2160" fetchpriority="high"></div><div class="laptop-base" aria-hidden="true"></div></div></a>
 </section>
 <div class="shell">
-<section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p><a href="{d['run']}">{esc(d['results'])}</a> · <a href="{REPO}/blob/main/docs/validation.md">QEMU</a></section>
+<section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p></section>
+{download}
 <section id="discover" aria-label="{esc(d['discover'])}"><p class="overview">{esc(d['intro'])}</p><div class="features">{cards}</div></section>
 <section class="screens" id="screenshots"><div class="section-title"><h2>{esc(d['screens'])}</h2><p>{esc(d['evidence'])}</p></div><div class="gallery">{gallery}</div></section>
-<div class="documentation">{details}
+<div class="documentation">{details}</div>
 <section class="support prose" id="support" aria-labelledby="support-title">
 <h2 id="support-title">{esc(d['support'])}</h2>
 <p><strong>{esc(d['support_appeal'])}</strong> {esc(d['support_why'])}</p>
@@ -128,7 +140,7 @@ def page(lang, prefix, auto=False):
 <p>{esc(d['support_holder'])}: LIOH MÖLLER<br>IBAN: DE66 1001 1001 2629 7105 30<br>BIC: NTSBDEB1XXX</p></details>
 <p><a href="https://kde.org/donate/">{esc(d['support_kde'])} ↗</a></p>
 </section>
-</div>
+<div class="documentation">{technical}</div>
 </div>
 </main>
 <footer class="shell"><span>TUXOS · <a href="{REPO}/blob/main/LICENSE">GPL-3.0-or-later</a></span><a href="#technology">{esc(d['tech'])}</a><a href="{REPO}">GitHub</a><a href="{REPO}/blob/main/{d['file']}">README</a><a href="{REPO}/issues">{esc(d['contribute'])}</a></footer>
@@ -141,7 +153,7 @@ def build():
     OUT.mkdir()
     for asset in ["site.css", "site.js"]:
         shutil.copy2(ROOT / "website" / asset, OUT / asset)
-    for asset in {ICON, WALLPAPER, *(path for lang in LOCALES for path, _ in overview(lang)["gallery"])}:
+    for asset in {ICON, WALLPAPER, *(path for lang in LOCALES for path, _ in overview(lang)["images"])}:
         target = OUT / asset
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / asset, target)

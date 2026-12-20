@@ -68,7 +68,8 @@ footer span{margin-right:auto}
 @media(max-width:365px){.brand img{width:26px;height:26px}.brand{letter-spacing:0}.languages summary{font-size:11px;padding:8px}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.laptop{transition:none}}
 
-.support .actions{align-items:center;margin:22px 0;gap:16px;flex-wrap:wrap}
-.support details{padding:16px 20px;margin:0 0 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.support summary{cursor:pointer;color:var(--gold);font-weight:600;overflow-wrap:anywhere}
-.support details p{margin:14px 0 0;overflow-wrap:anywhere}
+
+.installation figure{margin:20px 0 32px;max-width:840px}.installation h3{margin-top:32px}.installation figure img{width:100%;height:auto}.download{max-width:900px;margin:0 auto 34px}.technical{margin:18px 0;background:#131c30;border:0;border-radius:16px;padding:20px;overflow-wrap:anywhere}.technical summary{cursor:pointer;font-weight:650}.technical[open]>summary{margin-bottom:18px;color:var(--gold)}
+.support .actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;margin:22px 0 16px}.support details{background:#131c30;padding:20px;border:0;border-radius:16px;margin:10px 0;overflow-wrap:anywhere}.support summary{font-weight:650;cursor:pointer;color:var(--text)}.support summary:hover,.support details[open]>summary{color:var(--gold)}.support details[open]>summary{margin-bottom:18px}.support details p,.support>p{max-width:75ch;font-size:16px;margin:16px 0;overflow-wrap:anywhere}@media(max-width:740px){.support details,.technical{padding:15px}}
+
+.support{margin:48px 0 25px}.support details{max-width:900px}.support>p{max-width:75ch}

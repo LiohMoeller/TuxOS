@@ -8,47 +8,70 @@ Met TuxOS willen we de vrijheid van Linux naar je computer brengen. We combinere
 
 Misschien ken je Tuxphone al, ons Linux-systeem voor smartphones. TuxOS is de desktopvariant en deelt zowel de technische grondslag als de Tuxupdate-app met Tuxphone. Je kunt TuxOS zelfstandig gebruiken, zonder smartphone, online account of clouddienst.
 
-## Computers en images
+## TuxOS downloaden
 
 | Platform | Status |
 | --- | --- |
 | Intel- en AMD-pc’s (64 bit, UEFI) | In ontwikkeling |
-| QEMU (AMD64, UEFI) | Getest in een VM |
+
+Zodra de eerste ISO is goedgekeurd, vind je deze samen met de controlesommen op de [releasepagina](https://github.com/LiohMoeller/TuxOS/releases).
 
 > [!WARNING]
 > TuxOS is in een vroege ontwikkelingsfase. Er is nog geen goedgekeurde ISO. Het installatieprogramma accepteert alleen de speciale virtuele testschijf. **De installatie wist de volledige doelschijf.** Gebruik nog geen werkcomputer.
-
-[Builds en testresultaten](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-schermafbeeldingen van build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
-
-**Test-ISO voor QEMU (AMD64):** [Actuele CI-builds](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) · [Geteste build 35](https://github.com/LiohMoeller/TuxOS/actions/runs/50261124669). Kies een geslaagde run van maximaal twee dagen oud en download `unqualified-ci-media` onder ‘Artifacts’ (GitHub-aanmelding vereist). Het archief bevat de ISO en controlebestanden. Artefacten verlopen na twee dagen. Uitsluitend voor geïsoleerde QEMU-test-VM’s; geen goedgekeurde ISO.
-
-## TuxOS uitproberen in QEMU
-
-Onze test-VM gebruikt UEFI, twee CPU-kernen, 6 GiB RAM en een lege virtuele SSD van 64 GiB. De minimale schijfgrootte hangt af van het image. Volg de [bouwhandleiding](docs/build.md) om een testimage te maken en handtekeningen en SHA-256-controlesommen te controleren. Een meegeleverd testcertificaat alleen bewijst geen authenticiteit.
-
-Start de VM met de ISO als optisch station en kies de optie om TuxOS uit te proberen of te installeren. Wijzigingen in de livesessie verdwijnen bij afsluiten.
 
 ## TuxOS installeren met het grafische installatieprogramma
 
 Als je TuxOS wilt installeren, open je **TuxOS installeren** op het livebureaublad. Het grafische installatieprogramma begeleidt je stap voor stap.
 
-### 1. Taal kiezen
+Deze originele schermafbeeldingen komen uit de geslaagde [build 104](https://github.com/LiohMoeller/TuxOS/actions/runs/50674920732). Het welkomstscherm is Nederlands; de volgende stappen tonen het Engelstalige testsysteem. De schijf- en accountgegevens zijn voorbeelden.
 
-Na het kiezen van je taal stelt het welkomstscherm TuxOS aan je voor en helpt het je bij de volgende stappen.
+### 1. Kies je taal
 
-![Welkomstscherm van TuxOS (build 32)](docs/screenshots/TuxOS-20261217213544-nl.webp)
+Kies je voorkeurstaal. Het welkomstscherm stelt TuxOS aan je voor en begeleidt je bij de volgende stappen.
 
-### 2. Toetsenbord en regio instellen
+![Kies je taal (Build 104)](docs/screenshots/installer-104/installer-nl.png)
 
-Kies de gewenste toetsenbordindeling en probeer enkele speciale tekens te typen om te controleren of alles naar wens werkt. Daarna kun je je regio en tijdzone instellen.
+### 2. Stel je toetsenbord in
 
-### 3. Schijf kiezen en account maken
+Kies de indeling van je fysieke toetsenbord en test letters, cijfers en speciale tekens in het invoerveld.
 
-Selecteer de lege virtuele SSD en maak daarna je account aan, geef je computer een naam en kies een lang, uniek wachtwoord. Met datzelfde wachtwoord ontgrendel je later ook je versleutelde persoonlijke map.
+![Stel je toetsenbord in (Build 104)](docs/screenshots/installer-104/keyboard.png)
 
-### 4. Installatie bevestigen
+### 3. Stel regio en tijd in
 
-Neem even de tijd om de samenvatting te controleren en let vooral op de geselecteerde doelschijf. De installatie begint pas nadat je je keuzes uitdrukkelijk hebt bevestigd. Laat je computer tijdens de installatie aanstaan en verwijder de ISO bij het herstarten nadat de installatie succesvol is voltooid.
+Kies je regio en tijdzone, zodat datums, getallen en tijden juist worden weergegeven.
+
+![Stel regio en tijd in (Build 104)](docs/screenshots/installer-104/region.png)
+
+### 4. Selecteer de doelschijf
+
+Kies voor de huidige testversie de lege virtuele SSD. Controleer de naam en grootte van de schijf. **De installatie wist alle gegevens op de gekozen schijf.**
+
+![Selecteer de doelschijf (Build 104)](docs/screenshots/installer-104/drive.png)
+
+### 5. Maak je account aan
+
+Vul je naam, gebruikersnaam en computernaam in. Kies een lang, uniek wachtwoord waarmee je je aanmeldt en je met LUKS2 versleutelde persoonlijke map ontgrendelt.
+
+![Maak je account aan (Build 104)](docs/screenshots/installer-104/account.png)
+
+### 6. Controleer de instellingen
+
+Neem even de tijd om de samenvatting te lezen en let vooral op de doelschijf. Bevestig uitdrukkelijk dat de hele schijf mag worden gewist voordat je de installatie start.
+
+![Controleer de instellingen (Build 104)](docs/screenshots/installer-104/review.png)
+
+### 7. Installeer TuxOS
+
+Het installatieprogramma controleert handtekeningen en stelt het systeem in. Laat de computer aanstaan en verwijder het installatiemedium nog niet.
+
+![Installeer TuxOS (Build 104)](docs/screenshots/installer-104/installation.png)
+
+### 8. Herstart
+
+Wanneer de installatie succesvol is voltooid, herstart je de computer en verwijder je het installatiemedium. Daarna kun je je aanmelden met je nieuwe account.
+
+![Herstart (Build 104)](docs/screenshots/installer-104/complete.png)
 
 ## Eerste start
 
@@ -81,3 +104,15 @@ We horen graag hoe je TuxOS ervaart. Werkt iets niet zoals verwacht, dan kun je 
 Eigen code onder [GPL-3.0-or-later](LICENSE). Zie [beeldcredits](branding/CREDITS) voor afbeeldingen en pictogrammen.
 
 Verwante projecten: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate)
+
+## Voor ontwikkelaars en testers: TuxOS uitproberen in QEMU
+
+[Builds en testresultaten](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-schermafbeeldingen van build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
+
+**Test-ISO voor QEMU (AMD64):** [Actuele CI-builds](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml). Kies een geslaagde run van maximaal twee dagen oud en download `unqualified-ci-media` onder ‘Artifacts’ (GitHub-aanmelding vereist). Het archief bevat de ISO en controlebestanden. Artefacten verlopen na twee dagen. Uitsluitend voor geïsoleerde QEMU-test-VM’s; geen goedgekeurde ISO.
+
+
+Onze test-VM gebruikt UEFI, twee CPU-kernen, 6 GiB RAM en een lege virtuele SSD van 64 GiB. De minimale schijfgrootte hangt af van het image. Volg de [bouwhandleiding](docs/build.md) om een testimage te maken en handtekeningen en SHA-256-controlesommen te controleren. Een meegeleverd testcertificaat alleen bewijst geen authenticiteit.
+
+Start de VM met de ISO als optisch station en kies de optie om TuxOS uit te proberen of te installeren. Wijzigingen in de livesessie verdwijnen bij afsluiten.
+

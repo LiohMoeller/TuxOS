@@ -8,49 +8,70 @@ Mit TuxOS möchten wir dir die Freiheit von Linux auf deinen Computer bringen. D
 
 Vielleicht kennst du bereits Tuxphone, unser Linux-System für Smartphones. TuxOS ist das Gegenstück für deinen Computer und teilt mit Tuxphone sowohl die technische Grundlage als auch das Updateprogramm Tuxupdate. Dabei bleibt dein Computer ganz für sich nutzbar: Du brauchst weder ein Smartphone noch ein Onlinekonto oder einen Cloud-Dienst.
 
-## Computer und Images
+## TuxOS herunterladen
 
 | Plattform | Stand |
 | --- | --- |
 | Intel- und AMD-PCs (64 Bit, UEFI) | In Entwicklung |
-| QEMU (AMD64, UEFI) | In der VM getestet |
+
+Sobald die erste ISO freigegeben ist, findest du sie zusammen mit den Prüfsummen auf der [Release-Seite](https://github.com/LiohMoeller/TuxOS/releases).
 
 > [!WARNING]
 > TuxOS befindet sich in einer frühen Entwicklungsphase. Es gibt noch keine freigegebene ISO. Der Installer akzeptiert derzeit nur die eigens dafür eingerichtete virtuelle Testplatte. **Bei der Installation wird das gesamte Ziellaufwerk gelöscht.** Verwende noch keinen Arbeitsrechner.
-
-[Builds und Testresultate](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-Aufnahmen aus Build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
-
-**Test-ISO für QEMU (AMD64):** [Aktuelle CI-Builds](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) · [Geprüfter Build 35](https://github.com/LiohMoeller/TuxOS/actions/runs/50261124669). Wähle einen erfolgreichen, höchstens zwei Tage alten Lauf und lade unter „Artifacts“ das Archiv `unqualified-ci-media` herunter (GitHub-Anmeldung erforderlich). Es enthält die ISO und die Prüfdateien. Die Artefakte verfallen nach zwei Tagen. Nur für isolierte QEMU-Test-VMs; keine freigegebene ISO.
-
-## TuxOS in QEMU ausprobieren
-
-Du kannst den Desktop und den grafischen Installer in einer virtuellen Maschine ausprobieren. Für unsere Tests verwenden wir einen virtuellen AMD64-Rechner mit UEFI, zwei CPU-Kernen, 6 GiB RAM und einer leeren virtuellen SSD mit 64 GiB. Die tatsächliche Mindestgrösse hängt vom Image ab.
-
-Die [Bauanleitung](docs/build.md) erklärt, wie du ein Testimage erstellst und Signaturen sowie SHA-256-Prüfsummen überprüfst. Ein mitgeliefertes Testzertifikat allein belegt keine Herkunft.
-
-Starte die virtuelle Maschine mit der ISO als optischem Laufwerk. Wähle **TuxOS ausprobieren oder installieren**. Änderungen am Live-System gehen beim Ausschalten verloren.
 
 ## TuxOS mit dem grafischen Installer installieren
 
 Wenn du TuxOS installieren möchtest, öffne auf dem Live-Desktop die Anwendung **TuxOS installieren**. Der grafische Assistent begleitet dich Schritt für Schritt durch die Einrichtung.
 
+Die folgenden Originalaufnahmen stammen aus dem erfolgreichen [Build 104](https://github.com/LiohMoeller/TuxOS/actions/runs/50674920732). Die Startseite ist auf Deutsch, die weiteren Schritte zeigen das englische Testsystem. Die Angaben zu Laufwerk und Benutzerkonto sind Beispiele.
+
 ### 1. Sprache wählen
 
-Nachdem du deine Sprache ausgewählt hast, stellt dir der Assistent TuxOS vor und begleitet dich durch die weiteren Schritte.
+Wähle deine Sprache. Auf der Willkommensseite stellt dir der Assistent TuxOS vor und führt dich durch die weiteren Schritte.
 
-![Willkommensseite des TuxOS-Installers (Build 32)](docs/screenshots/TuxOS-20261217213544-de.webp)
+![Sprache wählen (Build 104)](docs/screenshots/installer-104/installer-de.png)
 
-### 2. Tastatur und Region einrichten
+### 2. Tastatur einrichten
 
-Wähle zunächst deine Tastaturbelegung. Im Eingabefeld kannst du ausprobieren, ob auch Sonderzeichen wie erwartet funktionieren. Anschliessend stellst du deine Region und Zeitzone ein. Für die Schweiz stehen deutsche und französische Tastaturbelegungen sowie die entsprechenden Regionen bereit.
+Wähle die Belegung deiner physischen Tastatur und prüfe im Eingabefeld, ob Buchstaben, Zahlen und Sonderzeichen wie erwartet funktionieren.
 
-### 3. Laufwerk und Benutzerkonto wählen
+![Tastatur einrichten (Build 104)](docs/screenshots/installer-104/keyboard.png)
 
-Für die Installation wählst du die leere virtuelle SSD aus. Anschliessend erstellst du dein Benutzerkonto, gibst deinem Computer einen Namen und legst ein langes, einzigartiges Passwort fest. Mit diesem Passwort entsperrst du später auch dein verschlüsseltes Home-Verzeichnis.
+### 3. Region und Zeit einstellen
 
-### 4. Installation bestätigen
+Wähle die passende Region und Zeitzone, damit Datum, Zahlen und Uhrzeit richtig angezeigt werden. Für die Schweiz kannst du zum Beispiel die passende deutsche oder französische Region wählen.
 
-Nimm dir einen Moment Zeit, um die Zusammenfassung zu prüfen, und achte besonders darauf, dass du das richtige Ziellaufwerk ausgewählt hast. Erst wenn du ausdrücklich zustimmst, beginnt die Installation. Lass deinen Computer währenddessen eingeschaltet und entferne die ISO beim Neustart, sobald die Installation erfolgreich abgeschlossen ist.
+![Region und Zeit einstellen (Build 104)](docs/screenshots/installer-104/region.png)
+
+### 4. Ziellaufwerk auswählen
+
+Wähle für die aktuelle Testversion die leere virtuelle SSD. Prüfe besonders sorgfältig die Laufwerksbezeichnung und die Grösse. **Die Installation löscht sämtliche Daten auf dem gewählten Laufwerk.**
+
+![Ziellaufwerk auswählen (Build 104)](docs/screenshots/installer-104/drive.png)
+
+### 5. Dein Benutzerkonto erstellen
+
+Gib deinen Namen, Benutzernamen und einen Namen für den Computer ein. Wähle ein langes, einzigartiges Passwort, mit dem du dich später anmeldest und gleichzeitig dein LUKS2-verschlüsseltes Home-Verzeichnis entsperrst.
+
+![Dein Benutzerkonto erstellen (Build 104)](docs/screenshots/installer-104/account.png)
+
+### 6. Alles überprüfen
+
+Nimm dir Zeit, die Zusammenfassung zu lesen. Kontrolliere insbesondere das Ziellaufwerk und bestätige ausdrücklich, dass es vollständig gelöscht werden darf. Erst danach startet die Installation.
+
+![Alles überprüfen (Build 104)](docs/screenshots/installer-104/review.png)
+
+### 7. TuxOS installieren
+
+Der Assistent prüft die Signaturen und richtet das System ein. Lass den Computer eingeschaltet und entferne das Installationsmedium noch nicht.
+
+![TuxOS installieren (Build 104)](docs/screenshots/installer-104/installation.png)
+
+### 8. Neu starten
+
+Sobald die Installation erfolgreich abgeschlossen ist, starte den Computer neu und entferne das Installationsmedium. Danach kannst du dich mit deinem neuen Benutzerkonto anmelden.
+
+![Neu starten (Build 104)](docs/screenshots/installer-104/complete.png)
 
 ## Erster Start
 
@@ -83,3 +104,17 @@ Weitere Informationen: [Architektur](docs/architecture.md) · [Sicherheit](docs/
 Der eigene Code steht unter [GPL-3.0-or-later](LICENSE). Die [Bildnachweise](branding/CREDITS) nennen die Herkunft und Lizenzen des Weltraum-Artworks und der Icons.
 
 Weitere Projekte: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate)
+
+## Für Entwickler und Tester: TuxOS in QEMU ausprobieren
+
+[Builds und Testresultate](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-Aufnahmen aus Build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
+
+**Test-ISO für QEMU (AMD64):** [Aktuelle CI-Builds](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml). Wähle einen erfolgreichen, höchstens zwei Tage alten Lauf und lade unter „Artifacts“ das Archiv `unqualified-ci-media` herunter (GitHub-Anmeldung erforderlich). Es enthält die ISO und die Prüfdateien. Die Artefakte verfallen nach zwei Tagen. Nur für isolierte QEMU-Test-VMs; keine freigegebene ISO.
+
+
+Du kannst den Desktop und den grafischen Installer in einer virtuellen Maschine ausprobieren. Für unsere Tests verwenden wir einen virtuellen AMD64-Rechner mit UEFI, zwei CPU-Kernen, 6 GiB RAM und einer leeren virtuellen SSD mit 64 GiB. Die tatsächliche Mindestgrösse hängt vom Image ab.
+
+Die [Bauanleitung](docs/build.md) erklärt, wie du ein Testimage erstellst und Signaturen sowie SHA-256-Prüfsummen überprüfst. Ein mitgeliefertes Testzertifikat allein belegt keine Herkunft.
+
+Starte die virtuelle Maschine mit der ISO als optischem Laufwerk. Wähle **TuxOS ausprobieren oder installieren**. Änderungen am Live-System gehen beim Ausschalten verloren.
+

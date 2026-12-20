@@ -8,47 +8,70 @@ TuxOS で、Linux の自由をあなたのコンピューターに届けたい�
 
 スマートフォン向け Linux システムの Tuxphone をご存じかもしれません。TuxOS はそのデスクトップ向けプロジェクトで、技術基盤とアップデートアプリ Tuxupdate を共有しています。スマートフォンやオンラインアカウント、クラウドサービスを用意する必要はなく、TuxOS 単体で利用できます。
 
-## コンピューターとイメージ
+## TuxOS をダウンロード
 
 | プラットフォーム | 開発状況 |
 | --- | --- |
 | Intel / AMD PC（64 ビット、UEFI） | 開発中 |
-| QEMU（AMD64、UEFI） | 仮想マシンでテスト済み |
+
+最初の ISO が承認され次第、チェックサムとともに [リリースページ](https://github.com/LiohMoeller/TuxOS/releases) で公開されます。
 
 > [!WARNING]
 > TuxOS は初期開発段階です。承認済みの ISO はまだありません。インストーラーは専用の仮想テストディスクのみを受け付けます。**インストールすると対象ディスクの全データが消去されます。** まだ業務用 PC では使用しないでください。
-
-[ビルドとテスト結果](https://github.com/LiohMoeller/TuxOS/actions) · [ビルド 32 の QEMU 画像](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
-
-**QEMU（AMD64）用テスト ISO：** [最新の CI ビルド](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) · [テスト済みビルド 35](https://github.com/LiohMoeller/TuxOS/actions/runs/50261124669)。2 日以内に成功した実行を選び、「Artifacts」から `unqualified-ci-media` をダウンロードしてください（GitHub へのログインが必要です）。アーカイブには ISO と検証用ファイルが入っています。成果物の有効期限は 2 日間です。隔離された QEMU テスト用 VM 専用であり、承認済みの ISO ではありません。
-
-## QEMU で TuxOS を試す
-
-テスト用 VM は UEFI、2 CPU コア、6 GiB RAM、空の 64 GiB 仮想 SSD を使用します。必要な最小容量はイメージによって異なります。[ビルドガイド](docs/build.md) に従ってテストイメージを作成し、署名と SHA-256 チェックサムを検証してください。同梱のテスト証明書だけでは真正性を確認できません。
-
-ISO を仮想光学ドライブに接続して起動し、TuxOS を試す、またはインストールする項目を選択します。ライブ環境の変更はシャットダウン時に失われます。
 
 ## グラフィカルインストーラーで TuxOS をインストール
 
 インストールする準備ができたら、ライブデスクトップから **TuxOS をインストール** を開いてください。グラフィカルインストーラーが各手順を案内します。
 
+以下は正常に完了した [ビルド 104](https://github.com/LiohMoeller/TuxOS/actions/runs/50674920732) の実際の画面です。ようこそ画面は日本語、続く手順は英語のテストシステムを示しています。ディスクとアカウントの情報は例です。
+
 ### 1. 言語を選ぶ
 
-言語を選ぶと、ようこそ画面で TuxOS の特徴が紹介され、その後のインストール手順へ進むことができます。
+お好みの言語を選んでください。ようこそ画面では TuxOS の特徴が紹介され、次の手順へ進めます。
 
-![TuxOS インストーラーのようこそ画面（ビルド 32）](docs/screenshots/TuxOS-20261217213544-ja.webp)
+![言語を選ぶ (Build 104)](docs/screenshots/installer-104/installer-ja.png)
 
-### 2. キーボードと地域を設定
+### 2. キーボードを設定する
 
-お好みのキーボード配列を選び、特殊文字をいくつか入力して、期待どおりに使えることを確認してください。その後、地域とタイムゾーンを設定します。
+物理キーボードの配列を選択し、入力欄で文字、数字、特殊文字が正しく入力できるか確認してください。
 
-### 3. ディスクを選びアカウントを作成
+![キーボードを設定する (Build 104)](docs/screenshots/installer-104/keyboard.png)
 
-空の仮想 SSD を選択し、アカウントを作成してコンピューターの名前を決め、長く固有のパスワードを設定してください。このパスワードは、暗号化されたホームディレクトリのロック解除にも使います。
+### 3. 地域と時刻を設定する
 
-### 4. インストールを確認
+日付、数字、時刻が正しく表示されるように、地域とタイムゾーンを選択します。
 
-設定の概要を確認し、特にインストール先のディスクが正しいことを確かめてください。明示的に承認してからインストールが始まります。作業中は電源を入れたままにし、正常に完了した後の再起動時に ISO を取り外してください。
+![地域と時刻を設定する (Build 104)](docs/screenshots/installer-104/region.png)
+
+### 4. インストール先のドライブを選ぶ
+
+現在のテスト版では、空の仮想 SSD を選択してください。ドライブ名と容量を慎重に確認します。**インストールすると選択したドライブの全データが消去されます。**
+
+![インストール先のドライブを選ぶ (Build 104)](docs/screenshots/installer-104/drive.png)
+
+### 5. アカウントを作成する
+
+名前、ユーザー名、コンピューター名を入力し、長く固有のパスワードを設定してください。ログインと LUKS2 で暗号化されたホームディレクトリのロック解除に使います。
+
+![アカウントを作成する (Build 104)](docs/screenshots/installer-104/account.png)
+
+### 6. 設定を確認する
+
+概要を確認し、特にインストール先のドライブに注意してください。ドライブ全体の消去を明示的に承認してからインストールを開始します。
+
+![設定を確認する (Build 104)](docs/screenshots/installer-104/review.png)
+
+### 7. TuxOS をインストールする
+
+インストーラーが署名を確認し、システムを設定します。電源を入れたままにし、インストールメディアはまだ取り外さないでください。
+
+![TuxOS をインストールする (Build 104)](docs/screenshots/installer-104/installation.png)
+
+### 8. 再起動する
+
+インストールが正常に完了したら、コンピューターを再起動し、インストールメディアを取り外してください。新しいアカウントでログインできます。
+
+![再起動する (Build 104)](docs/screenshots/installer-104/complete.png)
 
 ## 初回起動
 
@@ -81,3 +104,15 @@ TuxOS をお試しいただき、ご感想をお聞かせいただけるとう�
 独自コードは [GPL-3.0-or-later](LICENSE) です。画像やアイコンのライセンスは [クレジット](branding/CREDITS) を参照してください。
 
 関連プロジェクト: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate)
+
+## 開発者・テスター向け：QEMU で TuxOS を試す
+
+[ビルドとテスト結果](https://github.com/LiohMoeller/TuxOS/actions) · [ビルド 32 の QEMU 画像](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
+
+**QEMU（AMD64）用テスト ISO：** [最新の CI ビルド](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml)。2 日以内に成功した実行を選び、「Artifacts」から `unqualified-ci-media` をダウンロードしてください（GitHub へのログインが必要です）。アーカイブには ISO と検証用ファイルが入っています。成果物の有効期限は 2 日間です。隔離された QEMU テスト用 VM 専用であり、承認済みの ISO ではありません。
+
+
+テスト用 VM は UEFI、2 CPU コア、6 GiB RAM、空の 64 GiB 仮想 SSD を使用します。必要な最小容量はイメージによって異なります。[ビルドガイド](docs/build.md) に従ってテストイメージを作成し、署名と SHA-256 チェックサムを検証してください。同梱のテスト証明書だけでは真正性を確認できません。
+
+ISO を仮想光学ドライブに接続して起動し、TuxOS を試す、またはインストールする項目を選択します。ライブ環境の変更はシャットダウン時に失われます。
+
