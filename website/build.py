@@ -50,7 +50,7 @@ def overview(lang):
     status = re.sub(r"\*\*([^*]+)\*\*", r"\1", status)
     d["warning"] = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", status).strip()
     d["images"] = [(path, caption) for caption, path in SCREENSHOT_LINK.findall(readme)]
-    d["gallery"] = [(path, caption) for path, caption in d["images"] if not path.startswith("docs/screenshots/installer-104/")]
+    d["gallery"] = [(path, caption) for path, caption in d["images"] if not path.startswith("docs/screenshots/installer-")]
     d["run"] = RUN_LINK.search(readme).group()
     assert len(d["gallery"]) >= 3 and d["warning"] and d["intro"] and d["tagline"]
     return d
@@ -85,7 +85,7 @@ def page(lang, prefix, auto=False):
         if i == 4:
             details += '<div id="technology"></div>'
         # Keep installer screenshots next to their instructions; other images have a gallery.
-        body = re.sub(r"^!\[[^]]+\]\(docs/screenshots/(?!installer-104/)[^)]+\)\s*$", "", body, flags=re.M)
+        body = re.sub(r"^!\[[^]]+\]\(docs/screenshots/(?!installer-)[^)]+\)\s*$", "", body, flags=re.M)
         body = re.sub(r"^> \[!WARNING\]\n(?:> [^\n]+(?:\n|$))+", "", body, flags=re.M)
         if i == len(parts[1:]) - 1:
             # Detailed QEMU instructions are intentionally secondary for desktop users.

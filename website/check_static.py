@@ -4,6 +4,7 @@ from pathlib import Path
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, unquote
 import json
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "_site"
@@ -38,7 +39,6 @@ for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") f
     assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title"} <= doc.ids
     assert {"#support", "https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS", "taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate", "https://kde.org/donate/"} <= set(doc.links)
     assert len(doc.images) >= 13
-    assert len([src for src in doc.images if "docs/screenshots/installer-104/" in src]) == 8
     for url in doc.links:
         ref = urlsplit(url)
         if ref.scheme:
@@ -55,6 +55,10 @@ for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") f
         original = ROOT / asset.relative_to(OUT)
         assert asset.read_bytes() == original.read_bytes(), asset
     readme = (ROOT / LOCALES[locale]["file"]).read_text()
+    expected = re.findall(r"!\[[^\]]*\]\((docs/screenshots/installer-[^)]+)\)", readme)
+    actual = [(page.parent / src).resolve().relative_to(OUT).as_posix()
+              for src in doc.images if "docs/screenshots/installer-" in src]
+    assert expected and actual == expected, (locale, expected, actual)
     for other in LOCALES.values():
         if other["file"] != LOCALES[locale]["file"]:
             assert f"]({other['file']})" in readme
