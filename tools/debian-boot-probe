@@ -59,13 +59,14 @@ if test -f /efivarfs.ko; then busybox insmod /efivarfs.ko; fi
 mount -t efivarfs efivarfs /sys/firmware/efi/efivars
 cd /sys/firmware/efi/efivars
 flag() {
-    od -An -tu1 -j4 -N1 "$1-8be4df61-93ca-11d2-aa0d-00e098032b8c" | tr -d ' '
+    cat "$1-8be4df61-93ca-11d2-aa0d-00e098032b8c" | od -An -tu1 -j4 -N1 | tr -d ' '
 }
 test "$(flag SecureBoot)" = 1
 test "$(flag SetupMode)" = 0
 test -e LoaderInfo-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
 tr -d '\000' <LoaderInfo-* | grep -q '^systemd-boot'
 grep -qw "probe=$(cat /variant)" /proc/cmdline
+set +x
 echo "DEBIAN_BOOT_OK secure=1 setup=0 variant=$(cat /variant)"
 poweroff -f
 INIT
@@ -94,6 +95,8 @@ EOF
         -drive if=pflash,format=raw,file=vars.fd \
         -drive if=virtio,format=raw,file=esp.img -display none -nic none -no-reboot \
         -serial stdio | tee "$variant.log"
+    grep -Fq "secureboot: Secure boot enabled" "$variant.log"
+    grep -Fq "Kernel is locked down from EFI Secure Boot" "$variant.log"
     grep -Fq "DEBIAN_BOOT_OK secure=1 setup=0 variant=$variant" "$variant.log"
 done
 echo 'Both unsigned initramfs and command line variants ran. This is NOT release qualification.'
