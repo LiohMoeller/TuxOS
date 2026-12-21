@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+repo=LiohMoeller/TuxOS
+[[ $GITHUB_REPOSITORY == "$repo" && $GITHUB_REF == refs/heads/release/verified-iso ]]
+iso=$(tools/verify-media dist "$FP" | tail -1)
+[[ $iso =~ ^TuxOS-([0-9]{14})\.iso$ ]]
+v=${BASH_REMATCH[1]}
+tag=iso-amd64-$v
+[[ $(cut -d' ' -f1 dist/commit.txt) == "$GITHUB_SHA" ]]
+[[ $(stat -c%s "dist/$iso") -lt 2147483648 ]]
+assets=("dist/$iso" dist/{SHA256SUMS,SHA256SUMS.sig,test.pem,build.json,changes.txt,commit.txt,packages.tsv,update.fingerprint})
+gh api "repos/$repo/git/matching-refs/tags/$tag" --jq '.[].ref' > tags
+if grep -Fxq "refs/tags/$tag" tags; then exit 1; fi
+gh release create "$tag" --repo "$repo" --target "$GITHUB_SHA" --draft --prerelease \
+  --title "TuxOS amd64 UEFI · $v" \
+  --notes "Experimental installer. Tested on QEMU VirtIO, SATA and NVMe. VirtualBox and physical hardware remain unqualified. Installation erases the target disk. Use a disposable test disk. CI signing certificate SHA-256: $FP. No production OTA channel. [Build](https://github.com/$repo/actions/runs/$GITHUB_RUN_ID)"
+gh release upload "$tag" --repo "$repo" "${assets[@]}"
+id=$(gh api "repos/$repo/releases?per_page=100" --jq ".[] | select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\") | .id")
+[[ $id =~ ^[0-9]+$ ]]
+gh api "repos/$repo/releases/$id/assets" --jq '.[] | select(.state=="uploaded") | [.name,.digest] | @tsv' | sort > remote
+for file in "${assets[@]}"; do
+  printf '%s\tsha256:%s\n' "${file##*/}" "$(sha256sum "$file" | cut -d' ' -f1)"
+done | sort > expected
+diff -u expected remote
+gh release edit "$tag" --repo "$repo" --draft=false --prerelease
+curl -fsSIL --retry 5 --retry-all-errors "https://github.com/$repo/releases/download/$tag/$iso"
