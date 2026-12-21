@@ -1,0 +1,52 @@
+name: TuxOS shim candidate (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/shim-review-16-1]
+    paths: ['.github/workflows/shim-review.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify upstream source and public release certificate
+        run: |
+          set -euo pipefail
+          mkdir candidate
+          curl -fsSL --retry 3 https://github.com/rhboot/shim/releases/download/16.1/shim-16.1.tar.bz2 -o shim.tar.bz2
+          echo '46319cd228d8f2c06c744241c0f342412329a7c630436fce7f82cf6936b1d603  shim.tar.bz2' | sha256sum -c -
+          curl -fsSL --retry 3 https://github.com/LiohMoeller/TuxOS/releases/download/iso-amd64-20261221183107/test.pem -o release.pem
+          openssl x509 -in release.pem -outform DER -out candidate/TuxOS.der
+          pin=$(sed -n 's/^IMAGE_CERT_SHA256=//p' ota/signing.fingerprints)
+          [[ $pin =~ ^[0-9a-f]{64}$ ]]
+          echo "$pin  candidate/TuxOS.der" | sha256sum -c -
+          mkdir src
+          tar -xjf shim.tar.bz2 -C src --strip-components=1
+      - name: Build without release secrets and inspect embedded trust
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y build-essential libelf-dev libssl-dev uuid-dev pesign sbsigntool gnu-efi nasm
+          echo 'shim.tuxos,1,TuxOS,shim,16.1,https://tuxos.spacefun.ch' > src/data/sbat.tuxos.csv
+          make -C src -j2 VENDOR_CERT_FILE="$PWD/candidate/TuxOS.der"
+          cp src/shimx64.efi src/mmx64.efi candidate/
+          cd candidate
+          objdump -s -j .sbat shimx64.efi > sbat.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          binary = Path('shimx64.efi').read_bytes()
+          assert Path('TuxOS.der').read_bytes() in binary
+          assert b'shim.tuxos,1,' in binary
+          PY
+          echo 'Unsigned engineering candidate only. No Microsoft signature or deployment. Review key custody, SBAT, loader signatures, clean UEFI boot, A/B update and rollback before release.' > README.txt
+          sha256sum *.efi *.der > SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: unsigned-shim-review
+          path: candidate/
+          retention-days: 7
