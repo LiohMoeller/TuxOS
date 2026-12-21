@@ -19,3 +19,25 @@ if (menu) {
     }
   });
 }
+
+const tour = document.getElementById("tour");
+if (tour?.showModal) {
+  const video = tour.querySelector("video");
+  for (const link of document.querySelectorAll('a[aria-controls="tour"]')) {
+    link.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      tour.showModal();
+      video.src = link.href;
+      video.play().catch(() => { /* Native controls remain available. */ });
+    });
+  }
+  tour.addEventListener("click", event => {
+    if (event.target === tour) tour.close();
+  });
+  tour.addEventListener("close", () => {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  });
+}

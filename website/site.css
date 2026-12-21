@@ -78,3 +78,15 @@ footer span{margin-right:auto}
 .download .actions{align-items:center;gap:12px 24px;margin:22px 0 0}
 .download .primary{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:480px){.download .actions{flex-direction:column;align-items:flex-start}.download .primary{justify-content:center;text-align:center}}
+
+.watch{display:inline-flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;color:var(--gold)}
+.watch small{color:#bcc7da;font-weight:400}
+.play{display:grid;place-items:center;width:27px;aspect-ratio:1;border-radius:50%;background:var(--gold);color:#101725}
+.play::after{content:"";width:36%;height:42%;margin-left:7%;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+.laptop-screen .play{position:absolute;left:50%;top:50%;width:clamp(48px,16%,78px);transform:translate(-50%,-50%) rotate(-7deg);box-shadow:0 4px 24px #0009,0 0 0 6px #ffcb7533}
+a:is(:hover,:focus-visible) .play{background:#ffdfaa}
+#tour{width:min(94vw,1200px);padding:0;border:1px solid #455069;border-radius:16px;background:#090e19;color:white}
+#tour::backdrop{background:#030610e6}
+#tour form{display:flex;align-items:center;justify-content:space-between;padding:4px 12px 4px 20px}
+#tour button{background:none;color:white;font-size:30px;cursor:pointer;border:none;width:44px;height:44px}
+#tour video{display:block;width:100%;aspect-ratio:16/9;max-height:calc(90dvh - 54px);background:black}

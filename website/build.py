@@ -63,6 +63,13 @@ def overview(lang):
 
 def page(lang, prefix, auto=False):
     d = overview(lang)
+    watch, close = {
+        "de": ("Tour ansehen", "Schliessen"), "en": ("Watch tour", "Close"),
+        "fr": ("Voir la visite", "Fermer"), "it": ("Guarda il tour", "Chiudi"),
+        "es": ("Ver recorrido", "Cerrar"), "nl": ("Bekijk de rondleiding", "Sluiten"),
+        "pt": ("Ver tour", "Fechar"), "ja": ("ツアーを見る", "閉じる"),
+    }[lang]
+    tour_link = f'href="{prefix}tour-{lang}.mp4" aria-haspopup="dialog" aria-controls="tour"'
     readme = (ROOT / d["file"]).read_text()
     parts = re.split(r"\n## ", readme)
     assert len(parts) >= 4
@@ -124,11 +131,22 @@ def page(lang, prefix, auto=False):
 <meta name="description" content="{esc(d['intro'])}">
 <meta name="theme-color" content="#090e19">
 <title>TuxOS – {esc(d['tagline'])}</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TuxOS">
+<meta property="og:title" content="TuxOS – {esc(d['tagline'])}">
+<meta property="og:description" content="{esc(d['intro'])}">
+<meta property="og:url" content="{BASE}{lang}/">
+<meta property="og:image" content="{BASE}social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="TuxOS · Debian · KDE Plasma">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{BASE}social.jpg">
 <link rel="canonical" href="{BASE}{lang}/">
 {alternates}<link rel="alternate" hreflang="x-default" href="{BASE}">
 <link rel="icon" type="image/png" href="{prefix}{ICON}">
 <link rel="stylesheet" href="{prefix}site.css?v={CSS_VERSION}">
-<script src="{prefix}site.js" defer></script>
+<script src="{prefix}site.js?v={CSS_VERSION}" defer></script>
 </head>
 <body>
 <header class="shell">
@@ -137,15 +155,20 @@ def page(lang, prefix, auto=False):
 <a href="#detail-0">{esc(d['download'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="#support">{esc(d['support'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
 <details class="languages"><summary>{esc(d['name'])}<span class="sr-only"> · {esc(d['language'])}</span></summary><div class="language-menu">{nav}</div></details>
 </header>
+<dialog id="tour" aria-labelledby="tour-title">
+<form method="dialog"><strong id="tour-title">TuxOS · {watch}</strong><button aria-label="{close}" autofocus>×</button></form>
+<video controls playsinline preload="none" aria-labelledby="tour-title"></video>
+</dialog>
 <main>
 <section class="hero shell" aria-labelledby="title">
 <div class="hero-copy">
 <p class="platform">Debian · KDE Plasma · Immutable</p>
 <h1 id="title"><span>{esc(first)}</span> <em>{esc(last)}</em></h1>
 <p class="intro">{esc(d['hero_intro'])}</p>
-<div class="actions"><a class="primary" href="{ISO}">{button}{arrow}</a></div>
+<div class="actions"><a class="primary" href="{ISO}">{button}{arrow}</a>
+<a class="watch" {tour_link}><span class="play" aria-hidden="true"></span>{watch} <small>0:28</small></a></div>
 </div>
-<a class="cosmos" href="#screenshots" aria-label="{esc(d['screens'])}"><div class="laptop"><div class="laptop-screen"><img src="{prefix}{WALLPAPER}" alt="" width="3840" height="2160" fetchpriority="high"></div><div class="laptop-base" aria-hidden="true"></div></div></a>
+<a class="cosmos" {tour_link} aria-label="{watch} · TuxOS"><div class="laptop"><div class="laptop-screen"><img src="{prefix}{WALLPAPER}" alt="" width="3840" height="2160" fetchpriority="high"><span class="play" aria-hidden="true"></span></div><div class="laptop-base" aria-hidden="true"></div></div></a>
 </section>
 <div class="shell">
 <section id="discover" aria-label="{esc(d['discover'])}"><div class="features">{cards}</div></section>
@@ -174,13 +197,14 @@ def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir()
-    for asset in ["site.css", "site.js"]:
+    for asset in ["site.css", "site.js", "social.jpg"]:
         shutil.copy2(ROOT / "website" / asset, OUT / asset)
     for asset in {ICON, WALLPAPER, *(path for lang in LOCALES for path, _ in overview(lang)["images"])}:
         target = OUT / asset
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / asset, target)
     for lang in LOCALES:
+        shutil.copy2(ROOT / "website" / f"tour-{lang}.mp4", OUT)
         dest = OUT / lang
         dest.mkdir()
         (dest / "index.html").write_text(page(lang, "../"), encoding="utf-8")
