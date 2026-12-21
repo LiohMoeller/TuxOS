@@ -14,6 +14,8 @@ You may already know [Tuxphone](https://tuxphone.spacefun.ch/), our Linux system
 | --- | --- |
 | Intel and AMD PCs (64-bit, UEFI) | Release |
 
+**UEFI required:** TuxOS currently boots in UEFI mode only. Legacy BIOS boot is not supported. Enable UEFI in virtual machines as well, for example via OVMF in QEMU/KVM.
+
 **[Download ISO · Checksums](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [All versions](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
