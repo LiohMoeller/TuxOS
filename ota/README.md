@@ -21,7 +21,7 @@ it to main. For least privilege, use a fine-grained GitHub token restricted to
 Do not pass tokens through chat. Run as your normal user, not root.
 
 Confirm the target by typing `TuxOS`. The script generates one Ed25519 signing
-key and a separate RSA-3072 image/EFI signing key and certificate in temporary,
+key and a separate RSA-3072 media signing key and certificate in temporary,
 private directories on tmpfs. It encrypts the bundle with AES-256 using a backup
 passphrase you enter through GnuPG, verifies decryption, then uploads the original
 bundle directly as the TuxOS-only repository secret `TUXOS_OTA_SIGNING_V1` via gh.
@@ -58,11 +58,11 @@ publishes the first alpha.
 
 The build constructs separate QA and clean release initramfs/ISOs from the
 same compressed system image. The automated installer harness is absent from
-the public ISO and its UKIs. CI boots the clean live image and exercises
+the public ISO and its manifest. CI boots the clean live image and exercises
 installation, signed network update and rollback using the isolated QA image
 on VirtIO, SATA and NVMe. Do not equate this with certification on physical PCs.
 
-The regular HTTPS OTA source for AMD64 is the release tag `ota-amd64`.
+The regular HTTPS OTA source for AMD64 is the release tag `ota-amd64-bls-v1`.
 Tuxupdate 0.1.0~alpha17 uses the systemd 263 ResourceProvider via its
 socket-activated transport. Only large immutable system files may be cached in
 the active user's encrypted home; metadata is always fetched and systemd still
@@ -73,10 +73,10 @@ Resuming against the real public endpoint remains to be exercised on hardware.
 Automatic background download policy remains Tuxupdate's existing Wi-Fi policy;
 manual downloads also work over Ethernet.
 The publisher checks the pinned identity, media and OTA signatures, all
-checksums, the UKI and dm-verity, and uploads and checks the complete draft
+checksums, the boot entry, kernel signature presence and dm-verity, and uploads and checks the complete draft
 before opening the feed. It refuses to overwrite an existing tag/release.
 The private keys never enter the publishing job. ISO files above GitHub's
-2 GiB asset limit are split without changing the original signed ISO bytes.
+2 GiB asset limit stop publication.
 If upload leaves a draft due to failure, inspect it before any retry; do not
 clobber a previously published feed.
 

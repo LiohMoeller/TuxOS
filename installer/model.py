@@ -20,7 +20,7 @@ def plan(size, tree, version):
         raise ValueError("payload")
     slot = max(4096, (size * 14 + 10*MIB-1)//(10*MIB))
     hashes = max(128, (tree * 14 + 10*MIB-1)//(10*MIB))
-    # Min/Max in MiB. The UKI carries the authenticated root hash.
+    # Min/Max in MiB. The versioned boot entry supplies the root hash.
     return [
         ("esp","TUXOS_ESP",1536,1536),
         ("usr","tuxos-"+version,slot,slot),

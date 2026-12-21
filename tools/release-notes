@@ -1,0 +1,59 @@
+"""Render both release types from the verified ISO and the current CI run."""
+import hashlib
+import os
+from pathlib import Path
+import re
+import sys
+
+
+def notes(image, tag, commit, run):
+    name = image.name
+    if not re.fullmatch(r"TuxOS-[0-9]{14}\.iso", name):
+        raise ValueError("Unexpected ISO filename")
+    feed = tag == "ota-amd64-bls-v1"
+    if not feed and tag != "iso-amd64-" + image.stem[6:]:
+        raise ValueError("Tag does not match ISO version")
+    if not re.fullmatch("[0-9a-f]{40}", commit) or not run.isdecimal():
+        raise ValueError("Invalid build reference")
+    with image.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    repo = "https://github.com/LiohMoeller/TuxOS"
+    url = f"{repo}/releases/download/{tag}"
+    sums = "ISO-SHA256SUMS" if feed else "SHA256SUMS"
+    de = ("Der neue Updatekanal startet mit dieser Version. Tuxupdate meldet sich, sobald eine neuere Version bereitsteht."
+          if feed else "Dieses Release enthält das Installationsmedium. Updates über Tuxupdate geben wir separat frei.")
+    en = ("This version starts the new update channel. Tuxupdate will offer an update when a newer version is available."
+          if feed else "This release provides the installation image. Updates through Tuxupdate are published separately.")
+    return f"""[Deutsch](#deutsch) · [English](#english)
+
+## Deutsch
+
+TuxOS startet jetzt mit den signierten Bootkomponenten von Debian. Auf Intel- und AMD-PCs mit 64-Bit-UEFI kannst du Secure Boot eingeschaltet lassen, wenn die Firmware dem Debian-Startprogramm vertraut. Du musst dafür keinen TuxOS-Schlüssel registrieren.
+
+**Wenn du von einer bisherigen Version mit UKI wechselst, musst du TuxOS neu installieren.** Sichere vorher deine Daten. Der Installer löscht das gesamte ausgewählte Laufwerk.
+
+Bei künftigen Updates bleibt die bisherige Systemversion als Rückweg erhalten. Tuxupdate bereitet die neue Version im zweiten Systembereich vor. Nach drei unbestätigten Startversuchen wählt TuxOS beim nächsten Start wieder die vorherige Version. Deine persönlichen Dateien bleiben bei regulären Updates erhalten. {de}
+
+Secure Boot prüft den Bootloader und den Linux-Kernel. Das separate Startabbild (Initramfs) und die Startparameter sind von dieser Prüfung ausgenommen. Prüfe deshalb das ISO vor der Installation und schütze das Laufwerk vor fremdem Zugriff.
+
+[ISO herunterladen]({url}/{name}) · [Prüfsummen]({url}/{sums}) · [Sicherheit]({repo}/blob/{commit}/docs/security.md)
+
+## English
+
+TuxOS now starts with Debian’s signed boot components. On 64-bit Intel and AMD PCs with UEFI, you can leave Secure Boot enabled if your firmware trusts Debian’s shim. You don’t need to enrol a TuxOS key.
+
+**Moving from an earlier UKI-based version requires a fresh installation.** Back up your files first. The installer erases the entire drive you select.
+
+For future updates, Tuxupdate prepares the new system in a second slot and keeps the previous version available. After three unconfirmed boot attempts, TuxOS selects the previous version on the next boot. Regular updates preserve your personal files. {en}
+
+Secure Boot checks the bootloader and Linux kernel. It does not cover the separate initial filesystem (initramfs) or boot parameters. Verify the ISO before installation and protect the drive from unauthorised access.
+
+[Download ISO]({url}/{name}) · [Checksums]({url}/{sums}) · [Build log]({repo}/actions/runs/{run})
+
+**SHA-256 · {name}**
+
+`{digest}`"""
+
+
+if __name__ == "__main__":
+    print(notes(Path(sys.argv[1]), sys.argv[2], os.environ["GITHUB_SHA"], os.environ["GITHUB_RUN_ID"]))

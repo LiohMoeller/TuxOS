@@ -19,4 +19,4 @@ Die Screenshots stammen aus dem QEMU-Monitor. Sie wurden ohne inhaltliche Bearbe
 
 ## Abnahme auf realer Hardware
 
-Vor einer Freigabe sind UEFI-Start von USB, NVMe und SATA, mehrere Monitore mit gemischter Skalierung, Suspend und Resume, Touchpad, Funktionstasten, Kamera, Mikrofon, Lautsprecher, WLAN, VPN, KWallet, Bluetooth-Kopplung, Drucker, Scanner, Akkubetrieb und fwupd an realen Geräten zu testen. Separat zu prüfen sind Secure Boot mit eigenen eingeschriebenen Schlüsseln, Schlüsselwechsel und das Verhalten mit Werksschlüsseln. Destruktive Installationstests gehören ausschliesslich in die virtuelle Umgebung.
+Vor einer Freigabe sind UEFI-Start von USB, NVMe und SATA, mehrere Monitore mit gemischter Skalierung, Suspend und Resume, Touchpad, Funktionstasten, Kamera, Mikrofon, Lautsprecher, WLAN, VPN, KWallet, Bluetooth-Kopplung, Drucker, Scanner, Akkubetrieb und fwupd an realen Geräten zu testen. Separat zu prüfen sind Secure Boot mit Werksschlüsseln, SBAT, Sperrlisten und der Wechsel der Microsoft-UEFI-CA. Destruktive Installationstests gehören ausschliesslich in die virtuelle Umgebung.

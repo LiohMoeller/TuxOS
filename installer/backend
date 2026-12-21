@@ -398,12 +398,15 @@ def install(r,layout,version,work):
         verify_owned_mounts(parts,root,owned)
         progress(6)
         esp=root/"efi"
+        needed=sum((MEDIA/("tuxos."+suffix)).stat().st_size for suffix in ("linux","initrd","conf"))
+        if shutil.disk_usage(esp).free < 2*needed+32*1024**2:
+            raise RuntimeError("Insufficient EFI space for two system versions")
         for name,path in (
-            ("tuxos.efi","EFI/Linux/tuxos_"+version+".efi"),
+            ("tuxos.linux","EFI/TuxOS/tuxos_"+version+".linux"),
+            ("tuxos.initrd","EFI/TuxOS/tuxos_"+version+".initrd"),
             ("shimx64.efi","EFI/BOOT/BOOTX64.EFI"),
             ("bootx64.efi","EFI/BOOT/grubx64.efi"),
-            ("mmx64.efi","EFI/BOOT/mmx64.efi"),
-            ("TuxOS.der","EFI/BOOT/TuxOS.der"),
+            ("tuxos.conf","loader/entries/tuxos_"+version+".conf"),
         ):
             dest=esp/path
             dest.parent.mkdir(parents=True,exist_ok=True)

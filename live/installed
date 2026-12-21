@@ -7,7 +7,7 @@ for arg in $(cat /proc/cmdline); do
         tuxos.hash=*) hash=${arg#*=};;
     esac
 done
-[ -n "$slot" ] && [ -n "$hash" ] || panic "Missing signed TuxOS parameters"
+[ -n "$slot" ] && [ -n "$hash" ] || panic "Missing TuxOS parameters"
 veritysetup open /dev/tuxos-data tuxos-usr /dev/tuxos-tree "$hash" --restart-on-corruption || panic "TuxOS dm-verity failed"
 mkdir -p /run/tuxos-base
 mount -t squashfs -o ro /dev/mapper/tuxos-usr /run/tuxos-base || panic "Cannot mount system"
