@@ -14,11 +14,11 @@
 
 Das Live-Medium legt eine flüchtige Overlay-Schicht über das geprüfte SquashFS. Das Image enthält ausser /usr auch den initialen Zustand für die kleine beschreibbare Wurzel. Der Installer kopiert diese Daten vom unteren, schreibgeschützten Mount. Der Live-Benutzer und die automatische Anmeldung entstehen erst im Overlay. Die Installation übernimmt weder dessen Konto noch geänderte Netzwerkeinstellungen.
 
-Bei installiertem Start liefert das signierte UKI Versionsnummer und Root-Hash. Das initramfs richtet dm-verity ein, montiert das SquashFS und bindet dessen /usr in die persistente Wurzel ein. Der Root-Hash im UKI ersetzt eine separate Signaturpartition. Die unveränderten Startdaten ausserhalb von /usr werden mit jedem Image transportiert, aber nach der Installation nicht erneut über die persönlichen Einstellungen geschrieben. Eine spätere Migration von /etc und /var erfordert separat getestete, rückwärtskompatible Schritte. Das gilt auch für Systemkonten und die dpkg-Datenbank.
+Der versionierte Type-1-Eintrag in /loader/entries auf der ESP liefert Versionsnummer und Root-Hash. Das initramfs richtet dm-verity ein, montiert das SquashFS und bindet dessen /usr in die persistente Wurzel ein. Die Bootparameter sind ausserhalb der Kernelsignatur. Siehe [Sicherheitsgrenzen](security.md). Die unveränderten Startdaten ausserhalb von /usr werden mit jedem Image transportiert, aber nach der Installation nicht erneut über die persönlichen Einstellungen geschrieben. Eine spätere Migration von /etc und /var erfordert separat getestete, rückwärtskompatible Schritte. Das gilt auch für Systemkonten und die dpkg-Datenbank.
 
 | GPT-Bereich | Allokation |
 | --- | --- |
-| ESP | 1536 MiB für systemd-boot und die beiden versionierten UKIs |
+| ESP | 1536 MiB für Shim, systemd-boot, zwei Kernel mit Initramfs und zwei Starteinträge |
 | /usr A und B | Je mindestens 4096 MiB, sonst aufgerundete Imagegrösse plus 40 Prozent |
 | Verity A und B | Je mindestens 128 MiB, sonst aufgerundete Baumgrösse plus 40 Prozent |
 | Wurzel | ext4, 8 bis 32 GiB |
@@ -30,6 +30,9 @@ Die zweite Partition jedes Paars ist anfangs frei. Erst nach dem ersten erfolgre
 
 Tuxupdate nutzt die D-Bus-Methoden CheckNew, Acquire und Install. Debian aktiviert in der geprüften Version 263~rc3-1 das CLI systemd-sysupdate. Der zusätzliche Build aktiviert sysupdated im gleichversionierten Debian-Quellpaket und prüft die Auflösung der Bibliotheken. Sobald Debian selbst beide Schnittstellen liefert, überspringt das Skript den Zusatzbuild.
 
-Acquire kann bereits in den inaktiven Slot schreiben und braucht dafür Platz. Install aktiviert die vorbereiteten Ressourcen. Erst ein Neustart wechselt das laufende System. Ein beschädigtes Objekt kann einen partiellen Zustand erzeugen. Der Dateitest bereinigt ihn mit vacuum und prüft die Integrität der geschützten Version vor dem erneuten Abruf. Die Transferdefinitionen verwenden ausschliesslich einen lokalen Testeingang. Es existiert keine Verbindung zu Tuxphone-Feeds.
+Acquire kann bereits in den inaktiven Slot schreiben und braucht dafür Platz. Install aktiviert die vorbereiteten Ressourcen. Erst ein Neustart wechselt das laufende System. Ein beschädigtes Objekt kann einen partiellen Zustand erzeugen. Der Dateitest bereinigt ihn mit vacuum und prüft die Integrität der geschützten Version vor dem erneuten Abruf. Der Provider liest den separaten Feed ota-amd64-bls-v1. Nur die QA-VM verwendet einen lokalen Testeingang.
+
+Die zusammengehörenden Transfers verwenden dieselbe Version. Die Reihenfolge ist /usr, Verity-Baum, Kernel, Initramfs und zuletzt der Starteintrag. Die laufende Version bleibt durch ProtectVersion=%A erhalten. Der erste Stand hat keinen Zähler. Für Updates beginnt der Zähler bei drei Versuchen. systemd-bless-boot bestätigt einen erfolgreichen Start. Nach drei unbestätigten Versuchen wählt systemd-boot beim nächsten Start den älteren funktionsfähigen Eintrag. Das setzt einen Neustart voraus. Bei einem Hänger ohne Watchdog kann ein manueller Neustart erforderlich sein. Über das Bootmenü lässt sich der Vorgänger einmalig wählen.
+ Es existiert keine Verbindung zu Tuxphone-Feeds.
 
 Ein zurückgezogenes Manifest bleibt zurückgezogen. Bei einer späteren Veröffentlichung müssen Freigaben an die exakte Artefakt-Prüfsumme gebunden sein. Das Entfernen einer Freigabe muss auch das Veröffentlichen aus einem alten CI-Lauf sperren. Bereits erworbene Updates lassen sich durch Löschen eines Manifests allein nicht zuverlässig zurückrufen.

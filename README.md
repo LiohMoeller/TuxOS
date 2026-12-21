@@ -14,6 +14,8 @@ Vielleicht kennst du bereits [Tuxphone](https://tuxphone.spacefun.ch/), unser Li
 | --- | --- |
 | Intel- und AMD-PCs (64 Bit, UEFI) | Release |
 
+Für die neue Bootarchitektur ist eine Neuinstallation erforderlich. Debian Shim, systemd-boot und der Debian-Kernel ermöglichen Secure Boot ohne TuxOS-Schlüsselregistrierung. Das separate Initramfs und die Startparameter sind nicht von der Kernelsignatur abgedeckt. [Hinweise zur Sicherheit](docs/security.md)
+
 **UEFI erforderlich:** TuxOS startet ausschliesslich im UEFI-Modus. Klassisches BIOS (Legacy Boot) wird nicht unterstützt. Aktiviere auch in virtuellen Maschinen UEFI, bei QEMU/KVM beispielsweise über OVMF.
 
 **[ISO herunterladen · Prüfsummen](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Alle Versionen](https://github.com/LiohMoeller/TuxOS/releases)
@@ -116,4 +118,3 @@ Du kannst den Desktop und den grafischen Installer in einer virtuellen Maschine 
 Die [Bauanleitung](docs/build.md) erklärt, wie du ein Testimage erstellst und Signaturen sowie SHA-256-Prüfsummen überprüfst. Ein mitgeliefertes Testzertifikat allein belegt keine Herkunft.
 
 Starte die virtuelle Maschine mit der ISO als optischem Laufwerk. Wähle **TuxOS ausprobieren oder installieren**. Änderungen am Live-System gehen beim Ausschalten verloren.
-

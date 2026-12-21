@@ -70,7 +70,9 @@ PYTHON
     updatectl list
     /usr/lib/systemd/systemd-sysupdate list
     systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
-    test ! -e "/efi/loader/entries/tuxos_$expected.conf"
+    for entry in /efi/loader/entries/tuxos_"$expected"*.conf; do
+        test ! -e "$entry"
+    done
     echo QA_PROVIDER_TRANSFER
     systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
     umount /usr/lib/tuxupdate/feed
@@ -81,7 +83,11 @@ PYTHON
         test -s "/efi/EFI/TuxOS/tuxos_$v.initrd"
     done
     test -f "/efi/loader/entries/tuxos_$IMAGE_VERSION.conf"
-    test -f "/efi/loader/entries/tuxos_$expected+3-0.conf"
+    entry=/efi/loader/entries/tuxos_$expected+3-0.conf
+    test -f "$entry"
+    grep -Fxq "linux /EFI/TuxOS/tuxos_$expected.linux" "$entry"
+    grep -Fxq "initrd /EFI/TuxOS/tuxos_$expected.initrd" "$entry"
+    grep -Fq " tuxos.slot=$expected " "$entry"
     grep -qx "IMAGE_VERSION=$IMAGE_VERSION" /usr/lib/os-release
     check_order
     echo QA_STAGED
@@ -111,8 +117,30 @@ else
         systemctl reboot
     else
         test "$IMAGE_VERSION" = "$previous"
-        trap - EXIT
         check_order
-        echo QA_ROLLED_BACK
+        entries=/efi/loader/entries
+        if test -e /var/lib/tuxos/qa-fallback; then
+            test -s "$entries/tuxos_$expected+0-3.conf"
+            test -s "$entries/tuxos_$previous.conf"
+            trap - EXIT
+            echo QA_AUTO_FALLBACK
+        else
+            echo QA_ROLLED_BACK
+            # Exercise boot counting on the real second slot, after testing
+            # a successful update and a one-shot return to the first slot.
+            # The disposable VM reboots before boot-complete.target.
+            if test -e /sys/firmware/efi/efivars/SecureBoot-* &&
+               test "$(cat /sys/firmware/efi/efivars/SecureBoot-* | od -An -tu1 -j4 -N1 | tr -d ' ')" = 1; then
+                entry=$entries/tuxos_$expected
+                sed '/^options /s/$/ systemd.unit=reboot.target/' "$entry.conf" >"$entry.tmp"
+                mv "$entry.tmp" "$entry+3-0.conf"
+                rm "$entry.conf"
+                touch /var/lib/tuxos/qa-fallback
+                sync
+                trap - EXIT
+                systemctl reboot
+            fi
+            trap - EXIT
+        fi
     fi
 fi

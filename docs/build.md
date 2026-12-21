@@ -22,7 +22,7 @@ tools/verify-media dist "$FINGERPRINT"
 
 Setze FINGERPRINT auf den vollständigen SHA256-Fingerabdruck aus einer unabhängig überprüften Quelle. Im CI-Test ist das der Wert aus dem zugehörigen Buildprotokoll. Python ab 3.11 und OpenSSL sind erforderlich. Das Werkzeug prüft das Zertifikat, die RSA-Signatur des Manifests, den exakten Dateisatz im Manifest, sämtliche SHA256-Prüfsummen sowie Version, Zielarchitektur und Commit. Brich bei einem Fehler ab. Ein mitgelieferter Testschlüssel allein belegt keine Herkunft.
 
-Das Verzeichnis work/ota enthält Systemimage, Hashbaum, UKI, SHA256SUMS und dessen OpenPGP-Signatur. Prüfen mit `gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS` aus dem Projektverzeichnis.
+Das Verzeichnis work/ota enthält Systemimage, Hashbaum, Kernel, Initramfs, Starteintrag, SHA256SUMS und dessen OpenPGP-Signatur. Prüfen mit `gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS` aus dem Projektverzeichnis.
 
 ## CI
 
@@ -37,4 +37,4 @@ Die einmalige Einrichtung auf dem eigenen Linux-Rechner ist in
 auf main mit `persistent_signing=true` verwendet die verifizierten,
 fest hinterlegten öffentlichen Fingerabdrücke und die separaten TuxOS-Schlüssel.
 Alle automatischen CI-Builds verwenden weiterhin kurzlebige Testschlüssel.
-Die signierte Qualifikation veröffentlicht standardmässig kein OTA. Die explizit freigegebene erste Alpha nutzt die normalen Prüfungen und anschliessend den öffentlichen Feed ota-amd64; siehe ota/README.md.
+Die signierte Qualifikation veröffentlicht standardmässig kein OTA. Die explizit freigegebene erste Alpha nutzt die normalen Prüfungen und anschliessend den öffentlichen Feed ota-amd64-bls-v1, siehe ota/README.md.

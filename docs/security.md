@@ -27,17 +27,34 @@ Nutze für Passwortänderungen zunächst homectl. Das Aktualisieren eines lokale
 
 ## Start und Signaturen
 
-Normale CI erzeugt kurzlebige, getrennte Schlüssel für EFI und das GPG-Manifest. Freigabebuilds verwenden die dauerhaft fixierten, separaten TuxOS-Schlüssel. Die privaten Schlüssel bleiben im temporären Container. Hash und Version des Images sind im UKI verankert. Auf dem optischen Medium vergleicht der signierte Loader den Hash des Live-UKI mit dem eingebetteten Wert. Der Installer prüft das signierte Manifest gegen den im initramfs mitgelieferten öffentlichen Schlüssel. Ein Start ohne vertrauenswürdigen ersten Loader schützt nicht vor dem Austausch des gesamten Mediums.
+Das neue Installationsmedium verwendet dieselbe Startkette wie die installierten Slots.
+Die Firmware muss der Microsoft-UEFI-CA des Debian-Shim vertrauen. Shim lädt das
+Debian-signierte systemd-boot unter dem erwarteten Namen `EFI/BOOT/grubx64.efi`.
+systemd-boot lädt den signierten Debian-Kernel. TuxOS registriert keine eigenen
+Schlüssel und ändert keine Firmware-Einstellungen. Ein widerrufener Loader oder
+eine fehlende CA kann den Start verhindern.
 
-Die CI-Schlüssel sind nicht Teil der werkseitigen Vertrauensdatenbank eines PCs. Die Secure-Boot-Tests mit OVMF qualifizieren den virtuellen Bootpfad, nicht jede reale Firmware. Für eigene eingeschriebene Schlüssel sind eine separat geschützte Signierumgebung, geprüfte Registrierung und Wiederherstellungswege erforderlich. Keine automatischen Firmwareänderungen. Ein schreibgeschütztes /usr schützt die verifizierten Inhalte. Manipulierbare Konfiguration, Dienste und Zustandsdaten ausserhalb dieses Baums bleiben ein Risiko bei physischem Zugriff.
+### Grenzen des Schutzes
 
-Für eine explizite signierte Qualifikation und Freigabe können separate dauerhafte TuxOS-Schlüssel
-über [ota/setup.sh](../ota/setup.sh) eingerichtet werden. Der Build vergleicht
-die öffentlichen Fingerabdrücke mit der auf main hinterlegten Identität, bevor
-er die Schlüssel verwendet. Das ersetzt weder die Hardwarefreigabe noch eine
-vertrauenswürdige Secure-Boot-Einschreibung. Automatische CI-Builds verwenden
-weiterhin kurzlebige Schlüssel.
+Das separate Initramfs und die Startparameter einschliesslich des Verity-Root-Hashes
+sind durch die Kernelsignatur nicht geschützt. Wer die ESP verändern kann, kann
+frühen Code austauschen, die Prüfung umgehen oder das Anmeldepasswort abfangen.
+dm-verity überprüft das System gegen den jeweils übergebenen Hash. Es schützt
+bei unverändertem Startpfad vor beschädigten Systemblöcken. Auch die persistenten
+Daten unter /etc und /var liegen ausserhalb des geprüften /usr.
 
-### Experimenteller Shim-Bootpfad
+Prüfe das signierte ISO vor dem Schreiben mit einem unabhängig bestätigten
+Zertifikat. Im Installer liegt der Prüfschlüssel im Initramfs. Diese Prüfung allein
+belegt daher nicht die Herkunft eines ausgetauschten Mediums. Die getrennten
+TuxOS-Schlüssel für Medienmanifest und OpenPGP-Updates dienen der Verteilung.
+Sie werden über [ota/setup.sh](../ota/setup.sh) eingerichtet und bei Freigaben
+gegen die hinterlegten Fingerabdrücke geprüft. PR-Builds verwenden Wegwerfschlüssel.
 
-Das Live-Medium und Neuinstallationen verwenden Debian Sids unveränderten Microsoft-signierten Shim und MokManager. Shim lädt auf dem Medium den TuxOS-signierten optischen Loader und auf der installierten ESP den signierten systemd-boot; die signierten UKIs, die Verity-Prüfung und A/B-Updates bleiben unverändert. Die TuxOS-Zertifikate sind nicht in der Debian-CA enthalten. Bei aktiviertem Secure Boot muss die Firmware dem Microsoft-UEFI-CA-Zertifikat des Debian-Shim vertrauen und der Benutzer das zum Release gehörende TuxOS-Zertifikat einmalig in MokManager (Enroll key from disk, EFI/BOOT/TuxOS.der) bestätigen. Vergleiche den SHA-256-Fingerabdruck mit der unabhängig bezogenen Release-Information, bevor du ihn bestätigst. Kein automatisches Eintragen, kein Abschalten von Shim-Validierung, keine Änderung der Firmware-Schlüssel. Die CI prüft sowohl die Ablehnung ohne registrierten TuxOS-Schlüssel als auch den erfolgreichen Start mit einem vorab registrierten MOK in einer isolierten virtuellen Variablendatei. Den manuellen Enrollment-Ablauf und echte Hardware müssen wir separat qualifizieren. Bestehende Installationen erhalten den neuen ESP-Bootloader nicht durch die bisherigen UKI-OTAs; eine getestete Migration ist notwendig.
+### Neuinstallation
+
+Für den Wechsel von UKI-Installationen ist eine Neuinstallation erforderlich.
+Der neue Kanal `ota-amd64-bls-v1` liefert keine UKIs. Der alte Kanal bleibt getrennt.
+Die fünf versionierten Transfers ersetzen keine gemeinsamen EFI-Binärdateien.
+Aktualisierungen von Shim und systemd-boot auf bestehenden ESPs sind separat
+zu qualifizieren. Vor einem Firmware- oder Sperrlistenupdate die Kompatibilität
+beider Bootstufen prüfen.
