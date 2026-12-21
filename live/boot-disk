@@ -1,0 +1,67 @@
+#!/bin/sh
+# Resolve the installed root before initramfs-tools mounts any filesystem.
+case "${1:-}" in prereqs) exit 0;; esac
+. /scripts/functions
+slot=
+for arg in $(cat /proc/cmdline); do
+    case "$arg" in
+        boot=live) exit 0;;
+        tuxos.slot=*) slot=${arg#*=};;
+    esac
+done
+[ -n "$slot" ] || exit 0
+
+# systemd-boot supplies the GPT identity of the ESP that loaded this UKI.
+# Use a private, temporary read-only mount, leaving the firmware state alone.
+esp_uuid() (
+    dir=/sys/firmware/efi/efivars
+    name=LoaderDevicePartUUID-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+    if [ ! -r "$dir/$name" ]; then
+        dir=/run/tuxos-efivars
+        mkdir -p "$dir" && mount -t efivarfs -o ro efivarfs "$dir" || exit 1
+        trap 'umount "$dir"' EXIT
+    fi
+    # Skip the four attribute bytes, then decode the ASCII UUID from UTF-16LE.
+    dd if="$dir/$name" bs=1 skip=4 2>/dev/null | tr -d '\000' | tr A-F a-f
+)
+
+# Resolve GPT labels only among the siblings of this ESP. Device paths are
+# kernel names from sysfs, never shell code or untrusted partition labels.
+find_part() (
+    found=
+    for part in "$1"/*; do
+        [ -f "$part/partition" ] || continue
+        grep -Fxq "PARTNAME=$2" "$part/uevent" || continue
+        [ -z "$found" ] || exit 1
+        found=${part##*/}
+    done
+    case "$found" in ''|*[!a-z0-9]*) exit 1;; esac
+    [ -b "/dev/$found" ] || exit 1
+    echo "/dev/$found"
+)
+
+select_system() {
+    uuid=$(esp_uuid)
+    echo "$uuid" | grep -Eq '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' || return 1
+    esp=/dev/disk/by-partuuid/$uuid
+    # USB bridges can enumerate well after the internal controller.
+    n=0
+    while [ ! -b "$esp" ]; do
+        [ "$n" -lt 60 ] || return 1
+        sleep 1
+        n=$((n+1))
+    done
+    udevadm settle --timeout=30 || return 1
+    device=$(readlink -f "$esp") || return 1
+    sys=$(readlink -f "/sys/class/block/${device##*/}") || return 1
+    disk=${sys%/*}
+    [ "$(find_part "$disk" TUXOS_ESP)" = "$device" ] || return 1
+    root=$(find_part "$disk" TUXOS_ROOT) || return 1
+    data=$(find_part "$disk" "tuxos-$slot") || return 1
+    tree=$(find_part "$disk" "verity-$slot") || return 1
+    # Expose the root last. Never fall back to a global filesystem label.
+    ln -s "$data" /dev/tuxos-data &&
+        ln -s "$tree" /dev/tuxos-tree &&
+        ln -s "$root" /dev/tuxos-root
+}
+select_system || panic "Cannot identify TuxOS partitions on the boot disk"

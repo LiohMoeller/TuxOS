@@ -5,6 +5,7 @@ case "${1:-}" in prereqs) exit 0;; esac
 copy_exec /usr/sbin/veritysetup /sbin
 manual_add_modules dm_verity
 manual_add_modules squashfs
+manual_add_modules efivarfs
 # Include USB disk support even when the builder has no USB controller.
 for module in xhci_pci ehci_pci usb_storage uas sd_mod; do
     manual_add_modules "$module"

@@ -112,6 +112,23 @@ class Boundary(TestCase):
             list(helper.disks([]))
         self.calls.assert_not_called()
 
+    def test_fstab_is_bound_to_target_partitions(self):
+        from uuid import uuid4
+        (self.work/"etc").mkdir()
+        parts = [dict(partlabel=label, partuuid=str(uuid4()))
+                 for label in ("TUXOS_ROOT", "TUXOS_HOME", "TUXOS_ESP")]
+        helper.write_fstab(self.work, {"children": parts[::-1]})
+        path = self.work/"etc/fstab"
+        content = path.read_text()
+        self.assertEqual([line.split()[:2] for line in content.splitlines()],
+                         [["PARTUUID="+p["partuuid"], mount]
+                          for p, mount in zip(parts, ("/", "/home", "/efi"))])
+        for bad in ("", None, "../other", parts[0]["partuuid"]):
+            parts[-1]["partuuid"] = bad
+            with self.assertRaises(ValueError):
+                helper.write_fstab(self.work, {"children": parts})
+            self.assertEqual(path.read_text(), content)
+
     def test_french_swiss_settings(self):
         for path in ["etc/default","etc/xdg"]:
             (self.work/path).mkdir(parents=True)

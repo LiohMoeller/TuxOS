@@ -25,8 +25,12 @@ with tempfile.TemporaryDirectory() as tmp:
         # the USB disk and never write to the internal disk, even temporarily.
         guard = Path(tmp, "internal.raw")
         with guard.open("xb") as f:
-            f.write(secrets.token_bytes(4096))
             f.truncate(disk.stat().st_size)
+        # Simulate an existing internal TuxOS root with a conflicting label.
+        subprocess.run(["sfdisk", str(guard)], input="label: gpt\nstart=2048,size=131072,name=TUXOS_ROOT\n",
+                       text=True, check=True)
+        subprocess.run(["mkfs.ext4", "-q", "-F", "-L", "TUXOS_ROOT", "-b", "4096",
+                        "-E", "offset=1048576", str(guard), "16384"], check=True)
         guard_mtime = guard.stat().st_mtime_ns
         usb_device = "usb-storage,drive=ssd,bus=xhci.0,serial=TUXOSTEST,removable=off"
         target_device = [

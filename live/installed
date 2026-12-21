@@ -8,9 +8,7 @@ for arg in $(cat /proc/cmdline); do
     esac
 done
 [ -n "$slot" ] && [ -n "$hash" ] || panic "Missing signed TuxOS parameters"
-data=/dev/disk/by-partlabel/tuxos-$slot
-tree=/dev/disk/by-partlabel/verity-$slot
-veritysetup open "$data" tuxos-usr "$tree" "$hash" --restart-on-corruption || panic "TuxOS dm-verity failed"
+veritysetup open /dev/tuxos-data tuxos-usr /dev/tuxos-tree "$hash" --restart-on-corruption || panic "TuxOS dm-verity failed"
 mkdir -p /run/tuxos-base
 mount -t squashfs -o ro /dev/mapper/tuxos-usr /run/tuxos-base || panic "Cannot mount system"
 mount -o bind /run/tuxos-base/usr "$rootmnt/usr" || panic "Cannot attach /usr"

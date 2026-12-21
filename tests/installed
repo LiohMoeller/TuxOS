@@ -19,14 +19,19 @@ if lsblk -dnro SERIAL | grep -qx TUXOSGUARD; then
     if [ ! -f /var/lib/tuxos/first-version ]; then
         cp "$order" /var/lib/tuxos/qa-boot-order
     fi
+    parent_disk() {
+        node=$(readlink -f "$1")
+        parent=$(readlink -f "/sys/class/block/${node##*/}/..")
+        echo "/dev/${parent##*/}"
+    }
     for mount in / /home /efi; do
         part=$(findmnt -rn -M "$mount" -o SOURCE)
-        disk=$(lsblk -dnpo PKNAME "$part")
+        disk=$(parent_disk "$part")
         test "$(lsblk -dnro TRAN "$disk")" = usb
         test "$(lsblk -dnro SERIAL "$disk")" = TUXOSTEST
     done
     for part in /sys/class/block/$(basename "$(readlink -f /dev/mapper/tuxos-usr)")/slaves/*; do
-        test "$(lsblk -dnpo PKNAME "/dev/${part##*/}")" = "$disk"
+        test "$(parent_disk "/dev/${part##*/}")" = "$disk"
     done
     test -s /efi/EFI/BOOT/BOOTX64.EFI
     echo QA_USB_MOUNTS_OK
