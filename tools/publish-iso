@@ -16,8 +16,8 @@ assets=("dist/$iso" dist/{SHA256SUMS,SHA256SUMS.sig,test.pem,build.json,changes.
 gh api "repos/$repo/git/matching-refs/tags/$tag" --jq '.[].ref' > tags
 if grep -Fxq "refs/tags/$tag" tags; then exit 1; fi
 gh release create "$tag" --repo "$repo" --target "$GITHUB_SHA" --draft \
-  --title "TuxOS $v · AMD64 UEFI" \
-  --notes "Experimental installer. Tested on QEMU VirtIO, SATA and NVMe. VirtualBox and physical hardware remain unqualified. Installation erases the target disk. Use a disposable test disk. Signing certificate SHA-256: $cert. OTA promotion is separate. [Build](https://github.com/$repo/actions/runs/$GITHUB_RUN_ID)"
+  --title "TuxOS $v · AMD64 UEFI · Secure Boot (MOK)" \
+  --notes "Experimental installer. Secure Boot via Debian shim: enroll the TuxOS release certificate (EFI/BOOT/TuxOS.der) once using MokManager, after independently verifying its SHA-256 fingerprint below. UEFI firmware must trust the Microsoft third-party UEFI CA. Tested with Secure Boot on OVMF; manual enrollment and real firmware are not qualified. See [Secure Boot documentation](https://github.com/$repo/blob/$GITHUB_SHA/docs/security.md). Tested on QEMU VirtIO, SATA and NVMe. VirtualBox and physical hardware remain unqualified. Installation erases the target disk. Use a disposable test disk. Signing certificate SHA-256: $cert. OTA promotion is separate. [Build](https://github.com/$repo/actions/runs/$GITHUB_RUN_ID)"
 gh release upload "$tag" --repo "$repo" "${assets[@]}"
 id=$(gh api "repos/$repo/releases?per_page=100" --jq ".[] | select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\") | .id")
 [[ $id =~ ^[0-9]+$ ]]

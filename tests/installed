@@ -4,6 +4,14 @@ trap 'echo QA_FAIL_INSTALLED' EXIT
 test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
 test ! -e /run/live/medium/version
 test ! -d /opt/installer
+# EFI variable payload starts after the 4-byte attributes. Require an
+# active firmware policy and an actual MOK runtime list for the CI marker.
+if test "$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null | tr -d ' ')" = 1 &&
+   test -e /sys/firmware/efi/efivars/MokListRT-605dab50-e046-4300-abb6-3dd810dd8b23 &&
+   { test ! -e /sys/firmware/efi/efivars/MokSBStateRT-605dab50-e046-4300-abb6-3dd810dd8b23 ||
+     test "$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/MokSBStateRT-* | tr -d ' ')" = 0; }; then
+    echo QA_SECURE_BOOT_ACTIVE
+fi
 if getent passwd live >/dev/null; then exit 1; fi
 findmnt -rn -M /usr -O ro
 veritysetup status tuxos-usr

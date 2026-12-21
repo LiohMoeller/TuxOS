@@ -91,10 +91,14 @@ jobs:
       - name: Boot under OVMF
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf tesseract-ocr python3-pil
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf tesseract-ocr python3-pil python3-virt-firmware
           sudo chgrp "$(id -gn)" /dev/kvm
           TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/clean-public-media python3 tests/boot.py
           TUXOS_SMOKE_CLEAN=1 TUXOS_SMOKE_USB=1 TUXOS_EVIDENCE=evidence/clean-usb-media python3 tests/boot.py
+          TUXOS_SECURE_BOOT=1 TUXOS_SECURE_REJECT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/secure-untrusted python3 tests/boot.py
+          TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/secure-optical python3 tests/boot.py
+          TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_SMOKE_USB=1 TUXOS_EVIDENCE=evidence/secure-usb python3 tests/boot.py
+          TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
           for disk in virtio sata nvme; do
             echo "Testing installer with $disk target controller"
             TUXOS_QEMU_DISK="$disk" TUXOS_EVIDENCE="evidence/$disk" python3 tests/boot.py || {

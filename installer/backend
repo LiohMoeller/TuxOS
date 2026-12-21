@@ -384,7 +384,13 @@ def install(r,layout,version,work):
         verify_owned_mounts(parts,root,owned)
         progress(6)
         esp=root/"efi"
-        for name,path in (("tuxos.efi","EFI/Linux/tuxos_"+version+".efi"),("bootx64.efi","EFI/BOOT/BOOTX64.EFI")):
+        for name,path in (
+            ("tuxos.efi","EFI/Linux/tuxos_"+version+".efi"),
+            ("shimx64.efi","EFI/BOOT/BOOTX64.EFI"),
+            ("bootx64.efi","EFI/BOOT/grubx64.efi"),
+            ("mmx64.efi","EFI/BOOT/mmx64.efi"),
+            ("TuxOS.der","EFI/BOOT/TuxOS.der"),
+        ):
             dest=esp/path
             dest.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(MEDIA/name,dest)

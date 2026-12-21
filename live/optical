@@ -18,8 +18,8 @@ menuentry "TuxOS ausprobieren oder installieren" {
 menuentry "Neustart" { reboot }
 menuentry "Herunterfahren" { halt }
 GRUB
-grub-mkstandalone -O x86_64-efi --locales="" --fonts="" --themes="" \
+grub-mkstandalone -O x86_64-efi --sbat=work/grub.sbat.csv --locales="" --fonts="" --themes="" \
     --modules="part_gpt part_msdos fat iso9660 normal search search_fs_file chain hashsum gcry_sha256 reboot halt sleep" \
     -o work/optical.efi boot/grub/grub.cfg=work/grub.cfg boot/grub/live.sha256=work/live.sha256
-sbsign --key "$keys/key" --cert dist/test.pem --output work/esp/EFI/BOOT/BOOTX64.EFI work/optical.efi
-sbverify --cert dist/test.pem work/esp/EFI/BOOT/BOOTX64.EFI
+sbsign --key "$keys/key" --cert dist/test.pem --output work/esp/EFI/BOOT/grubx64.efi work/optical.efi
+sbverify --cert dist/test.pem work/esp/EFI/BOOT/grubx64.efi
