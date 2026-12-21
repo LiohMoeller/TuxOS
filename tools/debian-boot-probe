@@ -10,9 +10,12 @@ apt-get update
 apt-get install -y --no-install-recommends busybox-static cpio sbsigntool binutils
 kernel=$(apt-cache depends linux-image-amd64 | awk '$1=="Depends:" && $2 ~ /^linux-image-[0-9].*-amd64$/ {print $2}')
 test "$(echo "$kernel" | wc -w)" -eq 1
-mkdir /pkgs
+binary=$(apt-cache depends "$kernel" | awk '$1=="Depends:" && $2 ~ /^linux-binary-[0-9].*-amd64$/ {print $2}')
+test "$(echo "$binary" | wc -w)" -eq 1
+install -d -o _apt /pkgs
+trap 'chown -R "$(stat -c "%u:%g" /out)" /out' EXIT
 cd /pkgs
-apt-get download shim-signed systemd-boot-efi-amd64-signed "$kernel"
+apt-get download shim-signed systemd-boot-efi-amd64-signed "$binary"
 for pkg in *.deb; do
     dpkg-deb -f "$pkg" Package Version
     dpkg-deb -x "$pkg" /tree
@@ -61,7 +64,7 @@ for variant in first second; do
     echo "$variant" >variant
     find . -print0 | cpio --null -o -H newc >"/out/$variant.cpio"
 done
-chown -R "$(stat -c '%u:%g' /out)" /out/*
+
 SID
 for variant in first second; do
     cat >loader/entries/probe.conf <<EOF
