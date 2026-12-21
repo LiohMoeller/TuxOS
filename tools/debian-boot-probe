@@ -9,12 +9,15 @@ docker run --rm -v "$PWD:/out" -w /out debian:sid bash -euc '
   test -n "$kernel"
   mkdir deb
   cd deb
-  apt-get download shim-signed grub-efi-amd64-signed "$kernel" busybox-static
+  apt-get download shim-signed grub-efi-amd64-signed busybox-static
+  apt-get -y --download-only --no-install-recommends install "$kernel"
+  cp /var/cache/apt/archives/linux-*.deb .
   sha256sum *.deb > ../evidence/packages.txt
   for p in *.deb; do dpkg-deb -x "$p" tree; done
   cp -L tree/usr/lib/shim/shimx64.efi.signed ../esp/EFI/BOOT/BOOTX64.EFI
   cp -L tree/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed ../esp/EFI/BOOT/grubx64.efi
-  cp tree/boot/vmlinuz-* ../esp/vmlinuz
+  find tree -iname "*vmlinuz*"
+  cp "$(find tree -type f -name 'vmlinuz*' -size +1M -print -quit)" ../esp/vmlinuz
   cp "$(find tree -name busybox -type f | head -1)" ../ram/bin/
 '
 ln -s busybox ram/bin/sh
