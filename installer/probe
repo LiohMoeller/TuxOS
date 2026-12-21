@@ -1,3 +1,10 @@
+# Verify the effective KScreenLocker settings as the disposable live user.
+for key in Autolock LockOnResume LockOnStart; do
+    if test "$(runuser -u live -- kreadconfig6 --file kscreenlockerrc --group Daemon --key "$key" --default true)" != false; then
+        echo QA_FAIL_LIVE_SCREEN_LOCK
+        exit 1
+    fi
+done
 echo QA_LIVE_BOOT
 
 for n in $(seq 1 90); do

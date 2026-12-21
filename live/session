@@ -12,7 +12,15 @@ tr -d '-' </proc/sys/kernel/random/uuid >"$rootmnt/etc/machine-id"
 chmod 0444 "$rootmnt/etc/machine-id"
 chroot "$rootmnt" /bin/sh -e <<'LIVE' || panic "Cannot prepare live session"
 useradd -m -d /var/lib/tuxos-live -s /bin/bash live
-mkdir -p /var/lib/tuxos-live/Desktop
+mkdir -p /var/lib/tuxos-live/Desktop /var/lib/tuxos-live/.config
+# The disposable live account has no usable password. Do not automatically
+# lock its session; this config stays in the live overlay, not the installed OS.
+cat >/var/lib/tuxos-live/.config/kscreenlockerrc <<'LOCKER'
+[Daemon]
+Autolock=false
+LockOnResume=false
+LockOnStart=false
+LOCKER
 printf '\n[Autologin]\nUser=live\nSession=plasma.desktop\n' >>/etc/plasmalogin.conf
 test ! -f /opt/installer/backend || chmod 755 /opt/installer/backend
 if test -f /opt/installer/install.desktop; then
