@@ -85,6 +85,10 @@ def page(lang, prefix, auto=False):
     for path, caption in d["gallery"]:
         gallery += f'<figure><a href="{prefix}{path}"><img src="{prefix}{path}" alt="{esc(caption)}" width="1280" height="800" loading="lazy"></a><figcaption>{esc(caption)}</figcaption></figure>'
     details = ""
+    arrow = ('<svg class="download-arrow" width="20" height="20" viewBox="0 0 20 20" '
+             'aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" '
+             'stroke-linecap="round" stroke-linejoin="round">'
+             '<path d="M2 10H18M11.5 3.5L18 10L11.5 16.5"/></svg>')
     download = ""
     technical = ""
     for i, part in enumerate(parts[1:]):
@@ -103,7 +107,7 @@ def page(lang, prefix, auto=False):
             if not labels:
                 raise ValueError(f"Missing download labels in {lang}")
             button, sums, archive = map(esc, labels.groups())
-            actions = (f'<div class="actions"><a class="primary" href="{ISO}">{button}<span aria-hidden="true">↓</span></a>'
+            actions = (f'<div class="actions"><a class="primary" href="{ISO}">{button}{arrow}</a>'
                        f'<a class="checksums" href="{SUMS}">{sums}</a>'
                        f'<a href="{REPO}/releases">{archive}</a></div>')
             html_body = render(body[:labels.start()], prefix) + actions
@@ -139,7 +143,7 @@ def page(lang, prefix, auto=False):
 <p class="platform">Debian · KDE Plasma · Immutable</p>
 <h1 id="title"><span>{esc(first)}</span> <em>{esc(last)}</em></h1>
 <p class="intro">{esc(d['hero_intro'])}</p>
-<div class="actions"><a class="primary" href="{ISO}">{button}<span aria-hidden="true">↓</span></a></div>
+<div class="actions"><a class="primary" href="{ISO}">{button}{arrow}</a></div>
 </div>
 <a class="cosmos" href="#screenshots" aria-label="{esc(d['screens'])}"><div class="laptop"><div class="laptop-screen"><img src="{prefix}{WALLPAPER}" alt="" width="3840" height="2160" fetchpriority="high"></div><div class="laptop-base" aria-hidden="true"></div></div></a>
 </section>

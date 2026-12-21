@@ -36,6 +36,12 @@ def main():
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     response = page.goto(base + locale + "/")
                     assert response.status == 200
+                    for selector in (".hero-copy .primary", "#detail-0 .primary"):
+                        assert page.locator(selector).evaluate("""a => {
+                            const box = a.getBoundingClientRect();
+                            const icon = a.querySelector('.download-arrow').getBoundingClientRect();
+                            return Math.abs(icon.y + icon.height/2 - box.y - box.height/2) < 1;
+                        }""")
                     download = page.locator('#detail-0 .primary')
                     assert download.get_attribute("href") == ISO
                     assert page.locator(".hero-copy .primary").get_attribute("href") == ISO

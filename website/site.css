@@ -73,8 +73,8 @@ footer span{margin-right:auto}
 
 .support{margin:48px 0 25px}.support>p{max-width:75ch}
 
-.hero-copy .primary,.download .primary{padding:15px 22px;gap:16px;font-weight:680;line-height:1.55}
-.hero-copy .primary span,.download .primary span{font-size:1em;line-height:inherit}
+.hero-copy .primary,.download .primary{padding:15px 22px;gap:16px;font-weight:700;line-height:1.55;justify-content:center;text-align:center}
+.download-arrow{display:block;flex:none;align-self:center}
 .download .actions{align-items:center;gap:12px 24px;margin:22px 0 0}
 .download .primary{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:480px){.download .actions{flex-direction:column;align-items:flex-start}.download .primary{justify-content:center;text-align:center}}
