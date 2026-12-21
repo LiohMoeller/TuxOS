@@ -79,7 +79,7 @@ After restarting, sign in with your new account using Plasma Login Manager, and 
 
 ![Plasma Login Manager](docs/screenshots/desktop-current/greeter-1.png)
 
-Please keep your password somewhere safe, as you could lose access to your files without it or a recovery method set up beforehand. We recommend keeping separate, encrypted backups of important files.
+Please keep your password somewhere safe, as you could lose access to your files without it. We recommend keeping separate, encrypted backups of important files.
 
 ## Install apps
 

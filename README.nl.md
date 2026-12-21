@@ -79,7 +79,7 @@ Meld je na het herstarten met je nieuwe account aan in Plasma Login Manager, waa
 
 ![Plasma-aanmelding](docs/screenshots/desktop-current/greeter-1.png)
 
-Bewaar je wachtwoord op een veilige plek, want zonder dit wachtwoord of een vooraf ingestelde herstelmethode kun je de toegang tot je bestanden verliezen. We raden daarom aan belangrijke bestanden ook afzonderlijk en versleuteld te back-uppen.
+Bewaar je wachtwoord op een veilige plek, want zonder dit wachtwoord kun je de toegang tot je bestanden verliezen. We raden daarom aan belangrijke bestanden ook afzonderlijk en versleuteld te back-uppen.
 
 ## Apps installeren
 

@@ -79,7 +79,7 @@ Após reiniciar, entre com a nova conta no Plasma Login Manager e sua área de t
 
 ![Login do Plasma](docs/screenshots/desktop-current/greeter-1.png)
 
-Guarde sua senha em um local seguro, pois sem ela ou um método de recuperação previamente configurado você poderá perder o acesso aos arquivos. Recomendamos manter backups criptografados e separados dos seus arquivos importantes.
+Guarde sua senha em um local seguro, pois sem ela você poderá perder o acesso aos arquivos. Recomendamos manter backups criptografados e separados dos seus arquivos importantes.
 
 ## Instale aplicativos
 

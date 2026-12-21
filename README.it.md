@@ -79,7 +79,7 @@ Dopo il riavvio accedi con il tuo nuovo account tramite Plasma Login Manager: il
 
 ![Accesso a Plasma](docs/screenshots/desktop-current/greeter-1.png)
 
-Conserva la password in un luogo sicuro, perché senza di essa o un metodo di recupero predisposto potresti perdere l’accesso ai tuoi file. Ti consigliamo quindi di conservare copie di sicurezza cifrate e separate dei file importanti.
+Conserva la password in un luogo sicuro, perché senza di essa potresti perdere l’accesso ai tuoi file. Ti consigliamo quindi di conservare copie di sicurezza cifrate e separate dei file importanti.
 
 ## Installa applicazioni
 

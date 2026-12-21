@@ -79,7 +79,7 @@ Tras reiniciar, inicia sesión con tu nueva cuenta en Plasma Login Manager y tu 
 
 ![Inicio de sesión de Plasma](docs/screenshots/desktop-current/greeter-1.png)
 
-Guarda la contraseña en un lugar seguro, ya que sin ella o un método de recuperación configurado de antemano podrías perder el acceso a tus archivos. Te recomendamos conservar copias de seguridad cifradas y separadas de tus archivos importantes.
+Guarda la contraseña en un lugar seguro, ya que sin ella podrías perder el acceso a tus archivos. Te recomendamos conservar copias de seguridad cifradas y separadas de tus archivos importantes.
 
 ## Instalar aplicaciones
 

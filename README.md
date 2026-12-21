@@ -79,7 +79,7 @@ Nach dem Neustart kannst du dich mit deinem neuen Benutzerkonto am Plasma Login 
 
 ![Plasma Login Manager](docs/screenshots/desktop-current/greeter-1.png)
 
-Bitte bewahre dein Passwort gut auf: Ohne dieses oder einen zuvor eingerichteten Wiederherstellungsweg kannst du den Zugriff auf deine Dateien verlieren. Wir empfehlen dir deshalb, wichtige Dateien zusätzlich separat und verschlüsselt zu sichern.
+Bitte bewahre dein Passwort gut auf. Ohne dein Passwort kannst du den Zugriff auf deine Dateien verlieren. Wir empfehlen dir deshalb, wichtige Dateien zusätzlich separat und verschlüsselt zu sichern.
 
 ## Apps installieren
 

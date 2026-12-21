@@ -79,7 +79,7 @@ Après le redémarrage, connectez-vous avec votre nouveau compte dans Plasma Log
 
 ![Écran de connexion Plasma](docs/screenshots/desktop-current/greeter-1.png)
 
-Veillez à conserver votre mot de passe en lieu sûr : sans celui-ci ou une méthode de récupération configurée au préalable, vous pourriez perdre l’accès à vos fichiers. Nous vous recommandons donc de conserver des sauvegardes chiffrées séparées de vos fichiers importants.
+Veillez à conserver votre mot de passe en lieu sûr. Sans ce mot de passe, vous pourriez perdre l’accès à vos fichiers. Nous vous recommandons donc de conserver des sauvegardes chiffrées séparées de vos fichiers importants.
 
 ## Installer des applications
 
