@@ -38,8 +38,8 @@ def exercise(window, controller):
                     return
                 obj("drives").setProperty("currentIndex",0)
             if page == 3:
-                obj("full").setProperty("text","TuxOS Test")
-                obj("user").setProperty("text","tuxqa")
+                obj("full").setProperty("text","Astrunaut")
+                obj("user").setProperty("text","astronaut")
                 obj("pass").forceActiveFocus()
             marker=("KEYBOARD", "REGION", "DRIVE", "ACCOUNT")[page]
             QTimer.singleShot(400,lambda:report(marker))

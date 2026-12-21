@@ -7,33 +7,33 @@ test ! -d /opt/installer
 if getent passwd live >/dev/null; then exit 1; fi
 findmnt -rn -M /usr -O ro
 veritysetup status tuxos-usr
-/usr/lib/tuxos/verify-home /home/tuxqa.home
-test ! -e /home/tuxqa/.local/share
+/usr/lib/tuxos/verify-home /home/astronaut.home
+test ! -e /home/astronaut/.local/share
 systemctl is-active systemd-homed
-getent passwd tuxqa >/dev/null
+getent passwd astronaut >/dev/null
 if [ ! -f /var/lib/tuxos/first-version ]; then
     python3 -I - <<'NEGATIVE'
 import dbus, json, secrets
 home=dbus.Interface(dbus.SystemBus().get_object("org.freedesktop.home1", "/org/freedesktop/home1"),
                     "org.freedesktop.home1.Manager")
 try:
-    home.AuthenticateHome("tuxqa",json.dumps({"secret":{"password":[secrets.token_urlsafe(32)]}}),timeout=60)
+    home.AuthenticateHome("astronaut",json.dumps({"secret":{"password":[secrets.token_urlsafe(32)]}}),timeout=60)
 except dbus.DBusException as exc:
     if exc.get_dbus_name() != "org.freedesktop.home1.BadPassword":
         raise SystemExit(exc.get_dbus_name())
 else:
     raise SystemExit("homed accepted an invalid password")
 NEGATIVE
-    if mountpoint -q /home/tuxqa; then exit 1; fi
+    if mountpoint -q /home/astronaut; then exit 1; fi
     echo QA_REJECTED
 fi
 test "$(findmnt -rn -M /tmp -o FSTYPE)" = tmpfs
 test "$(systemctl is-enabled packagekit.service)" = masked
 command -v tuxupdate
-test "$(dpkg-query -W -f='${Version}' tuxupdate)" = '0.1.0~alpha14'
+test "$(dpkg-query -W -f='${Version}' tuxupdate)" = '0.1.0~alpha17'
 dpkg-query -W tuxupdate
 test -s /usr/lib/tuxupdate/provider.py
-test -L /usr/lib/systemd/user/timers.target.wants/tuxupdate-clean.timer
+test "$(systemctl --global is-enabled tuxupdate-clean.timer)" = enabled
 updatectl --version
 for n in $(seq 1 120); do
     if systemctl is-active --quiet plasmalogin && pgrep -u plasmalogin -x kwin_wayland >/dev/null; then
@@ -47,14 +47,14 @@ for n in $(seq 1 150); do
         cat /etc/default/keyboard
         grep -v '^#' /etc/pam.d/common-auth
         journalctl -b -u plasmalogin -u systemd-homed -o cat --no-pager |
-            grep -Ei 'PAM|tuxqa|failed|denied|error|activate' |
+            grep -Ei 'PAM|astronaut|failed|denied|error|activate' |
             grep -Eiv 'secret|password[=:]|token[=:]|hash|credential|identity:' | tail -30 || :
-        homectl inspect tuxqa | grep -E 'State:|Storage:|Access:|Authentication:|Login:|Failed' || :
+        homectl inspect astronaut | grep -E 'State:|Storage:|Access:|Authentication:|Login:|Failed' || :
         systemctl --failed --no-pager
     fi
-    if pgrep -u tuxqa -x plasmashell >/dev/null && mountpoint -q /home/tuxqa; then
-        findmnt -rn -M /home/tuxqa
-        runuser -u tuxqa -- flatpak remotes --user --columns=name | grep -x flathub || { sleep 1; continue; }
+    if pgrep -u astronaut -x plasmashell >/dev/null && mountpoint -q /home/astronaut; then
+        findmnt -rn -M /home/astronaut
+        runuser -u astronaut -- flatpak remotes --user --columns=name | grep -x flathub || { sleep 1; continue; }
         echo QA_UNLOCKED
         exec /bin/sh -e /etc/systemd/system/qa-update
     fi

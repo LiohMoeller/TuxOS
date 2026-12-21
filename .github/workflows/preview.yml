@@ -36,6 +36,8 @@ jobs:
   bridge:
     uses: ./.github/workflows/sysupdated.yml
   desktop:
+    outputs:
+      fingerprint: ${{ steps.cert.outputs.fp }}
     needs: bridge
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -118,6 +120,8 @@ jobs:
           path: evidence/
           if-no-files-found: ignore
           retention-days: 7
+      - id: cert
+        run: echo "fp=$(openssl x509 -in dist/test.pem -noout -fingerprint -sha256 | cut -d= -f2)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v6
         with:
           name: unqualified-ci-media
@@ -160,3 +164,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash ota/publish-alpha.sh release-input/media release-input/ota
+
+  publish-iso:
+    needs: desktop
+    if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && inputs.publish_alpha != true && !contains(github.event.head_commit.message, '[tuxos-alpha-release]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: unqualified-ci-media
+          path: dist
+      - name: Verify signed ISO and publish versioned prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FP: ${{ needs.desktop.outputs.fingerprint }}
+        run: bash tools/publish-iso
