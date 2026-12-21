@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       persistent_signing:
-        description: 'Use the pinned TuxOS signing keys (no publication by default)'
+        description: 'Verify persistent signing only, without publishing the ISO'
         type: boolean
         default: false
       publish_alpha:
-        description: 'Publish the first public TuxOS Alpha after all signed-build tests'
+        description: 'Publish the initial signed OTA feed after all tests'
         type: boolean
         default: false
   pull_request:
@@ -62,13 +62,13 @@ jobs:
         if: (inputs.persistent_signing == true || (inputs.publish_alpha == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[tuxos-alpha-release]')))) && !(github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push'))
         run: exit 1
       - name: Build Debian Sid desktop
-        if: ${{ !(inputs.persistent_signing == true || (inputs.publish_alpha == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[tuxos-alpha-release]')))) }}
+        if: ${{ !(github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) }}
         run: |
           df -h .
           if [ "$GITHUB_EVENT_NAME" = push ]; then mkdir -p cache; fi
           docker run --rm --privileged -e TUXOS_VM_TEST=1 -v "$PWD:/src" -w /src debian:sid bash scripts/build
       - name: Build with dedicated TuxOS persistent signing keys
-        if: (inputs.persistent_signing == true || (inputs.publish_alpha == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[tuxos-alpha-release]')))) && github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+        if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           TUXOS_BUNDLE: ${{ secrets.TUXOS_OTA_SIGNING_V1 }}
         run: |
@@ -160,14 +160,14 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends gpgv gnupg cryptsetup-bin sbsigntool binutils
-      - name: Verify and publish the initial public TuxOS Alpha
+      - name: Verify and publish the initial signed OTA feed
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash ota/publish-alpha.sh release-input/media release-input/ota
 
   publish-iso:
     needs: desktop
-    if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && inputs.publish_alpha != true && !contains(github.event.head_commit.message, '[tuxos-alpha-release]')
+    if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && inputs.persistent_signing != true && inputs.publish_alpha != true && !contains(github.event.head_commit.message, '[tuxos-alpha-release]')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -179,7 +179,7 @@ jobs:
         with:
           name: unqualified-ci-media
           path: dist
-      - name: Verify signed ISO and publish versioned prerelease
+      - name: Verify signed ISO and publish versioned release
         env:
           GH_TOKEN: ${{ github.token }}
           FP: ${{ needs.desktop.outputs.fingerprint }}
