@@ -123,6 +123,15 @@ def page(lang, prefix, auto=False):
             section_id = "installation" if i == 1 else f"detail-{i}"
             section_class = "prose installation" if i == 1 else "prose"
             details += f'<section class="{section_class}" id="{section_id}"><h2>{esc(heading)}</h2>{render(body,prefix)}</section>'
+    schema = json.dumps({
+        "@context": "https://schema.org", "@type": "SoftwareApplication",
+        "@id": BASE + "#software", "name": "TuxOS", "url": BASE + lang + "/",
+        "description": d["intro"], "inLanguage": lang,
+        "applicationCategory": "UtilitiesApplication", "operatingSystem": "Debian Linux",
+        "image": BASE + "social.jpg", "sameAs": REPO,
+        "softwareVersion": VERSION, "downloadUrl": ISO,
+        "softwareRequirements": "x86-64; see the current installation documentation.",
+    }, ensure_ascii=True).replace("<", r"\u003c")
     return f"""<!doctype html>
 <html lang="{lang}"{' data-auto-language="true"' if auto else ''}>
 <head>
@@ -146,6 +155,7 @@ def page(lang, prefix, auto=False):
 {alternates}<link rel="alternate" hreflang="x-default" href="{BASE}">
 <link rel="icon" type="image/png" href="{prefix}{ICON}">
 <link rel="stylesheet" href="{prefix}site.css?v={CSS_VERSION}">
+<script type="application/ld+json">{schema}</script>
 <script src="{prefix}site.js?v={CSS_VERSION}" defer></script>
 </head>
 <body>
@@ -212,6 +222,8 @@ def build():
     (OUT / ".nojekyll").touch()
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
         "".join(f"<url><loc>{BASE}{lang}/</loc></url>" for lang in LOCALES) + "</urlset>\n")
+    (OUT / "robots.txt").write_text("User-agent: *\nAllow: /\n\nSitemap: " + BASE + "sitemap.xml\n", encoding="utf-8")
+    (OUT / "llms.txt").write_text("# TuxOS\n\n" + overview("en")["intro"] + "\n\n## Development status\n\n" + overview("en")["warning"] + "\n\n## Downloads\n\n- [Website](" + BASE + ")\n- [ISO](" + ISO + ")\n- [SHA256 checksums](" + SUMS + ")\n- [Source and documentation](" + REPO + ")\n", encoding="utf-8")
     print(f"Built {len(LOCALES)} language pages in {OUT}")
 
 if __name__ == "__main__":
