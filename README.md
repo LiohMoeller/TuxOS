@@ -6,7 +6,7 @@ Deutsch · [English](README.en.md) · [Français](README.fr.md) · [Italiano](RE
 
 Mit TuxOS möchten wir dir die Freiheit von Linux auf deinen Computer bringen. Dazu verbinden wir **KDE Plasma** mit einer unveränderlichen Basis aus Debian Sid. Dein Desktop läuft unter Wayland und lässt sich ganz nach deinen Wünschen gestalten. Über Discover kannst du zusätzliche Apps als Flatpaks in deinem eigenen Benutzerkonto installieren, während dein persönliches Verzeichnis durch LUKS2 geschützt ist.
 
-Vielleicht kennst du bereits Tuxphone, unser Linux-System für Smartphones. TuxOS ist das Gegenstück für deinen Computer und teilt mit Tuxphone sowohl die technische Grundlage als auch das Updateprogramm Tuxupdate. Dabei bleibt dein Computer ganz für sich nutzbar: Du brauchst weder ein Smartphone noch ein Onlinekonto oder einen Cloud-Dienst.
+Vielleicht kennst du bereits [Tuxphone](https://tuxphone.spacefun.ch/), unser Linux-System für Smartphones. TuxOS ist das Gegenstück für deinen Computer und teilt mit Tuxphone sowohl die technische Grundlage als auch das Updateprogramm Tuxupdate. Dabei bleibt dein Computer ganz für sich nutzbar: Du brauchst weder ein Smartphone noch ein Onlinekonto oder einen Cloud-Dienst.
 
 ## TuxOS herunterladen
 
@@ -23,61 +23,59 @@ Vielleicht kennst du bereits Tuxphone, unser Linux-System für Smartphones. TuxO
 
 Wenn du TuxOS installieren möchtest, öffne auf dem Live-Desktop die Anwendung **TuxOS installieren**. Der grafische Assistent begleitet dich Schritt für Schritt durch die Einrichtung.
 
-Die folgenden Originalaufnahmen stammen aus dem erfolgreichen [Build 125](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278). Die Startseite ist auf Deutsch, die weiteren Schritte zeigen das englische Testsystem. Die Angaben zu Laufwerk und Benutzerkonto sind Beispiele.
-
 ### 1. Sprache wählen
 
 Wähle deine Sprache. Auf der Willkommensseite stellt dir der Assistent TuxOS vor und führt dich durch die weiteren Schritte.
 
-![Sprache wählen (Build 125)](docs/screenshots/installer-125/installer-de.png)
+![Sprache wählen](docs/screenshots/installer-current/installer-de.png)
 
 ### 2. Tastatur einrichten
 
 Wähle die Belegung deiner physischen Tastatur und prüfe im Eingabefeld, ob Buchstaben, Zahlen und Sonderzeichen wie erwartet funktionieren.
 
-![Tastatur einrichten (Build 125)](docs/screenshots/installer-125/keyboard.png)
+![Tastatur einrichten](docs/screenshots/installer-current/keyboard.png)
 
 ### 3. Region und Zeit einstellen
 
 Wähle die passende Region und Zeitzone, damit Datum, Zahlen und Uhrzeit richtig angezeigt werden. Für die Schweiz kannst du zum Beispiel die passende deutsche oder französische Region wählen.
 
-![Region und Zeit einstellen (Build 125)](docs/screenshots/installer-125/region.png)
+![Region und Zeit einstellen](docs/screenshots/installer-current/region.png)
 
 ### 4. Ziellaufwerk auswählen
 
 Wähle für die aktuelle Testversion die leere virtuelle SSD. Prüfe besonders sorgfältig die Laufwerksbezeichnung und die Grösse. **Die Installation löscht sämtliche Daten auf dem gewählten Laufwerk.**
 
-![Ziellaufwerk auswählen (Build 125)](docs/screenshots/installer-125/drive.png)
+![Ziellaufwerk auswählen](docs/screenshots/installer-current/drive.png)
 
 ### 5. Dein Benutzerkonto erstellen
 
 Gib deinen Namen, Benutzernamen und einen Namen für den Computer ein. Wähle ein langes, einzigartiges Passwort, mit dem du dich später anmeldest und gleichzeitig dein LUKS2-verschlüsseltes Home-Verzeichnis entsperrst.
 
-![Dein Benutzerkonto erstellen (Build 125)](docs/screenshots/installer-125/account.png)
+![Dein Benutzerkonto erstellen](docs/screenshots/installer-current/account.png)
 
 ### 6. Alles überprüfen
 
 Nimm dir Zeit, die Zusammenfassung zu lesen. Kontrolliere insbesondere das Ziellaufwerk und bestätige ausdrücklich, dass es vollständig gelöscht werden darf. Erst danach startet die Installation.
 
-![Alles überprüfen (Build 125)](docs/screenshots/installer-125/review.png)
+![Alles überprüfen](docs/screenshots/installer-current/review.png)
 
 ### 7. TuxOS installieren
 
 Der Assistent prüft die Signaturen und richtet das System ein. Lass den Computer eingeschaltet und entferne das Installationsmedium noch nicht.
 
-![TuxOS installieren (Build 125)](docs/screenshots/installer-125/installation.png)
+![TuxOS installieren](docs/screenshots/installer-current/installation.png)
 
 ### 8. Neu starten
 
 Sobald die Installation erfolgreich abgeschlossen ist, starte den Computer neu und entferne das Installationsmedium. Danach kannst du dich mit deinem neuen Benutzerkonto anmelden.
 
-![Neu starten (Build 125)](docs/screenshots/installer-125/complete.png)
+![Neu starten](docs/screenshots/installer-current/complete.png)
 
 ## Erster Start
 
 Nach dem Neustart kannst du dich mit deinem neuen Benutzerkonto am Plasma Login Manager anmelden. Anschliessend begrüsst dich dein KDE-Plasma-Desktop.
 
-![Plasma Login Manager (Build 125)](docs/screenshots/TuxOS-20261221054058-greeter-1.png)
+![Plasma Login Manager](docs/screenshots/desktop-current/greeter-1.png)
 
 Bitte bewahre dein Passwort gut auf: Ohne dieses oder einen zuvor eingerichteten Wiederherstellungsweg kannst du den Zugriff auf deine Dateien verlieren. Wir empfehlen dir deshalb, wichtige Dateien zusätzlich separat und verschlüsselt zu sichern.
 
@@ -85,13 +83,13 @@ Bitte bewahre dein Passwort gut auf: Ohne dieses oder einen zuvor eingerichteten
 
 Mit TuxOS erhältst du bereits eine Auswahl an Anwendungen wie Firefox, Dolphin, Konsole, Kate, Ark, Spectacle, Gwenview und Okular. Wenn du weitere Apps benötigst, findest du sie in **Discover**, wo du Flatpaks aus Flathub für dein Benutzerkonto installieren und aktualisieren kannst. Sollte die Liste einmal leer sein, prüfe deine Internetverbindung und öffne Discover erneut. Mit `flatpak remotes --user` kannst du bei Bedarf nachsehen, welche Quellen für dein Konto eingerichtet sind.
 
-![Discover auf dem installierten Plasma-Desktop (Build 27)](docs/screenshots/TuxOS-20261217202918-desktop.webp)
+![Discover auf dem installierten Plasma-Desktop](docs/screenshots/desktop-current/plasma-discover.png)
 
 ## Wie bekomme ich Updates?
 
 Für Aktualisierungen gibt es zwei Anlaufstellen: **Tuxupdate** kümmert sich um dein System, während du deine Apps über Discover auf dem neuesten Stand hältst. Anders als bei einem herkömmlichen Debian wird das unveränderliche Basissystem als Ganzes aktualisiert, statt einzelne Systempakete mit apt zu aktualisieren. Durch die beiden System-Slots kannst du bei Bedarf zur vorherigen vorhandenen Version zurückkehren, ohne dabei deine persönlichen Dateien und Einstellungen zurückzusetzen.
 
-![Tuxupdate alpha17 – Systemupdate (Build 125)](docs/screenshots/TuxOS-20261221054058-tuxupdate.png)
+![Tuxupdate – Systemupdate](docs/screenshots/desktop-current/tuxupdate.png)
 
 Der [Build-Workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) erstellt Images bei relevanten Änderungen, manuell und jeden Montag. Der öffentliche Updatekanal ist noch nicht freigegeben.
 
@@ -103,14 +101,13 @@ Weitere Informationen: [Architektur](docs/architecture.md) · [Sicherheit](docs/
 
 Der eigene Code steht unter [GPL-3.0-or-later](LICENSE). Die [Bildnachweise](branding/CREDITS) nennen die Herkunft und Lizenzen des Weltraum-Artworks und der Icons.
 
-Weitere Projekte: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate)
+Weitere Projekte: [Tuxphone](https://tuxphone.spacefun.ch/) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate)
 
 ## Für Entwickler und Tester: TuxOS in QEMU ausprobieren
 
-[Builds und Testresultate](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-Aufnahmen aus Build 125](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278)
+[Builds und Testresultate](https://github.com/LiohMoeller/TuxOS/actions)
 
 [Alle Versionen · ISO · Prüfsummen](https://github.com/LiohMoeller/TuxOS/releases)
-
 
 Du kannst den Desktop und den grafischen Installer in einer virtuellen Maschine ausprobieren. Für unsere Tests verwenden wir einen virtuellen AMD64-Rechner mit UEFI, zwei CPU-Kernen, 6 GiB RAM und einer leeren virtuellen SSD mit 64 GiB. Die tatsächliche Mindestgrösse hängt vom Image ab.
 

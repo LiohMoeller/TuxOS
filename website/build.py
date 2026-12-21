@@ -24,7 +24,6 @@ LOCALES = json.loads((ROOT / "website/locales.json").read_text())
 ICON = "branding/icons/256x256/tuxos.png"
 WALLPAPER = "branding/wallpaper/tuxos-saturn-4k.jpg"
 SCREENSHOT_LINK = re.compile(r"!?\[([^\]]+)\]\((docs/screenshots/[^)]+)\)")
-RUN_LINK = re.compile(r"https://github\.com/LiohMoeller/TuxOS/actions/runs/\d+")
 
 def esc(value):
     return html.escape(value, quote=True)
@@ -51,6 +50,7 @@ def overview(lang):
     lead = readme.split("\n## ", 1)[0].strip().split("\n\n")
     d["tagline"] = lead[1].removeprefix("**").removesuffix("**")
     d["intro"] = re.sub(r"\*\*([^*]+)\*\*", r"\1", " ".join(lead[3:]))
+    d["intro"] = d["intro"].replace("[Tuxphone](https://tuxphone.spacefun.ch/)", "Tuxphone")
     status = re.search(r"^> \[!WARNING\]\n((?:> [^\n]+(?:\n|$))+)", readme, re.M)
     assert status, "Missing development warning"
     status = " ".join(line.removeprefix("> ") for line in status.group(1).splitlines())
@@ -58,7 +58,6 @@ def overview(lang):
     d["warning"] = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", status).strip()
     d["images"] = [(path, caption) for caption, path in SCREENSHOT_LINK.findall(readme)]
     d["gallery"] = [(path, caption) for path, caption in d["images"] if not path.startswith("docs/screenshots/installer-")]
-    d["run"] = RUN_LINK.search(readme).group()
     assert len(d["gallery"]) >= 3 and d["warning"] and d["intro"] and d["tagline"]
     return d
 
@@ -81,6 +80,7 @@ def page(lang, prefix, auto=False):
     else:
         first, last = d["tagline"].split(" Linux ", 1)
         last = "Linux " + last
+    overview_html = esc(d["intro"]).replace("Tuxphone", '<a href="https://tuxphone.spacefun.ch/">Tuxphone</a>', 1)
     gallery = ""
     for path, caption in d["gallery"]:
         gallery += f'<figure><a href="{prefix}{path}"><img src="{prefix}{path}" alt="{esc(caption)}" width="1280" height="800" loading="lazy"></a><figcaption>{esc(caption)}</figcaption></figure>'
@@ -147,8 +147,8 @@ def page(lang, prefix, auto=False):
 <section id="discover" aria-label="{esc(d['discover'])}"><div class="features">{cards}</div></section>
 <section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p></section>
 {download}
-<p class="overview">{esc(d['intro'])}</p>
-<section class="screens" id="screenshots"><div class="section-title"><h2>{esc(d['screens'])}</h2><p>{esc(d['evidence'])}</p></div><div class="gallery">{gallery}</div></section>
+<p class="overview">{overview_html}</p>
+<section class="screens" id="screenshots"><div class="section-title"><h2>{esc(d['screens'])}</h2></div><div class="gallery">{gallery}</div></section>
 <div class="documentation">{details}
 <section class="support prose" id="support" aria-labelledby="support-title">
 <h2 id="support-title">{esc(d['support'])}</h2>

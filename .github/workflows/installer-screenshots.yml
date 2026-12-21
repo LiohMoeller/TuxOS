@@ -17,8 +17,8 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.id == 50680319895 &&
-       github.event.workflow_run.head_sha == '5fc0aa8e7bd4fabfe2bc41fcf5c0fc5cc876ea58' &&
+      (github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     permissions:
@@ -37,9 +37,17 @@ jobs:
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
           jq -e --arg repo "$GITHUB_REPOSITORY" '.head_repository.full_name == $repo and .path == ".github/workflows/preview.yml" and .conclusion == "success"' "$RUNNER_TEMP/run.json"
+          jq -e '.head_branch == "main" and (.event == "push" or .event == "schedule" or .event == "workflow_dispatch")' "$RUNNER_TEMP/run.json"
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.target_commitish')
+          if [[ "$release" != "$(jq -r .head_sha "$RUNNER_TEMP/run.json")" ]]; then
+            echo "No matching current release"
+            exit 0
+          fi
+          echo "IMPORT_FRAMES=yes" >> "$GITHUB_ENV"
           echo "BUILD=$(jq -r .run_number "$RUNNER_TEMP/run.json")" >> "$GITHUB_ENV"
           gh run download "$RUN_ID" -n vm-evidence -D "$RUNNER_TEMP/frames"
       - name: Validate the complete walkthrough in every language
+        if: env.IMPORT_FRAMES == 'yes'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y pandoc python3-pil
@@ -47,10 +55,11 @@ jobs:
           python3 website/build.py
           python3 website/check_static.py
       - name: Publish README set and explicitly trigger Pages for the bot commit
+        if: env.IMPORT_FRAMES == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -- README*.md "docs/screenshots/installer-$BUILD/"
+          git add -- docs/screenshots/installer-current/ docs/screenshots/desktop-current/
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Refresh localized installer walkthroughs from build $BUILD"
             git push origin HEAD:main

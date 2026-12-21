@@ -6,7 +6,7 @@
 
 TuxOS で、Linux の自由をあなたのコンピューターに届けたいと考えています。**KDE Plasma** と変更不可の Debian Sid ベースを組み合わせることで、Wayland 上で動作し、好みに合わせて設定できるデスクトップを実現します。Discover を使えば、自分のアカウントに Flatpak アプリを追加でき、ホームディレクトリは LUKS2 による暗号化で保護されます。
 
-スマートフォン向け Linux システムの Tuxphone をご存じかもしれません。TuxOS はそのデスクトップ向けプロジェクトで、技術基盤とアップデートアプリ Tuxupdate を共有しています。スマートフォンやオンラインアカウント、クラウドサービスを用意する必要はなく、TuxOS 単体で利用できます。
+スマートフォン向け Linux システムの [Tuxphone](https://tuxphone.spacefun.ch/) をご存じかもしれません。TuxOS はそのデスクトップ向けプロジェクトで、技術基盤とアップデートアプリ Tuxupdate を共有しています。スマートフォンやオンラインアカウント、クラウドサービスを用意する必要はなく、TuxOS 単体で利用できます。
 
 ## TuxOS をダウンロード
 
@@ -23,61 +23,59 @@ TuxOS で、Linux の自由をあなたのコンピューターに届けたい�
 
 インストールする準備ができたら、ライブデスクトップから **TuxOS をインストール** を開いてください。グラフィカルインストーラーが各手順を案内します。
 
-以下は正常に完了した [ビルド 125](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278) の実際の画面です。ようこそ画面は日本語、続く手順は英語のテストシステムを示しています。ディスクとアカウントの情報は例です。
-
 ### 1. 言語を選ぶ
 
 お好みの言語を選んでください。ようこそ画面では TuxOS の特徴が紹介され、次の手順へ進めます。
 
-![言語を選ぶ (Build 125)](docs/screenshots/installer-125/installer-ja.png)
+![言語を選ぶ](docs/screenshots/installer-current/installer-ja.png)
 
 ### 2. キーボードを設定する
 
 物理キーボードの配列を選択し、入力欄で文字、数字、特殊文字が正しく入力できるか確認してください。
 
-![キーボードを設定する (Build 125)](docs/screenshots/installer-125/keyboard.png)
+![キーボードを設定する](docs/screenshots/installer-current/keyboard.png)
 
 ### 3. 地域と時刻を設定する
 
 日付、数字、時刻が正しく表示されるように、地域とタイムゾーンを選択します。
 
-![地域と時刻を設定する (Build 125)](docs/screenshots/installer-125/region.png)
+![地域と時刻を設定する](docs/screenshots/installer-current/region.png)
 
 ### 4. インストール先のドライブを選ぶ
 
 現在のテスト版では、空の仮想 SSD を選択してください。ドライブ名と容量を慎重に確認します。**インストールすると選択したドライブの全データが消去されます。**
 
-![インストール先のドライブを選ぶ (Build 125)](docs/screenshots/installer-125/drive.png)
+![インストール先のドライブを選ぶ](docs/screenshots/installer-current/drive.png)
 
 ### 5. アカウントを作成する
 
 名前、ユーザー名、コンピューター名を入力し、長く固有のパスワードを設定してください。ログインと LUKS2 で暗号化されたホームディレクトリのロック解除に使います。
 
-![アカウントを作成する (Build 125)](docs/screenshots/installer-125/account.png)
+![アカウントを作成する](docs/screenshots/installer-current/account.png)
 
 ### 6. 設定を確認する
 
 概要を確認し、特にインストール先のドライブに注意してください。ドライブ全体の消去を明示的に承認してからインストールを開始します。
 
-![設定を確認する (Build 125)](docs/screenshots/installer-125/review.png)
+![設定を確認する](docs/screenshots/installer-current/review.png)
 
 ### 7. TuxOS をインストールする
 
 インストーラーが署名を確認し、システムを設定します。電源を入れたままにし、インストールメディアはまだ取り外さないでください。
 
-![TuxOS をインストールする (Build 125)](docs/screenshots/installer-125/installation.png)
+![TuxOS をインストールする](docs/screenshots/installer-current/installation.png)
 
 ### 8. 再起動する
 
 インストールが正常に完了したら、コンピューターを再起動し、インストールメディアを取り外してください。新しいアカウントでログインできます。
 
-![再起動する (Build 125)](docs/screenshots/installer-125/complete.png)
+![再起動する](docs/screenshots/installer-current/complete.png)
 
 ## 初回起動
 
 再起動したら、Plasma Login Manager で新しいアカウントにログインしてください。KDE Plasma のデスクトップがあなたを迎えます。
 
-![Plasma ログイン画面（ビルド 125）](docs/screenshots/TuxOS-20261221054058-greeter-1.png)
+![Plasma ログイン画面](docs/screenshots/desktop-current/greeter-1.png)
 
 パスワードや事前に設定した復旧手段がないと、ファイルへアクセスできなくなる可能性があるため、パスワードは大切に保管してください。重要なファイルについては、別の場所にも暗号化したバックアップを保存することをおすすめします。
 
@@ -85,13 +83,13 @@ TuxOS で、Linux の自由をあなたのコンピューターに届けたい�
 
 TuxOS には Firefox、Dolphin、Konsole、Kate、Ark、Spectacle、Gwenview、Okular などのアプリが含まれています。さらに必要なアプリがあれば、**Discover** から自分のアカウント用に設定された Flathub の Flatpak をインストールしたり更新したりできます。一覧が空の場合は、インターネット接続を確認してから Discover を開き直してください。`flatpak remotes --user` で自分のアカウントに設定されているソースも確認できます。
 
-![インストール済み Plasma デスクトップの Discover（ビルド 27）](docs/screenshots/TuxOS-20261217202918-desktop.webp)
+![インストール済み Plasma デスクトップの Discover](docs/screenshots/desktop-current/plasma-discover.png)
 
 ## アップデート方法
 
 コンピューターを最新の状態に保つには、システムの更新に **Tuxupdate** を、アプリの更新には Discover を使います。一般的な Debian のインストールとは異なり、TuxOS は apt で個々のシステムパッケージを更新するのではなく、変更不可のベース全体を更新します。2 つのシステムスロットにより、必要に応じて利用可能な以前のバージョンに戻せますが、個人ファイルや設定は元に戻りません。
 
-![Tuxupdate alpha17 – システムアップデート（ビルド 125）](docs/screenshots/TuxOS-20261221054058-tuxupdate.png)
+![Tuxupdate – システムアップデート](docs/screenshots/desktop-current/tuxupdate.png)
 
 [ビルドワークフロー](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) は関連変更時、手動実行時、毎週月曜日にイメージを作成します。公開アップデートチャンネルは未承認です。
 
@@ -103,14 +101,13 @@ TuxOS をお試しいただき、ご感想をお聞かせいただけるとう�
 
 独自コードは [GPL-3.0-or-later](LICENSE) です。画像やアイコンのライセンスは [クレジット](branding/CREDITS) を参照してください。
 
-関連プロジェクト: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate)
+関連プロジェクト: [Tuxphone](https://tuxphone.spacefun.ch/) · [Tuxupdate](https://github.com/LiohMoeller/Tuxupdate)
 
 ## 開発者・テスター向け：QEMU で TuxOS を試す
 
-[ビルドとテスト結果](https://github.com/LiohMoeller/TuxOS/actions) · [ビルド 125 の QEMU 画像](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278)
+[ビルドとテスト結果](https://github.com/LiohMoeller/TuxOS/actions)
 
 [すべてのバージョン · ISO · チェックサム](https://github.com/LiohMoeller/TuxOS/releases)
-
 
 テスト用 VM は UEFI、2 CPU コア、6 GiB RAM、空の 64 GiB 仮想 SSD を使用します。必要な最小容量はイメージによって異なります。[ビルドガイド](docs/build.md) に従ってテストイメージを作成し、署名と SHA-256 チェックサムを検証してください。同梱のテスト証明書だけでは真正性を確認できません。
 
