@@ -12,12 +12,12 @@ Misschien ken je Tuxphone al, ons Linux-systeem voor smartphones. TuxOS is de de
 
 | Platform | Status |
 | --- | --- |
-| Intel- en AMD-pc’s (64 bit, UEFI) | In ontwikkeling |
+| Intel- en AMD-pc’s (64 bit, UEFI) | Release |
 
-Zodra de eerste ISO is goedgekeurd, vind je deze samen met de controlesommen op de [releasepagina](https://github.com/LiohMoeller/TuxOS/releases).
+**[ISO downloaden · Controlesommen](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Alle versies](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> TuxOS is in een vroege ontwikkelingsfase. Er is nog geen goedgekeurde ISO. Het installatieprogramma accepteert alleen de speciale virtuele testschijf. **De installatie wist de volledige doelschijf.** Gebruik nog geen werkcomputer.
+> De installatie wist de volledige geselecteerde schijf. Gebruik een lege virtuele schijf. De installatie is getest in QEMU met VirtIO, SATA en NVMe. Tests in VirtualBox en op fysieke hardware staan nog open.
 
 ## TuxOS installeren met het grafische installatieprogramma
 
@@ -109,7 +109,7 @@ Verwante projecten: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxu
 
 [Builds en testresultaten](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-schermafbeeldingen van build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
-**Test-ISO voor QEMU (AMD64):** [Actuele CI-builds](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml). Kies een geslaagde run van maximaal twee dagen oud en download `unqualified-ci-media` onder ‘Artifacts’ (GitHub-aanmelding vereist). Het archief bevat de ISO en controlebestanden. Artefacten verlopen na twee dagen. Uitsluitend voor geïsoleerde QEMU-test-VM’s; geen goedgekeurde ISO.
+[Alle versies · ISO · Controlesommen](https://github.com/LiohMoeller/TuxOS/releases)
 
 
 Onze test-VM gebruikt UEFI, twee CPU-kernen, 6 GiB RAM en een lege virtuele SSD van 64 GiB. De minimale schijfgrootte hangt af van het image. Volg de [bouwhandleiding](docs/build.md) om een testimage te maken en handtekeningen en SHA-256-controlesommen te controleren. Een meegeleverd testcertificaat alleen bewijst geen authenticiteit.

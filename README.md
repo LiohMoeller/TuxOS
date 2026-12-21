@@ -12,12 +12,12 @@ Vielleicht kennst du bereits Tuxphone, unser Linux-System für Smartphones. TuxO
 
 | Plattform | Stand |
 | --- | --- |
-| Intel- und AMD-PCs (64 Bit, UEFI) | In Entwicklung |
+| Intel- und AMD-PCs (64 Bit, UEFI) | Release |
 
-Sobald die erste ISO freigegeben ist, findest du sie zusammen mit den Prüfsummen auf der [Release-Seite](https://github.com/LiohMoeller/TuxOS/releases).
+**[ISO herunterladen · Prüfsummen](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Alle Versionen](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> TuxOS befindet sich in einer frühen Entwicklungsphase. Es gibt noch keine freigegebene ISO. Der Installer akzeptiert derzeit nur die eigens dafür eingerichtete virtuelle Testplatte. **Bei der Installation wird das gesamte Ziellaufwerk gelöscht.** Verwende noch keinen Arbeitsrechner.
+> Die Installation löscht das gesamte ausgewählte Laufwerk. Verwende eine leere virtuelle Festplatte. Die Installation wurde in QEMU mit VirtIO, SATA und NVMe getestet. Tests in VirtualBox und auf echter Hardware stehen noch aus.
 
 ## TuxOS mit dem grafischen Installer installieren
 
@@ -109,7 +109,7 @@ Weitere Projekte: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupd
 
 [Builds und Testresultate](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-Aufnahmen aus Build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
-**Test-ISO für QEMU (AMD64):** [Aktuelle CI-Builds](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml). Wähle einen erfolgreichen, höchstens zwei Tage alten Lauf und lade unter „Artifacts“ das Archiv `unqualified-ci-media` herunter (GitHub-Anmeldung erforderlich). Es enthält die ISO und die Prüfdateien. Die Artefakte verfallen nach zwei Tagen. Nur für isolierte QEMU-Test-VMs; keine freigegebene ISO.
+[Alle Versionen · ISO · Prüfsummen](https://github.com/LiohMoeller/TuxOS/releases)
 
 
 Du kannst den Desktop und den grafischen Installer in einer virtuellen Maschine ausprobieren. Für unsere Tests verwenden wir einen virtuellen AMD64-Rechner mit UEFI, zwei CPU-Kernen, 6 GiB RAM und einer leeren virtuellen SSD mit 64 GiB. Die tatsächliche Mindestgrösse hängt vom Image ab.

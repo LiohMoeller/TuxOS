@@ -12,12 +12,12 @@ Forse conosci già Tuxphone, il nostro sistema Linux per smartphone. TuxOS ne è
 
 | Piattaforma | Stato |
 | --- | --- |
-| PC Intel e AMD (64 bit, UEFI) | In sviluppo |
+| PC Intel e AMD (64 bit, UEFI) | Release |
 
-Quando la prima ISO sarà approvata, la troverai insieme ai checksum nella [pagina delle versioni](https://github.com/LiohMoeller/TuxOS/releases).
+**[Scarica la ISO · Somme di controllo](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Tutte le versioni](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> TuxOS è in una fase iniziale di sviluppo. Non esiste ancora una ISO approvata. Il programma di installazione accetta solo il disco virtuale di prova dedicato. **L’installazione cancella tutto il disco di destinazione.** Non usare ancora un computer di lavoro.
+> L’installazione cancella tutto il disco selezionato. Usa un disco virtuale vuoto. Abbiamo provato l’installazione in QEMU con VirtIO, SATA e NVMe. Restano da fare le prove in VirtualBox e su hardware fisico.
 
 ## Installa TuxOS con il programma grafico
 
@@ -109,7 +109,7 @@ Progetti correlati: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxu
 
 [Build e test](https://github.com/LiohMoeller/TuxOS/actions) · [Schermate QEMU della build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
-**ISO di prova per QEMU (AMD64):** [Build CI attuali](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml). Scegli un’esecuzione riuscita degli ultimi due giorni e scarica `unqualified-ci-media` in «Artifacts» (accesso a GitHub richiesto). L’archivio contiene la ISO e i file di verifica. Gli artefatti scadono dopo due giorni. Solo per VM QEMU di prova isolate; ISO non approvata.
+[Tutte le versioni · ISO · Somme di controllo](https://github.com/LiohMoeller/TuxOS/releases)
 
 
 La VM di riferimento usa UEFI, due core CPU, 6 GiB di RAM e un SSD virtuale vuoto da 64 GiB. La dimensione minima dipende dall’immagine. Segui la [guida alla compilazione](docs/build.md) per creare un’immagine di prova e verificare firme e checksum SHA-256. Un certificato di prova incluso non basta a stabilirne l’autenticità.

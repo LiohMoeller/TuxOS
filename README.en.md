@@ -12,12 +12,12 @@ You may already know Tuxphone, our Linux system for smartphones. TuxOS is its de
 
 | Platform | Status |
 | --- | --- |
-| Intel and AMD PCs (64-bit, UEFI) | In development |
+| Intel and AMD PCs (64-bit, UEFI) | Release |
 
-Once the first ISO has been approved, you will find it together with its checksums on the [release page](https://github.com/LiohMoeller/TuxOS/releases).
+**[Download ISO · Checksums](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [All versions](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> TuxOS is in early development. There is no approved ISO yet. The installer currently accepts only the dedicated virtual test disk. **Installation erases the entire target drive.** Do not use a work computer yet.
+> Installation erases the entire selected drive. Use an empty virtual disk. Installation has been tested in QEMU with VirtIO, SATA and NVMe. VirtualBox and physical hardware remain untested.
 
 ## Install TuxOS with the graphical installer
 
@@ -109,7 +109,7 @@ Related projects: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupd
 
 [Builds and test results](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU screenshots from build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
-**Test ISO for QEMU (AMD64):** [Current CI builds](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml). Choose a successful run no more than two days old and download `unqualified-ci-media` under Artifacts (GitHub sign-in required). The archive contains the ISO and verification files. Artifacts expire after two days. For isolated QEMU test VMs only; not an approved ISO.
+[All versions · ISO · Checksums](https://github.com/LiohMoeller/TuxOS/releases)
 
 
 Our reference VM uses UEFI, two CPU cores, 6 GiB of RAM and an empty 64 GiB virtual SSD. The actual minimum disk size depends on the image. Follow the [build guide](docs/build.md) to create a test image and verify its signatures and SHA-256 checksums. A bundled test certificate alone cannot establish authenticity.

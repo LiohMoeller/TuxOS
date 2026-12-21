@@ -12,12 +12,12 @@ TuxOS で、Linux の自由をあなたのコンピューターに届けたい�
 
 | プラットフォーム | 開発状況 |
 | --- | --- |
-| Intel / AMD PC（64 ビット、UEFI） | 開発中 |
+| Intel / AMD PC（64 ビット、UEFI） | Release |
 
-最初の ISO が承認され次第、チェックサムとともに [リリースページ](https://github.com/LiohMoeller/TuxOS/releases) で公開されます。
+**[ISO をダウンロード · チェックサム](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [すべてのバージョン](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> TuxOS は初期開発段階です。承認済みの ISO はまだありません。インストーラーは専用の仮想テストディスクのみを受け付けます。**インストールすると対象ディスクの全データが消去されます。** まだ業務用 PC では使用しないでください。
+> インストールすると選択したディスクのデータがすべて消去されます。空の仮想ディスクを使用してください。QEMU で VirtIO、SATA、NVMe を使ったインストールを確認しました。VirtualBox と実機ではまだ検証していません。
 
 ## グラフィカルインストーラーで TuxOS をインストール
 
@@ -109,7 +109,7 @@ TuxOS をお試しいただき、ご感想をお聞かせいただけるとう�
 
 [ビルドとテスト結果](https://github.com/LiohMoeller/TuxOS/actions) · [ビルド 32 の QEMU 画像](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
-**QEMU（AMD64）用テスト ISO：** [最新の CI ビルド](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml)。2 日以内に成功した実行を選び、「Artifacts」から `unqualified-ci-media` をダウンロードしてください（GitHub へのログインが必要です）。アーカイブには ISO と検証用ファイルが入っています。成果物の有効期限は 2 日間です。隔離された QEMU テスト用 VM 専用であり、承認済みの ISO ではありません。
+[すべてのバージョン · ISO · チェックサム](https://github.com/LiohMoeller/TuxOS/releases)
 
 
 テスト用 VM は UEFI、2 CPU コア、6 GiB RAM、空の 64 GiB 仮想 SSD を使用します。必要な最小容量はイメージによって異なります。[ビルドガイド](docs/build.md) に従ってテストイメージを作成し、署名と SHA-256 チェックサムを検証してください。同梱のテスト証明書だけでは真正性を確認できません。

@@ -12,12 +12,12 @@ Quizá ya conozcas Tuxphone, nuestro sistema Linux para teléfonos inteligentes.
 
 | Plataforma | Estado |
 | --- | --- |
-| PC Intel y AMD (64 bits, UEFI) | En desarrollo |
+| PC Intel y AMD (64 bits, UEFI) | Release |
 
-Cuando se apruebe la primera ISO, la encontrarás junto a sus sumas de comprobación en la [página de versiones](https://github.com/LiohMoeller/TuxOS/releases).
+**[Descargar ISO · Sumas de verificación](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Todas las versiones](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> TuxOS está en una fase temprana de desarrollo. Aún no hay una ISO aprobada. El instalador solo acepta el disco virtual de prueba dedicado. **La instalación borra todo el disco de destino.** No uses todavía un ordenador de trabajo.
+> La instalación borra todo el disco seleccionado. Usa un disco virtual vacío. Hemos probado la instalación en QEMU con VirtIO, SATA y NVMe. Faltan las pruebas en VirtualBox y en equipos físicos.
 
 ## Instalar TuxOS con el instalador gráfico
 
@@ -109,7 +109,7 @@ Proyectos relacionados: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [
 
 [Compilaciones y pruebas](https://github.com/LiohMoeller/TuxOS/actions) · [Capturas QEMU de la compilación 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
-**ISO de prueba para QEMU (AMD64):** [Compilaciones CI actuales](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml). Elige una ejecución correcta de los últimos dos días y descarga `unqualified-ci-media` en «Artifacts» (requiere iniciar sesión en GitHub). El archivo contiene la ISO y los ficheros de verificación. Los artefactos caducan tras dos días. Solo para VM QEMU de prueba aisladas; ISO no aprobada.
+[Todas las versiones · ISO · Sumas de verificación](https://github.com/LiohMoeller/TuxOS/releases)
 
 
 Nuestra VM de referencia utiliza UEFI, dos núcleos, 6 GiB de RAM y un SSD virtual vacío de 64 GiB. El tamaño mínimo depende de la imagen. Sigue la [guía de compilación](docs/build.md) para crear una imagen de prueba y verificar firmas y sumas SHA-256. Un certificado de prueba incluido no demuestra por sí solo la autenticidad.

@@ -12,12 +12,12 @@ Vous connaissez peut-être déjà Tuxphone, notre système Linux pour smartphone
 
 | Plateforme | État |
 | --- | --- |
-| PC Intel et AMD (64 bits, UEFI) | En développement |
+| PC Intel et AMD (64 bits, UEFI) | Release |
 
-Dès que la première ISO sera approuvée, vous la trouverez avec ses sommes de contrôle sur la [page des versions](https://github.com/LiohMoeller/TuxOS/releases).
+**[Télécharger l’ISO · Sommes de contrôle](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Toutes les versions](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> TuxOS est en début de développement. Aucune ISO n’est encore approuvée. L’installateur accepte uniquement le disque virtuel de test dédié. **L’installation efface tout le disque cible.** N’utilisez pas encore un ordinateur de travail.
+> L’installation efface tout le disque sélectionné. Utilise un disque virtuel vide. Nous avons testé l’installation sous QEMU avec VirtIO, SATA et NVMe. Les tests sous VirtualBox et sur du matériel physique restent à faire.
 
 ## Installer TuxOS avec l’assistant graphique
 
@@ -109,7 +109,7 @@ Projets associés : [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxu
 
 [Compilations et tests](https://github.com/LiohMoeller/TuxOS/actions) · [Captures QEMU du build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
 
-**ISO de test pour QEMU (AMD64) :** [Builds CI actuels](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml). Choisissez une exécution réussie datant de moins de deux jours et téléchargez `unqualified-ci-media` dans « Artifacts » (connexion à GitHub requise). L’archive contient l’ISO et les fichiers de vérification. Les artefacts expirent après deux jours. Réservé aux VM QEMU de test isolées ; ISO non approuvée.
+[Toutes les versions · ISO · Sommes de contrôle](https://github.com/LiohMoeller/TuxOS/releases)
 
 
 Notre machine virtuelle de référence utilise UEFI, deux cœurs CPU, 6 Gio de RAM et un SSD virtuel vide de 64 Gio. La taille minimale dépend de l’image. Suivez le [guide de compilation](docs/build.md) pour créer une image de test et vérifier ses signatures et sommes SHA-256. Un certificat de test fourni ne suffit pas à établir l’authenticité.
