@@ -13,7 +13,7 @@ import shutil
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-from build import LOCALES, WALLPAPER, overview
+from build import ISO, SUMS, LOCALES, WALLPAPER, overview
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *_args):
@@ -37,7 +37,9 @@ def main():
                     response = page.goto(base + locale + "/")
                     assert response.status == 200
                     download = page.locator('#detail-0 .primary')
-                    assert download.get_attribute("href") == "https://github.com/LiohMoeller/TuxOS/releases/latest"
+                    assert download.get_attribute("href") == ISO
+                    assert page.locator(".hero-copy .primary").get_attribute("href") == ISO
+                    assert page.locator("#detail-0 .checksums").get_attribute("href") == SUMS
                     assert download.evaluate("a => a.scrollWidth <= a.clientWidth + 1")
                     assert page.locator("html").get_attribute("lang") == locale
                     assert page.locator("h1").text_content() == d["tagline"]

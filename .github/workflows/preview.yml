@@ -26,7 +26,7 @@ on:
     - cron: '15 4 * * 1'
   push:
     branches: [main]
-    paths-ignore: ['README*', 'docs/**', 'installer/**', 'tests/test_*.py', '.github/workflows/installer.yml', '.github/workflows/sysupdated.yml', 'tools/**', 'ota/**', '.github/workflows/transfer.yml']
+    paths-ignore: ['website/**', '.github/workflows/website.yml', '.github/workflows/installer-screenshots.yml', 'README*', 'docs/**', 'installer/**', 'tests/test_*.py', '.github/workflows/installer.yml', '.github/workflows/sysupdated.yml', 'tools/**', 'ota/**', '.github/workflows/transfer.yml']
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

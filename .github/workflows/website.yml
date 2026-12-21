@@ -1,5 +1,9 @@
 name: TuxOS website
 on:
+  workflow_run:
+    workflows: ["TuxOS Sid"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
   push:
     branches: [main]
@@ -22,12 +26,27 @@ permissions:
   contents: read
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y pandoc
+      - name: Resolve ISO and checksums from the same published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/LiohMoeller/TuxOS/releases/latest > "$RUNNER_TEMP/latest.json"
+          tag=$(jq -er 'select(.draft == false and .prerelease == false) | .tag_name' "$RUNNER_TEMP/latest.json")
+          [[ "$tag" =~ ^iso-amd64-([0-9]{14})$ ]]
+          version=${BASH_REMATCH[1]}
+          for name in "TuxOS-$version.iso" SHA256SUMS; do
+            url="https://github.com/LiohMoeller/TuxOS/releases/download/$tag/$name"
+            jq -e --arg url "$url" 'any(.assets[]; .browser_download_url == $url and .state == "uploaded" and .size > 0)' "$RUNNER_TEMP/latest.json"
+          done
+          echo "TUXOS_ISO_VERSION=$version" >> "$GITHUB_ENV"
       - run: python3 website/build.py
       - run: python3 website/check_static.py
       - run: pip install playwright && python3 -m playwright install --with-deps chromium

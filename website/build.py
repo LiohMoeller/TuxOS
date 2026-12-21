@@ -4,6 +4,7 @@ from pathlib import Path
 import hashlib
 import html
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -12,6 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 CSS_VERSION = hashlib.sha256((ROOT / "website/site.css").read_bytes()).hexdigest()[:12]
 OUT = ROOT / "_site"
 REPO = "https://github.com/LiohMoeller/TuxOS"
+VERSION = os.environ.get("TUXOS_ISO_VERSION", "20261221054058")
+if not re.fullmatch(r"[0-9]{14}", VERSION):
+    raise ValueError("Invalid ISO release version")
+ASSETS = f"{REPO}/releases/download/iso-amd64-{VERSION}"
+ISO = f"{ASSETS}/TuxOS-{VERSION}.iso"
+SUMS = f"{ASSETS}/SHA256SUMS"
 BASE = "https://liohmoeller.github.io/TuxOS/"
 LOCALES = json.loads((ROOT / "website/locales.json").read_text())
 ICON = "branding/icons/256x256/tuxos.png"
@@ -91,14 +98,15 @@ def page(lang, prefix, auto=False):
             # Detailed QEMU instructions are intentionally secondary for desktop users.
             technical = f'<details class="prose technical" id="detail-{i}"><summary>{esc(heading)}</summary>{render(body,prefix)}</details>'
         elif i == 0:
-            html_body = render(body, prefix)
             latest = f'{REPO}/releases/latest'
-            # Preserve translated labels and the archive link from the README.
-            html_body = re.sub(
-                r'<p><strong><a href="' + re.escape(latest) + r'">([^<]+)</a></strong> · (<a [^>]+>[^<]+</a>)</p>',
-                rf'<div class="actions"><a class="primary" href="{latest}">\1<span aria-hidden="true">↗</span></a>\2</div>',
-                html_body,
-            )
+            labels = re.search(r"\*\*\[([^\]]+) · ([^\]]+)\]\(" + re.escape(latest) + r"\)\*\* · \[([^\]]+)\]", body)
+            if not labels:
+                raise ValueError(f"Missing download labels in {lang}")
+            button, sums, archive = map(esc, labels.groups())
+            actions = (f'<div class="actions"><a class="primary" href="{ISO}">{button}<span aria-hidden="true">↓</span></a>'
+                       f'<a class="checksums" href="{SUMS}">{sums}</a>'
+                       f'<a href="{REPO}/releases">{archive}</a></div>')
+            html_body = render(body[:labels.start()], prefix) + actions
             download = f'<section class="prose download" id="detail-0"><h2>{esc(heading)}</h2>{html_body}</section>'
         else:
             section_id = "installation" if i == 1 else f"detail-{i}"
@@ -131,7 +139,7 @@ def page(lang, prefix, auto=False):
 <p class="platform">Debian · KDE Plasma · Immutable</p>
 <h1 id="title"><span>{esc(first)}</span> <em>{esc(last)}</em></h1>
 <p class="intro">{esc(d['hero_intro'])}</p>
-<div class="actions"><a class="primary" href="#detail-0">{esc(d['download'])}<span aria-hidden="true">→</span></a></div>
+<div class="actions"><a class="primary" href="{ISO}">{button}<span aria-hidden="true">↓</span></a></div>
 </div>
 <a class="cosmos" href="#screenshots" aria-label="{esc(d['screens'])}"><div class="laptop"><div class="laptop-screen"><img src="{prefix}{WALLPAPER}" alt="" width="3840" height="2160" fetchpriority="high"></div><div class="laptop-base" aria-hidden="true"></div></div></a>
 </section>
