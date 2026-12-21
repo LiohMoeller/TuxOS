@@ -272,8 +272,21 @@ def settings(root,r):
     variant="fr" if r["layout"]=="ch(fr)" else ""
     (etc/"default/keyboard").write_text(f'XKBMODEL="pc105"\nXKBLAYOUT="{key}"\nXKBVARIANT="{variant}"\nXKBOPTIONS=""\n')
     (etc/"xdg/kxkbrc").write_text(f"[Layout]\nUse=true\nLayoutList={key}\nVariantList={variant}\n")
-    with (etc/"fstab").open("a") as f:
-        f.write("LABEL=TUXOS_ROOT / ext4 defaults 0 1\nLABEL=TUXOS_HOME /home ext4 nodev,nosuid 0 2\nLABEL=TUXOS_ESP /efi vfat umask=0077 0 2\n")
+
+def write_fstab(root, drive):
+    # Filesystem labels can be identical on an internal and an external TuxOS.
+    entries = []
+    seen = set()
+    for label, spec in (("TUXOS_ROOT", "/ ext4 defaults 0 1"),
+                        ("TUXOS_HOME", "/home ext4 nodev,nosuid 0 2"),
+                        ("TUXOS_ESP", "/efi vfat umask=0077 0 2")):
+        uid, = [part.get("partuuid") for part in drive["children"] if part["partlabel"] == label]
+        if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", uid or "") or uid in seen:
+            raise ValueError("partition identity")
+        seen.add(uid)
+        entries.append(f"PARTUUID={uid} {spec}\n")
+    with (root/"etc/fstab").open("a") as f:
+        f.writelines(entries)
 
 def install(r,layout,version,work):
     validate(r,available_timezones())
@@ -352,6 +365,7 @@ def install(r,layout,version,work):
         attach("TUXOS_HOME",root/"home","ext4")
         attach("TUXOS_ESP",root/"efi","vfat")
         settings(root,r)
+        write_fstab(root, drive)
         if ci_target and Path("/opt/installer/ci").is_file() and Path("/opt/installer/installed").is_file():
             config=root/"etc/systemd/system"
             shutil.copyfile("/opt/installer/installed",config/"qa-probe")

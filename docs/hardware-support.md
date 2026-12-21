@@ -14,17 +14,28 @@ The installer inventory and eligibility checks cover these Linux block-device fa
 | VirtIO block | `/dev/vda` | Yes |
 | NVMe / PCIe | `/dev/nvme0n1` | Yes |
 | eMMC | `/dev/mmcblk0` | Yes |
-| USB removable media | `/dev/sdX` | Yes |
+| USB mass storage (fixed or removable) | `/dev/sdX` | Yes |
 
 External USB storage and removable eMMC/SD devices can be installation targets when they meet the capacity and safety checks. The live medium and its parent devices are independently excluded; mounted, read-only or otherwise busy devices are never offered. USB and removable-media targets are visibly identified in the drive inventory.
 
 ## Automated virtual-device qualification
 
-The OVMF guest installation workflow runs the real installer against an isolated disposable target disk using three QEMU device models:
+The OVMF guest installation workflow runs the real installer against an isolated disposable target disk using four QEMU device models:
 
 1. VirtIO block.
 2. ICH9 AHCI/SATA, matching the common SATA controller model used by VirtualBox guests.
 3. NVMe.
+4. USB mass storage on xHCI, with a second writable VirtIO disk carrying a conflicting TUXOS_ROOT label.
+
+### External USB installation
+
+Use a dedicated blank SSD. Installation erases the entire selected disk. Start the live installer from a separate medium. Verify the USB designation, device path, model and capacity before confirming. After installation remove only the live medium. Leave the target connected, then select it in the UEFI boot menu. Shut down before disconnecting it. Secure Boot trust is specific to each computer, see [security](security.md).
+
+The installer places the fallback loader on the target ESP. The installed initramfs uses the boot loader’s ESP identifier to locate the root and signed system slot on that disk. New installations use partition UUIDs for root, home and EFI. A missing or ambiguous slot must stop boot. Existing installations retain their original fstab until migrated. Do not attach bitwise clones with duplicate GPT identifiers.
+
+Run `TUXOS_QEMU_DISK=usb TUXOS_EVIDENCE=evidence/usb python3 tests/boot.py` after the QA build with fdisk and e2fsprogs installed. The second VM starts from a different USB port with a new firmware snapshot and no ISO. The test checks BootOrder separately on each machine and checks the internal disk write counters after installation, staging, activation and rollback. The update comes from a temporary signed test feed.
+
+Physical qualification remains open. Use two test PCs, a backed-up internal test disk and a dedicated external SSD. Compare the internal disk checksum offline and firmware boot order before and after the test on each PC. Verify cold boot, login, update, reboot and rollback with a persistent test file. Repeat with both UAS and USB mass-storage bridges. Do not use a production computer for destructive testing.
 
 The VM receives no host block-device passthrough. The update-media device is located by its unique serial rather than by a fixed `/dev/vdX` name, so the target controller does not affect later update/rollback tests.
 

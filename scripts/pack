@@ -63,7 +63,7 @@ make_iso() {
     # and verity tree. The QA ISO is never uploaded as release media.
     rm -f work/iso/{tuxos.efi,tuxos-live.efi,bootx64.efi,SHA256SUMS,SHA256SUMS.sig} \
         work/esp.img work/optical.efi work/esp/EFI/BOOT/BOOTX64.EFI
-    uki "root=LABEL=TUXOS_ROOT rw rootwait tuxos.slot=$VERSION tuxos.hash=$hash $installed_options" work/iso/tuxos.efi
+    uki "root=/dev/tuxos-root rw rootwait tuxos.slot=$VERSION tuxos.hash=$hash $installed_options" work/iso/tuxos.efi
     uki "boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0" work/iso/tuxos-live.efi
     sbsign --key "$keys/key" --cert dist/test.pem --output work/iso/bootx64.efi /usr/lib/systemd/boot/efi/systemd-bootx64.efi
     bash live/optical

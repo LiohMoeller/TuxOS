@@ -58,8 +58,9 @@ K.ApplicationWindow {
     readonly property bool protectedInputs: pass.echoMode===TextInput.Password && repeatPass.echoMode===TextInput.Password
     property string issue: ""
     property var chosen: drives.currentIndex < 0 ? null : inventory.disks[drives.currentIndex]
+    readonly property string selectedDiskId: chosen ? chosen.id : ""
     property var request: ({user:user.text, name:full.text, host:host.text, password:pass.text,
-        disk:chosen ? chosen.id : "", zone:times[zone.currentIndex], layout:keys.currentText,
+        disk:selectedDiskId, zone:times[zone.currentIndex], layout:keys.currentText,
         region:regions[region.currentIndex], language:lang, erase:true})
     title: "TuxOS · " + heading
     onClosing: event => {event.accepted = pageNo !== 6 || issue.length > 0}
@@ -83,7 +84,12 @@ K.ApplicationWindow {
         if (!Qt.application.arguments.includes("--smoke")) keyboardOK=bridge.keyboard(keys.currentText)
     }
     function scan() {
-        inventory = bridge.scan()
+        const result = bridge.scan()
+        for (const drive of result.disks) {
+            if (drive.transport === "USB")
+                drive.label = words[59] + " · " + drive.path + " · " + drive.label
+        }
+        inventory = result
         drives.currentIndex = -1
     }
     function next() {
@@ -445,7 +451,7 @@ K.ApplicationWindow {
                 SummaryRow { caption: words[17]; value: user.text }
                 SummaryRow { caption: words[18]; value: host.text }
                 SummaryTitle { titleText: words[27]; symbol: "system-reboot" }
-                Note { text: words[26]; font.bold: true }
+                Note { text: chosen && chosen.transport === "USB" ? words[60] : words[26]; font.bold: true }
             }
         }
         footer: C.ToolBar {

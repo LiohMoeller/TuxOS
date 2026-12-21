@@ -12,7 +12,7 @@ pack_system "$payload"
 veritysetup format "$payload" "$verity" --root-hash-file=work/next-hash
 digest=$(cat work/next-hash)
 veritysetup verify "$payload" "$verity" "$digest"
-uki "root=LABEL=TUXOS_ROOT rw rootwait tuxos.slot=$v2 tuxos.hash=$digest $installed_options" "$dir/tuxos_$v2.efi"
+uki "root=/dev/tuxos-root rw rootwait tuxos.slot=$v2 tuxos.hash=$digest $installed_options" "$dir/tuxos_$v2.efi"
 sed -i "s/$v2/$VERSION/g" "$root/usr/lib/os-release"
 (cd "$dir" && sha256sum tuxos_* >SHA256SUMS && gpg --batch --detach-sign -o SHA256SUMS.gpg SHA256SUMS)
 printf '%s\n' "$v2" > "$dir/version"

@@ -12,6 +12,12 @@ mount -t squashfs -o ro,nosuid,nodev,noexec "$update_dev" "$inbox"
 expected=$(cat "$inbox/version")
 stamp=/var/lib/tuxos/first-version
 home=/home/astronaut
+check_order() {
+    if test -f /var/lib/tuxos/qa-boot-order; then
+        cmp /var/lib/tuxos/qa-boot-order /sys/firmware/efi/efivars/BootOrder-8be4df61-93ca-11d2-aa0d-00e098032b8c
+        echo QA_USB_ORDER_OK
+    fi
+}
 user_session() {
     uid=$(id -u astronaut)
     runuser -u astronaut -- env XDG_RUNTIME_DIR="/run/user/$uid" \
@@ -72,6 +78,7 @@ PYTHON
     systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate --offline update "$expected"
     test -f "/efi/EFI/Linux/tuxos_$IMAGE_VERSION.efi"
     grep -qx "IMAGE_VERSION=$IMAGE_VERSION" /usr/lib/os-release
+    check_order
     echo QA_STAGED
     loginctl terminate-user astronaut
     for n in $(seq 1 90); do
@@ -89,6 +96,7 @@ else
     previous=$(cat "$stamp")
     if [ ! -e /var/lib/tuxos/return ]; then
         test "$IMAGE_VERSION" = "$expected"
+        check_order
         echo QA_UPDATED
         bootctl set-oneshot "tuxos_$previous.efi"
         touch /var/lib/tuxos/return
@@ -98,6 +106,7 @@ else
     else
         test "$IMAGE_VERSION" = "$previous"
         trap - EXIT
+        check_order
         echo QA_ROLLED_BACK
     fi
 fi
