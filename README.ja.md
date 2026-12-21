@@ -14,7 +14,7 @@ TuxOS で、Linux の自由をあなたのコンピューターに届けたい�
 | --- | --- |
 | Intel / AMD PC（64 ビット、UEFI） | Release |
 
-**UEFI が必要です：** 現在、TuxOS は UEFI モードでのみ起動します。従来の BIOS（レガシーブート）には対応していません。仮想マシンでも UEFI を有効にしてください。QEMU/KVM では OVMF などを使用します。
+**UEFI が必要です：** TuxOS は UEFI モードでのみ起動します。従来の BIOS（レガシーブート）には対応していません。仮想マシンでも UEFI を有効にしてください。QEMU/KVM では OVMF などを使用します。
 
 **[ISO をダウンロード · チェックサム](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [すべてのバージョン](https://github.com/LiohMoeller/TuxOS/releases)
 

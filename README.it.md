@@ -14,7 +14,7 @@ Forse conosci già [Tuxphone](https://tuxphone.spacefun.ch/), il nostro sistema 
 | --- | --- |
 | PC Intel e AMD (64 bit, UEFI) | Release |
 
-**UEFI necessario:** al momento TuxOS si avvia esclusivamente in modalità UEFI. L’avvio con BIOS tradizionale (Legacy Boot) non è supportato. Attiva UEFI anche nelle macchine virtuali, ad esempio tramite OVMF in QEMU/KVM.
+**UEFI necessario:** TuxOS si avvia esclusivamente in modalità UEFI. L’avvio con BIOS tradizionale (Legacy Boot) non è supportato. Attiva UEFI anche nelle macchine virtuali, ad esempio tramite OVMF in QEMU/KVM.
 
 **[Scarica la ISO · Somme di controllo](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Tutte le versioni](https://github.com/LiohMoeller/TuxOS/releases)
 
