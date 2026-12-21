@@ -18,6 +18,22 @@ for binary in shimx64 mmx64; do
     sbverify --list "work/iso/$binary.efi"
 done
 openssl x509 -in dist/test.pem -outform DER -out work/iso/TuxOS.der
+# Debian ships the current SBAT metadata in the monolithic GRUB EFI image,
+# not as a standalone CSV. Use the matching installed GRUB package and
+# retain all upstream and Debian generation/revocation records verbatim.
+test "$(dpkg-query -W -f='${Version}' grub-efi-amd64-bin)" = "$(dpkg-query -W -f='${Version}' grub-efi-amd64-unsigned)"
+objcopy --dump-section .sbat=work/grub.sbat.raw \
+    /usr/lib/grub/x86_64-efi/monolithic/grubx64.efi work/grub-sbat-source.efi
+python3 - <<'PYTHON'
+from pathlib import Path
+raw = Path("work/grub.sbat.raw").read_bytes().rstrip(b"\0")
+rows = raw.decode("ascii").splitlines()
+assert rows and rows[0].startswith("sbat,1,")
+assert any(r.startswith("grub,") for r in rows)
+assert any(r.startswith("grub.debian,") for r in rows)
+assert all(len(r.split(",")) == 6 for r in rows)
+Path("work/grub.sbat.csv").write_bytes(raw.rstrip(b"\n") + b"\n")
+PYTHON
 base=work/iso/live/filesystem.squashfs
 # The same signed compressed filesystem goes on the ISO, installed disk and OTA.
 # XZ with an x86 filter reduces media size without removing packages, firmware
