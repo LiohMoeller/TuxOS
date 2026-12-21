@@ -91,7 +91,7 @@ Para manter seu computador atualizado, o **Tuxupdate** cuida do sistema enquanto
 
 ![Tuxupdate – atualização do sistema](docs/screenshots/desktop-current/tuxupdate.png)
 
-O [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) cria imagens quando há mudanças relevantes, manualmente e toda segunda-feira. O canal público ainda não foi aprovado.
+O [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) cria imagens quando há mudanças relevantes, manualmente e toda segunda-feira.
 
 ## Ajuda e licenças
 

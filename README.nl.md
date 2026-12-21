@@ -91,7 +91,7 @@ Om je computer actueel te houden zorgt **Tuxupdate** voor systeemupdates, terwij
 
 ![Tuxupdate – systeemupdate](docs/screenshots/desktop-current/tuxupdate.png)
 
-De [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) bouwt images bij relevante wijzigingen, handmatig en iedere maandag. Het openbare updatekanaal is nog niet goedgekeurd.
+De [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) bouwt images bij relevante wijzigingen, handmatig en iedere maandag.
 
 ## Hulp en licenties
 

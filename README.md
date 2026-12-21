@@ -91,7 +91,7 @@ Für Aktualisierungen gibt es zwei Anlaufstellen: **Tuxupdate** kümmert sich um
 
 ![Tuxupdate – Systemupdate](docs/screenshots/desktop-current/tuxupdate.png)
 
-Der [Build-Workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) erstellt Images bei relevanten Änderungen, manuell und jeden Montag. Der öffentliche Updatekanal ist noch nicht freigegeben.
+Der [Build-Workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) erstellt Images bei relevanten Änderungen, manuell und jeden Montag.
 
 ## Hilfe und Lizenzen
 

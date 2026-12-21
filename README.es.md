@@ -91,7 +91,7 @@ Para mantener tu ordenador al día, **Tuxupdate** se ocupa del sistema y Discove
 
 ![Tuxupdate – actualización del sistema](docs/screenshots/desktop-current/tuxupdate.png)
 
-El [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) crea imágenes con cambios relevantes, manualmente y cada lunes. El canal público aún no está aprobado.
+El [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) crea imágenes con cambios relevantes, manualmente y cada lunes.
 
 ## Ayuda y licencias
 

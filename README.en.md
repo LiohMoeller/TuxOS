@@ -91,7 +91,7 @@ There are two ways to keep your computer up to date: **Tuxupdate** takes care of
 
 ![Tuxupdate – system update](docs/screenshots/desktop-current/tuxupdate.png)
 
-The [build workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) runs on relevant changes, manually and every Monday. The public update channel is not yet approved.
+The [build workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) runs on relevant changes, manually and every Monday.
 
 ## Help and licences
 

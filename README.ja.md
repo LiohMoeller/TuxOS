@@ -91,7 +91,7 @@ TuxOS には Firefox、Dolphin、Konsole、Kate、Ark、Spectacle、Gwenview、O
 
 ![Tuxupdate – システムアップデート](docs/screenshots/desktop-current/tuxupdate.png)
 
-[ビルドワークフロー](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) は関連変更時、手動実行時、毎週月曜日にイメージを作成します。公開アップデートチャンネルは未承認です。
+[ビルドワークフロー](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) は関連変更時、手動実行時、毎週月曜日にイメージを作成します。
 
 ## サポートとライセンス
 
