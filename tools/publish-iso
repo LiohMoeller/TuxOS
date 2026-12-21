@@ -15,30 +15,10 @@ tag=iso-amd64-$v
 assets=("dist/$iso" dist/{SHA256SUMS,SHA256SUMS.sig,test.pem,build.json,changes.txt,commit.txt,packages.tsv,package-origins.tsv,update.fingerprint})
 gh api "repos/$repo/git/matching-refs/tags/$tag" --jq '.[].ref' > tags
 if grep -Fxq "refs/tags/$tag" tags; then exit 1; fi
+python3 tools/release-notes "dist/$iso" "$tag" > notes.md
 gh release create "$tag" --repo "$repo" --target "$GITHUB_SHA" --draft \
   --title "TuxOS $v · AMD64 UEFI · Debian Secure Boot" \
-  --notes "**The installer erases everything on the drive you select.** This is an experimental release. Use a spare drive you can erase or a new virtual disk.
-
-### Trying TuxOS
-
-Download **$iso** for a 64-bit Intel or AMD computer with UEFI. For a first test, we recommend QEMU. We tested installation with VirtIO, SATA and NVMe drives.
-
-### If Secure Boot is enabled
-
-TuxOS starts through Debian’s signed boot program (shim). Your UEFI firmware must trust the Microsoft third-party UEFI CA.
-
-A fresh installation is required. No TuxOS key enrollment is needed.
-Debian signs the boot manager and kernel. Secure Boot does not authenticate
-the external initramfs or boot options, including the dm-verity root hash.
-Verify your download before writing the installation media.
-
-**Media certificate fingerprint (SHA-256)**
-
-\`$cert\`
-
-[Secure Boot guide](https://github.com/$repo/blob/$GITHUB_SHA/docs/security.md) · [Build log](https://github.com/$repo/actions/runs/$GITHUB_RUN_ID)
-
-Updates for existing installations (OTA) are released separately."
+  --notes-file notes.md
 gh release upload "$tag" --repo "$repo" "${assets[@]}"
 id=$(gh api "repos/$repo/releases?per_page=100" --jq ".[] | select(.tag_name==\"$tag\" and .draft and .target_commitish==\"$GITHUB_SHA\") | .id")
 [[ $id =~ ^[0-9]+$ ]]

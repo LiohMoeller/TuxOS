@@ -2,19 +2,20 @@
 set -euo pipefail
 export LC_ALL=C
 root=$PWD/work/desktop
-mkdir -p dist work/iso/live work/esp/EFI/BOOT work/esp/loader/entries
+mkdir -p dist work/iso/live work/esp/EFI/BOOT work/iso/boot/grub work/iso/.disk
 chroot "$root" dpkg-query -W >dist/packages.tsv
 # Extract the official signed Debian binaries without running bootloader maintainer
 # scripts inside the build container. APT authenticates the repository metadata.
 mkdir -p work/shim-packages work/shim
 (
     cd work/shim-packages
-    apt-get download shim-signed systemd-boot-efi-amd64-signed
+    apt-get download shim-signed systemd-boot-efi-amd64-signed grub-efi-amd64-signed
     for package in ./*.deb; do dpkg-deb -x "$package" ../shim; done
 )
 install -m644 work/shim/usr/lib/shim/shimx64.efi.signed work/iso/shimx64.efi
 install -m644 work/shim/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed work/iso/bootx64.efi
-for binary in work/iso/{shimx64,bootx64}.efi; do
+install -m644 work/shim/usr/lib/grub/x86_64-efi-signed/gcdx64.efi.signed work/esp/EFI/BOOT/grubx64.efi
+for binary in work/iso/{shimx64,bootx64}.efi work/esp/EFI/BOOT/grubx64.efi; do
     sbverify --list "$binary"
     objdump -s -j .sbat "$binary"
 done
@@ -60,23 +61,22 @@ make_iso() {
     rm -f work/esp.img
     slot_files work/iso/tuxos "$VERSION" "$hash"
     cp work/iso/shimx64.efi work/esp/EFI/BOOT/BOOTX64.EFI
-    cp work/iso/bootx64.efi work/esp/EFI/BOOT/grubx64.efi
-    cp work/iso/tuxos.linux work/esp/linux.efi
-    cp work/iso/tuxos.initrd work/esp/initrd
-    printf 'default tuxos-live.conf\ntimeout 0\neditor no\n' >work/esp/loader/loader.conf
-    cat >work/esp/loader/entries/tuxos-live.conf <<EOF
-title TuxOS Live
-linux /linux.efi
-initrd /initrd
-options boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0
+    # The El Torito count fits only 65535 sectors. Debian's signed CD loader
+    # finds /.disk/info and loads /boot/grub/grub.cfg from ISO9660.
+    echo "TuxOS $VERSION" > work/iso/.disk/info
+    cat >work/iso/boot/grub/grub.cfg <<EOF
+set timeout=3
+set default=0
+menuentry "TuxOS Live" {
+    linux /tuxos.linux boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0
+    initrd /tuxos.initrd
+}
 EOF
-    local size
-    size=$(du -sm --apparent-size work/esp | cut -f1)
-    truncate -s "$((size+8))M" work/esp.img
+    truncate -s 24M work/esp.img
     mkfs.vfat -F16 work/esp.img
     mcopy -si work/esp.img work/esp/* ::
     cp work/version work/hash dist/test.pem work/iso/
-    (cd work/iso && sha256sum version hash tuxos.{linux,initrd,conf} bootx64.efi shimx64.efi live/* >SHA256SUMS)
+    (cd work/iso && sha256sum version hash .disk/info boot/grub/grub.cfg tuxos.{linux,initrd,conf} bootx64.efi shimx64.efi live/* >SHA256SUMS)
     openssl dgst -sha256 -sign "$keys/key" -out work/iso/SHA256SUMS.sig work/iso/SHA256SUMS
     xorriso -as mkisofs -iso-level 3 -r -V TUXOS -o "$iso" \
         -append_partition 2 0xef work/esp.img -appended_part_as_gpt \

@@ -27,8 +27,11 @@ Nutze für Passwortänderungen zunächst homectl. Das Aktualisieren eines lokale
 
 ## Start und Signaturen
 
-Das neue Installationsmedium verwendet dieselbe Startkette wie die installierten Slots.
-Die Firmware muss der Microsoft-UEFI-CA des Debian-Shim vertrauen. Shim lädt das
+Auf dem Live-Medium lädt Debian Shim den signierten Debian-GRUB für optische Medien.
+Der kleine EFI-Bereich enthält keine Kopie von Kernel und Initramfs. GRUB lädt
+beide direkt vom Installationsmedium. Auf der installierten Platte übernimmt
+systemd-boot die Auswahl der Systemversion.
+Die Firmware muss der Microsoft-UEFI-CA des Debian-Shim vertrauen. Auf der SSD lädt Shim das
 Debian-signierte systemd-boot unter dem erwarteten Namen `EFI/BOOT/grubx64.efi`.
 systemd-boot lädt den signierten Debian-Kernel. TuxOS registriert keine eigenen
 Schlüssel und ändert keine Firmware-Einstellungen. Ein widerrufener Loader oder

@@ -97,40 +97,14 @@ cp "$media/SHA256SUMS.sig" "$stage/ISO-SHA256SUMS.sig"
 # expiring CI artifact. Fail before creating a draft if the image cannot fit.
 (( $(stat -c %s "$media/$iso") < 2147483648 )) || die 'ISO exceeds the single GitHub Release asset limit'
 ln "$media/$iso" "$stage/$iso" || cp "$media/$iso" "$stage/$iso"
-iso_note="Download the signed $iso and write it directly to a USB drive."
 for f in "$stage"/*; do
     (( $(stat -c %s "$f") < 2147483648 )) || die "asset too large: ${f##*/}"
 done
-cat > "$tmp/notes" <<NOTES
-# TuxOS Alpha 1 – $version
-
-First public AMD64 UEFI alpha: Debian Sid, KDE Plasma, immutable dm-verity system
-with encrypted systemd-homed user storage, and signed A/B system updates.
-This build passed the automated installation, boot, update and rollback tests
-on QEMU VirtIO, SATA and NVMe. Physical PCs and VirtualBox are not yet
-comprehensively qualified: use a spare device or a disposable VM first.
-
-**The installer erases the selected entire disk.** Back up your data, disconnect
-unrelated drives, review the displayed drive and confirm it independently.
-Legacy BIOS and ARM are not supported. Fresh installation required. Secure Boot needs the Microsoft third-party
-UEFI CA for Debian shim. Separate initramfs and boot parameters are outside
-the kernel signature. Verify the ISO and protect your EFI partition.
-
-$iso_note
-
-Verify the reconstructed ISO against ISO-SHA256SUMS (signature ISO-SHA256SUMS.sig)
-and independently compare the certificate fingerprint with the repository
-ota/signing.fingerprints. The OTA manifest SHA256SUMS and SHA256SUMS.gpg use
-the pinned TuxOS Ed25519 key. Regular OTA feed: the ota-amd64-bls-v1 release.
-The first feed matches this first image; a later higher version is required
-before an installed system will offer an update.
-
-Commit: $GITHUB_SHA
-NOTES
+python3 tools/release-notes "$media/$iso" "$tag" >"$tmp/notes"
 # Create a draft, upload every asset, verify uploaded server digests before
 # making it public. A failure leaves a draft, never a partial public feed.
 gh release create "$tag" -R "github.com/$repo" --target "$GITHUB_SHA" --draft --prerelease \
-    --title "TuxOS Alpha 1 ($version)" --notes-file "$tmp/notes"
+    --title "TuxOS $version · AMD64 UEFI · Debian Secure Boot" --notes-file "$tmp/notes"
 gh release upload "$tag" -R "github.com/$repo" "$stage"/*
 gh api --hostname github.com --paginate "repos/$repo/releases" --jq ".[] | select(.tag_name==\"$tag\") | .id" > "$tmp/release-id"
 release_id=$(cat "$tmp/release-id")
