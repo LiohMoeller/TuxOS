@@ -23,61 +23,61 @@ Vielleicht kennst du bereits Tuxphone, unser Linux-System für Smartphones. TuxO
 
 Wenn du TuxOS installieren möchtest, öffne auf dem Live-Desktop die Anwendung **TuxOS installieren**. Der grafische Assistent begleitet dich Schritt für Schritt durch die Einrichtung.
 
-Die folgenden Originalaufnahmen stammen aus dem erfolgreichen [Build 119](https://github.com/LiohMoeller/TuxOS/actions/runs/50680319895). Die Startseite ist auf Deutsch, die weiteren Schritte zeigen das englische Testsystem. Die Angaben zu Laufwerk und Benutzerkonto sind Beispiele.
+Die folgenden Originalaufnahmen stammen aus dem erfolgreichen [Build 125](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278). Die Startseite ist auf Deutsch, die weiteren Schritte zeigen das englische Testsystem. Die Angaben zu Laufwerk und Benutzerkonto sind Beispiele.
 
 ### 1. Sprache wählen
 
 Wähle deine Sprache. Auf der Willkommensseite stellt dir der Assistent TuxOS vor und führt dich durch die weiteren Schritte.
 
-![Sprache wählen (Build 119)](docs/screenshots/installer-119/installer-de.png)
+![Sprache wählen (Build 125)](docs/screenshots/installer-125/installer-de.png)
 
 ### 2. Tastatur einrichten
 
 Wähle die Belegung deiner physischen Tastatur und prüfe im Eingabefeld, ob Buchstaben, Zahlen und Sonderzeichen wie erwartet funktionieren.
 
-![Tastatur einrichten (Build 119)](docs/screenshots/installer-119/keyboard.png)
+![Tastatur einrichten (Build 125)](docs/screenshots/installer-125/keyboard.png)
 
 ### 3. Region und Zeit einstellen
 
 Wähle die passende Region und Zeitzone, damit Datum, Zahlen und Uhrzeit richtig angezeigt werden. Für die Schweiz kannst du zum Beispiel die passende deutsche oder französische Region wählen.
 
-![Region und Zeit einstellen (Build 119)](docs/screenshots/installer-119/region.png)
+![Region und Zeit einstellen (Build 125)](docs/screenshots/installer-125/region.png)
 
 ### 4. Ziellaufwerk auswählen
 
 Wähle für die aktuelle Testversion die leere virtuelle SSD. Prüfe besonders sorgfältig die Laufwerksbezeichnung und die Grösse. **Die Installation löscht sämtliche Daten auf dem gewählten Laufwerk.**
 
-![Ziellaufwerk auswählen (Build 119)](docs/screenshots/installer-119/drive.png)
+![Ziellaufwerk auswählen (Build 125)](docs/screenshots/installer-125/drive.png)
 
 ### 5. Dein Benutzerkonto erstellen
 
 Gib deinen Namen, Benutzernamen und einen Namen für den Computer ein. Wähle ein langes, einzigartiges Passwort, mit dem du dich später anmeldest und gleichzeitig dein LUKS2-verschlüsseltes Home-Verzeichnis entsperrst.
 
-![Dein Benutzerkonto erstellen (Build 119)](docs/screenshots/installer-119/account.png)
+![Dein Benutzerkonto erstellen (Build 125)](docs/screenshots/installer-125/account.png)
 
 ### 6. Alles überprüfen
 
 Nimm dir Zeit, die Zusammenfassung zu lesen. Kontrolliere insbesondere das Ziellaufwerk und bestätige ausdrücklich, dass es vollständig gelöscht werden darf. Erst danach startet die Installation.
 
-![Alles überprüfen (Build 119)](docs/screenshots/installer-119/review.png)
+![Alles überprüfen (Build 125)](docs/screenshots/installer-125/review.png)
 
 ### 7. TuxOS installieren
 
 Der Assistent prüft die Signaturen und richtet das System ein. Lass den Computer eingeschaltet und entferne das Installationsmedium noch nicht.
 
-![TuxOS installieren (Build 119)](docs/screenshots/installer-119/installation.png)
+![TuxOS installieren (Build 125)](docs/screenshots/installer-125/installation.png)
 
 ### 8. Neu starten
 
 Sobald die Installation erfolgreich abgeschlossen ist, starte den Computer neu und entferne das Installationsmedium. Danach kannst du dich mit deinem neuen Benutzerkonto anmelden.
 
-![Neu starten (Build 119)](docs/screenshots/installer-119/complete.png)
+![Neu starten (Build 125)](docs/screenshots/installer-125/complete.png)
 
 ## Erster Start
 
 Nach dem Neustart kannst du dich mit deinem neuen Benutzerkonto am Plasma Login Manager anmelden. Anschliessend begrüsst dich dein KDE-Plasma-Desktop.
 
-![Plasma Login Manager (Build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
+![Plasma Login Manager (Build 125)](docs/screenshots/TuxOS-20261221054058-greeter-1.png)
 
 Bitte bewahre dein Passwort gut auf: Ohne dieses oder einen zuvor eingerichteten Wiederherstellungsweg kannst du den Zugriff auf deine Dateien verlieren. Wir empfehlen dir deshalb, wichtige Dateien zusätzlich separat und verschlüsselt zu sichern.
 
@@ -91,7 +91,7 @@ Mit TuxOS erhältst du bereits eine Auswahl an Anwendungen wie Firefox, Dolphin,
 
 Für Aktualisierungen gibt es zwei Anlaufstellen: **Tuxupdate** kümmert sich um dein System, während du deine Apps über Discover auf dem neuesten Stand hältst. Anders als bei einem herkömmlichen Debian wird das unveränderliche Basissystem als Ganzes aktualisiert, statt einzelne Systempakete mit apt zu aktualisieren. Durch die beiden System-Slots kannst du bei Bedarf zur vorherigen vorhandenen Version zurückkehren, ohne dabei deine persönlichen Dateien und Einstellungen zurückzusetzen.
 
-![Tuxupdate alpha8 – Systemupdate (Build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
+![Tuxupdate alpha17 – Systemupdate (Build 125)](docs/screenshots/TuxOS-20261221054058-tuxupdate.png)
 
 Der [Build-Workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) erstellt Images bei relevanten Änderungen, manuell und jeden Montag. Der öffentliche Updatekanal ist noch nicht freigegeben.
 
@@ -107,7 +107,7 @@ Weitere Projekte: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxupd
 
 ## Für Entwickler und Tester: TuxOS in QEMU ausprobieren
 
-[Builds und Testresultate](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-Aufnahmen aus Build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
+[Builds und Testresultate](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-Aufnahmen aus Build 125](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278)
 
 [Alle Versionen · ISO · Prüfsummen](https://github.com/LiohMoeller/TuxOS/releases)
 

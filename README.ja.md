@@ -23,61 +23,61 @@ TuxOS で、Linux の自由をあなたのコンピューターに届けたい�
 
 インストールする準備ができたら、ライブデスクトップから **TuxOS をインストール** を開いてください。グラフィカルインストーラーが各手順を案内します。
 
-以下は正常に完了した [ビルド 119](https://github.com/LiohMoeller/TuxOS/actions/runs/50680319895) の実際の画面です。ようこそ画面は日本語、続く手順は英語のテストシステムを示しています。ディスクとアカウントの情報は例です。
+以下は正常に完了した [ビルド 125](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278) の実際の画面です。ようこそ画面は日本語、続く手順は英語のテストシステムを示しています。ディスクとアカウントの情報は例です。
 
 ### 1. 言語を選ぶ
 
 お好みの言語を選んでください。ようこそ画面では TuxOS の特徴が紹介され、次の手順へ進めます。
 
-![言語を選ぶ (Build 119)](docs/screenshots/installer-119/installer-ja.png)
+![言語を選ぶ (Build 125)](docs/screenshots/installer-125/installer-ja.png)
 
 ### 2. キーボードを設定する
 
 物理キーボードの配列を選択し、入力欄で文字、数字、特殊文字が正しく入力できるか確認してください。
 
-![キーボードを設定する (Build 119)](docs/screenshots/installer-119/keyboard.png)
+![キーボードを設定する (Build 125)](docs/screenshots/installer-125/keyboard.png)
 
 ### 3. 地域と時刻を設定する
 
 日付、数字、時刻が正しく表示されるように、地域とタイムゾーンを選択します。
 
-![地域と時刻を設定する (Build 119)](docs/screenshots/installer-119/region.png)
+![地域と時刻を設定する (Build 125)](docs/screenshots/installer-125/region.png)
 
 ### 4. インストール先のドライブを選ぶ
 
 現在のテスト版では、空の仮想 SSD を選択してください。ドライブ名と容量を慎重に確認します。**インストールすると選択したドライブの全データが消去されます。**
 
-![インストール先のドライブを選ぶ (Build 119)](docs/screenshots/installer-119/drive.png)
+![インストール先のドライブを選ぶ (Build 125)](docs/screenshots/installer-125/drive.png)
 
 ### 5. アカウントを作成する
 
 名前、ユーザー名、コンピューター名を入力し、長く固有のパスワードを設定してください。ログインと LUKS2 で暗号化されたホームディレクトリのロック解除に使います。
 
-![アカウントを作成する (Build 119)](docs/screenshots/installer-119/account.png)
+![アカウントを作成する (Build 125)](docs/screenshots/installer-125/account.png)
 
 ### 6. 設定を確認する
 
 概要を確認し、特にインストール先のドライブに注意してください。ドライブ全体の消去を明示的に承認してからインストールを開始します。
 
-![設定を確認する (Build 119)](docs/screenshots/installer-119/review.png)
+![設定を確認する (Build 125)](docs/screenshots/installer-125/review.png)
 
 ### 7. TuxOS をインストールする
 
 インストーラーが署名を確認し、システムを設定します。電源を入れたままにし、インストールメディアはまだ取り外さないでください。
 
-![TuxOS をインストールする (Build 119)](docs/screenshots/installer-119/installation.png)
+![TuxOS をインストールする (Build 125)](docs/screenshots/installer-125/installation.png)
 
 ### 8. 再起動する
 
 インストールが正常に完了したら、コンピューターを再起動し、インストールメディアを取り外してください。新しいアカウントでログインできます。
 
-![再起動する (Build 119)](docs/screenshots/installer-119/complete.png)
+![再起動する (Build 125)](docs/screenshots/installer-125/complete.png)
 
 ## 初回起動
 
 再起動したら、Plasma Login Manager で新しいアカウントにログインしてください。KDE Plasma のデスクトップがあなたを迎えます。
 
-![Plasma ログイン画面（ビルド 32）](docs/screenshots/TuxOS-20261217213544-greeter.webp)
+![Plasma ログイン画面（ビルド 125）](docs/screenshots/TuxOS-20261221054058-greeter-1.png)
 
 パスワードや事前に設定した復旧手段がないと、ファイルへアクセスできなくなる可能性があるため、パスワードは大切に保管してください。重要なファイルについては、別の場所にも暗号化したバックアップを保存することをおすすめします。
 
@@ -91,7 +91,7 @@ TuxOS には Firefox、Dolphin、Konsole、Kate、Ark、Spectacle、Gwenview、O
 
 コンピューターを最新の状態に保つには、システムの更新に **Tuxupdate** を、アプリの更新には Discover を使います。一般的な Debian のインストールとは異なり、TuxOS は apt で個々のシステムパッケージを更新するのではなく、変更不可のベース全体を更新します。2 つのシステムスロットにより、必要に応じて利用可能な以前のバージョンに戻せますが、個人ファイルや設定は元に戻りません。
 
-![Tuxupdate alpha8 – システムアップデート（ビルド 32）](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
+![Tuxupdate alpha17 – システムアップデート（ビルド 125）](docs/screenshots/TuxOS-20261221054058-tuxupdate.png)
 
 [ビルドワークフロー](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) は関連変更時、手動実行時、毎週月曜日にイメージを作成します。公開アップデートチャンネルは未承認です。
 
@@ -107,7 +107,7 @@ TuxOS をお試しいただき、ご感想をお聞かせいただけるとう�
 
 ## 開発者・テスター向け：QEMU で TuxOS を試す
 
-[ビルドとテスト結果](https://github.com/LiohMoeller/TuxOS/actions) · [ビルド 32 の QEMU 画像](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
+[ビルドとテスト結果](https://github.com/LiohMoeller/TuxOS/actions) · [ビルド 125 の QEMU 画像](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278)
 
 [すべてのバージョン · ISO · チェックサム](https://github.com/LiohMoeller/TuxOS/releases)
 

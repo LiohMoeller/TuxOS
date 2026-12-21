@@ -23,61 +23,61 @@ Misschien ken je Tuxphone al, ons Linux-systeem voor smartphones. TuxOS is de de
 
 Als je TuxOS wilt installeren, open je **TuxOS installeren** op het livebureaublad. Het grafische installatieprogramma begeleidt je stap voor stap.
 
-Deze originele schermafbeeldingen komen uit de geslaagde [build 119](https://github.com/LiohMoeller/TuxOS/actions/runs/50680319895). Het welkomstscherm is Nederlands; de volgende stappen tonen het Engelstalige testsysteem. De schijf- en accountgegevens zijn voorbeelden.
+Deze originele schermafbeeldingen komen uit de geslaagde [build 125](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278). Het welkomstscherm is Nederlands; de volgende stappen tonen het Engelstalige testsysteem. De schijf- en accountgegevens zijn voorbeelden.
 
 ### 1. Kies je taal
 
 Kies je voorkeurstaal. Het welkomstscherm stelt TuxOS aan je voor en begeleidt je bij de volgende stappen.
 
-![Kies je taal (Build 119)](docs/screenshots/installer-119/installer-nl.png)
+![Kies je taal (Build 125)](docs/screenshots/installer-125/installer-nl.png)
 
 ### 2. Stel je toetsenbord in
 
 Kies de indeling van je fysieke toetsenbord en test letters, cijfers en speciale tekens in het invoerveld.
 
-![Stel je toetsenbord in (Build 119)](docs/screenshots/installer-119/keyboard.png)
+![Stel je toetsenbord in (Build 125)](docs/screenshots/installer-125/keyboard.png)
 
 ### 3. Stel regio en tijd in
 
 Kies je regio en tijdzone, zodat datums, getallen en tijden juist worden weergegeven.
 
-![Stel regio en tijd in (Build 119)](docs/screenshots/installer-119/region.png)
+![Stel regio en tijd in (Build 125)](docs/screenshots/installer-125/region.png)
 
 ### 4. Selecteer de doelschijf
 
 Kies voor de huidige testversie de lege virtuele SSD. Controleer de naam en grootte van de schijf. **De installatie wist alle gegevens op de gekozen schijf.**
 
-![Selecteer de doelschijf (Build 119)](docs/screenshots/installer-119/drive.png)
+![Selecteer de doelschijf (Build 125)](docs/screenshots/installer-125/drive.png)
 
 ### 5. Maak je account aan
 
 Vul je naam, gebruikersnaam en computernaam in. Kies een lang, uniek wachtwoord waarmee je je aanmeldt en je met LUKS2 versleutelde persoonlijke map ontgrendelt.
 
-![Maak je account aan (Build 119)](docs/screenshots/installer-119/account.png)
+![Maak je account aan (Build 125)](docs/screenshots/installer-125/account.png)
 
 ### 6. Controleer de instellingen
 
 Neem even de tijd om de samenvatting te lezen en let vooral op de doelschijf. Bevestig uitdrukkelijk dat de hele schijf mag worden gewist voordat je de installatie start.
 
-![Controleer de instellingen (Build 119)](docs/screenshots/installer-119/review.png)
+![Controleer de instellingen (Build 125)](docs/screenshots/installer-125/review.png)
 
 ### 7. Installeer TuxOS
 
 Het installatieprogramma controleert handtekeningen en stelt het systeem in. Laat de computer aanstaan en verwijder het installatiemedium nog niet.
 
-![Installeer TuxOS (Build 119)](docs/screenshots/installer-119/installation.png)
+![Installeer TuxOS (Build 125)](docs/screenshots/installer-125/installation.png)
 
 ### 8. Herstart
 
 Wanneer de installatie succesvol is voltooid, herstart je de computer en verwijder je het installatiemedium. Daarna kun je je aanmelden met je nieuwe account.
 
-![Herstart (Build 119)](docs/screenshots/installer-119/complete.png)
+![Herstart (Build 125)](docs/screenshots/installer-125/complete.png)
 
 ## Eerste start
 
 Meld je na het herstarten met je nieuwe account aan in Plasma Login Manager, waarna je KDE Plasma-bureaublad je verwelkomt.
 
-![Plasma-aanmelding (build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
+![Plasma-aanmelding (build 125)](docs/screenshots/TuxOS-20261221054058-greeter-1.png)
 
 Bewaar je wachtwoord op een veilige plek, want zonder dit wachtwoord of een vooraf ingestelde herstelmethode kun je de toegang tot je bestanden verliezen. We raden daarom aan belangrijke bestanden ook afzonderlijk en versleuteld te back-uppen.
 
@@ -91,7 +91,7 @@ TuxOS bevat al verschillende apps, waaronder Firefox, Dolphin, Konsole, Kate, Ar
 
 Om je computer actueel te houden zorgt **Tuxupdate** voor systeemupdates, terwijl Discover je apps bijwerkt. Anders dan bij een traditionele Debian-installatie werkt TuxOS de onveranderlijke basis als geheel bij in plaats van losse systeempakketten met apt. Dankzij twee systeemsleuven kun je zo nodig terugkeren naar de vorige beschikbare versie, zonder je persoonlijke bestanden of instellingen terug te zetten.
 
-![Tuxupdate alpha8 – systeemupdate (build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
+![Tuxupdate alpha17 – systeemupdate (build 125)](docs/screenshots/TuxOS-20261221054058-tuxupdate.png)
 
 De [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) bouwt images bij relevante wijzigingen, handmatig en iedere maandag. Het openbare updatekanaal is nog niet goedgekeurd.
 
@@ -107,7 +107,7 @@ Verwante projecten: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [Tuxu
 
 ## Voor ontwikkelaars en testers: TuxOS uitproberen in QEMU
 
-[Builds en testresultaten](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-schermafbeeldingen van build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
+[Builds en testresultaten](https://github.com/LiohMoeller/TuxOS/actions) · [QEMU-schermafbeeldingen van build 125](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278)
 
 [Alle versies · ISO · Controlesommen](https://github.com/LiohMoeller/TuxOS/releases)
 

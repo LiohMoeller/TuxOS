@@ -23,61 +23,61 @@ Talvez você já conheça o Tuxphone, nosso sistema Linux para smartphones. O Tu
 
 Quando quiser instalar o TuxOS, abra **Instalar TuxOS** na área de trabalho live. O instalador gráfico vai orientar você em cada etapa.
 
-Estas capturas originais vêm da [build 119](https://github.com/LiohMoeller/TuxOS/actions/runs/50680319895), concluída com sucesso. A tela inicial está em português; as demais mostram o sistema de teste em inglês. Os dados do disco e da conta são exemplos.
+Estas capturas originais vêm da [build 125](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278), concluída com sucesso. A tela inicial está em português; as demais mostram o sistema de teste em inglês. Os dados do disco e da conta são exemplos.
 
 ### 1. Escolha o idioma
 
 Escolha seu idioma. A tela de boas-vindas apresenta o TuxOS e orienta você nas próximas etapas.
 
-![Escolha o idioma (Build 119)](docs/screenshots/installer-119/installer-pt-BR.png)
+![Escolha o idioma (Build 125)](docs/screenshots/installer-125/installer-pt-BR.png)
 
 ### 2. Configure o teclado
 
 Escolha o layout do seu teclado físico e teste letras, números e caracteres especiais no campo de texto.
 
-![Configure o teclado (Build 119)](docs/screenshots/installer-119/keyboard.png)
+![Configure o teclado (Build 125)](docs/screenshots/installer-125/keyboard.png)
 
 ### 3. Configure região e hora
 
 Escolha sua região e seu fuso horário para que datas, números e horários sejam exibidos corretamente.
 
-![Configure região e hora (Build 119)](docs/screenshots/installer-119/region.png)
+![Configure região e hora (Build 125)](docs/screenshots/installer-125/region.png)
 
 ### 4. Selecione o disco de destino
 
 Para a versão de teste atual, selecione o SSD virtual vazio. Confira cuidadosamente o nome e o tamanho do disco. **A instalação apaga todos os dados do disco selecionado.**
 
-![Selecione o disco de destino (Build 119)](docs/screenshots/installer-119/drive.png)
+![Selecione o disco de destino (Build 125)](docs/screenshots/installer-125/drive.png)
 
 ### 5. Crie sua conta
 
 Informe seu nome, nome de usuário e um nome para o computador. Escolha uma senha longa e exclusiva para entrar e desbloquear seu diretório pessoal criptografado com LUKS2.
 
-![Crie sua conta (Build 119)](docs/screenshots/installer-119/account.png)
+![Crie sua conta (Build 125)](docs/screenshots/installer-125/account.png)
 
 ### 6. Revise as configurações
 
 Reserve um momento para revisar o resumo, prestando atenção especial ao disco de destino. Confirme explicitamente que todo o disco pode ser apagado antes de iniciar a instalação.
 
-![Revise as configurações (Build 119)](docs/screenshots/installer-119/review.png)
+![Revise as configurações (Build 125)](docs/screenshots/installer-125/review.png)
 
 ### 7. Instale o TuxOS
 
 O instalador verifica as assinaturas e configura o sistema. Mantenha o computador ligado e não remova a mídia de instalação ainda.
 
-![Instale o TuxOS (Build 119)](docs/screenshots/installer-119/installation.png)
+![Instale o TuxOS (Build 125)](docs/screenshots/installer-125/installation.png)
 
 ### 8. Reinicie
 
 Depois que a instalação terminar com sucesso, reinicie o computador e remova a mídia de instalação. Você poderá entrar com sua nova conta.
 
-![Reinicie (Build 119)](docs/screenshots/installer-119/complete.png)
+![Reinicie (Build 125)](docs/screenshots/installer-125/complete.png)
 
 ## Primeira inicialização
 
 Após reiniciar, entre com a nova conta no Plasma Login Manager e sua área de trabalho KDE Plasma dará as boas-vindas a você.
 
-![Login do Plasma (build 32)](docs/screenshots/TuxOS-20261217213544-greeter.webp)
+![Login do Plasma (build 125)](docs/screenshots/TuxOS-20261221054058-greeter-1.png)
 
 Guarde sua senha em um local seguro, pois sem ela ou um método de recuperação previamente configurado você poderá perder o acesso aos arquivos. Recomendamos manter backups criptografados e separados dos seus arquivos importantes.
 
@@ -91,7 +91,7 @@ O TuxOS já inclui vários aplicativos, como Firefox, Dolphin, Konsole, Kate, Ar
 
 Para manter seu computador atualizado, o **Tuxupdate** cuida do sistema enquanto o Discover gerencia os aplicativos. Ao contrário de uma instalação Debian tradicional, o TuxOS atualiza a base imutável por inteiro, em vez de atualizar pacotes individuais do sistema com apt. Dois slots de sistema permitem voltar à versão anterior disponível quando necessário, sem restaurar arquivos ou configurações pessoais.
 
-![Tuxupdate alpha8 – atualização do sistema (build 32)](docs/screenshots/TuxOS-20261217213544-tuxupdate.webp)
+![Tuxupdate alpha17 – atualização do sistema (build 125)](docs/screenshots/TuxOS-20261221054058-tuxupdate.png)
 
 O [workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) cria imagens quando há mudanças relevantes, manualmente e toda segunda-feira. O canal público ainda não foi aprovado.
 
@@ -107,7 +107,7 @@ Projetos relacionados: [Tuxphone](https://github.com/LiohMoeller/Tuxphone) · [T
 
 ## Para desenvolvedores e testadores: experimente o TuxOS no QEMU
 
-[Builds e testes](https://github.com/LiohMoeller/TuxOS/actions) · [Capturas QEMU da build 32](https://github.com/LiohMoeller/TuxOS/actions/runs/50163060542)
+[Builds e testes](https://github.com/LiohMoeller/TuxOS/actions) · [Capturas QEMU da build 125](https://github.com/LiohMoeller/TuxOS/actions/runs/50736710278)
 
 [Todas as versões · ISO · Somas de verificação](https://github.com/LiohMoeller/TuxOS/releases)
 
