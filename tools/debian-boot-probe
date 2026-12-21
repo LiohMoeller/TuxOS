@@ -1,0 +1,86 @@
+#!/bin/bash
+# Diagnostic only. The unsigned initramfs below must never enter an image.
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+docker run --rm -i -v "$tmp:/out" debian:sid bash -seu -o pipefail <<'SID'
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+apt-get update
+apt-get install -y --no-install-recommends busybox-static cpio sbsigntool binutils
+kernel=$(apt-cache depends linux-image-amd64 | awk '$1=="Depends:" && $2 ~ /^linux-image-[0-9].*-amd64$/ {print $2}')
+test "$(echo "$kernel" | wc -w)" -eq 1
+mkdir /pkgs
+cd /pkgs
+apt-get download shim-signed systemd-boot-efi-amd64-signed "$kernel"
+for pkg in *.deb; do
+    dpkg-deb -f "$pkg" Package Version
+    dpkg-deb -x "$pkg" /tree
+done
+cd /out
+mkdir -p EFI/BOOT loader/entries
+cp /tree/usr/lib/shim/shimx64.efi.signed EFI/BOOT/BOOTX64.EFI
+cp /tree/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed EFI/BOOT/grubx64.efi
+mapfile -t images < <(find /tree -type f \( -name 'vmlinuz-*' -o -name vmlinuz \))
+test "${#images[@]}" -eq 1
+cp "${images[0]}" linux.efi
+for binary in EFI/BOOT/* linux.efi; do
+    sha256sum "$binary"
+    sbverify --list "$binary"
+done
+for binary in EFI/BOOT/*; do objdump -s -j .sbat "$binary"; done
+printf 'default probe.conf\ntimeout 0\neditor no\n' >loader/loader.conf
+mkdir -p /ram/{bin,dev,proc,sys}
+
+cp "$(command -v busybox)" /ram/bin/
+cd /ram
+cat >init <<'INIT'
+#!/bin/busybox sh
+set -eu
+export PATH=/bin
+for tool in mount od tr grep cat poweroff; do busybox ln -s busybox "/bin/$tool"; done
+mount -t devtmpfs devtmpfs /dev
+exec >/dev/ttyS0 2>&1
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t efivarfs efivarfs /sys/firmware/efi/efivars
+cd /sys/firmware/efi/efivars
+flag() {
+    od -An -tu1 -j4 -N1 "$1-8be4df61-93ca-11d2-aa0d-00e098032b8c" | tr -d ' '
+}
+test "$(flag SecureBoot)" = 1
+test "$(flag SetupMode)" = 0
+test -e LoaderInfo-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+tr -d '\000' <LoaderInfo-* | grep -q '^systemd-boot'
+grep -qw "probe=$(cat /variant)" /proc/cmdline
+echo "DEBIAN_BOOT_OK secure=1 setup=0 variant=$(cat /variant)"
+poweroff -f
+INIT
+chmod 755 init
+for variant in first second; do
+    echo "$variant" >variant
+    find . -print0 | cpio --null -o -H newc >"/out/$variant.cpio"
+done
+chown -R "$(stat -c '%u:%g' /out)" /out/*
+SID
+for variant in first second; do
+    cat >loader/entries/probe.conf <<EOF
+title Debian probe
+linux /linux.efi
+initrd /initrd
+options console=ttyS0,115200 panic=1 probe=$variant
+EOF
+    truncate -s 256M esp.img
+    mkfs.vfat -F 32 esp.img
+    mcopy -si esp.img EFI loader linux.efi ::/
+    mcopy -i esp.img "$variant.cpio" ::/initrd
+    cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd vars.fd
+    timeout 180 qemu-system-x86_64 -machine q35,accel=kvm,smm=on -cpu host -m 2048 \
+        -global driver=cfi.pflash01,property=secure,value=on \
+        -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd \
+        -drive if=pflash,format=raw,file=vars.fd \
+        -drive if=virtio,format=raw,file=esp.img -display none -nic none -no-reboot \
+        -serial stdio | tee "$variant.log"
+    grep -Fq "DEBIAN_BOOT_OK secure=1 setup=0 variant=$variant" "$variant.log"
+done
+echo 'Both unsigned initramfs and command line variants ran. This is NOT release qualification.'
