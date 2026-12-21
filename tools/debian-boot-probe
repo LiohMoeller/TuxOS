@@ -52,6 +52,10 @@ boot
 echo TUXOS_BOOT_FAILED
 halt
 CFG
+  if [[ $name == uki ]]; then
+    sed -i '/^linux /cchainloader /probe.efi' esp/EFI/debian/grub.cfg
+    sed -i '/^initrd /d' esp/EFI/debian/grub.cfg
+  fi
   cp esp/EFI/{debian,BOOT}/grub.cfg
   truncate -s 128M disk.img
   mkfs.vfat -F32 disk.img
@@ -78,13 +82,25 @@ sed -i s/PROBE_INIT=modified/PROBE_INIT=original/ ram/init
 pack
 other=$(printf 'b%.0s' {1..64})
 boot cmdline B "$other"
+# Build the same payload as a UKI with a disposable, unenrolled key.
+sudo apt-get install -y --no-install-recommends systemd-ukify systemd-boot-efi
+keydir=$(mktemp -d)
+trap 'rm -rf "$keydir"' EXIT
+openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=TuxOS-probe -keyout "$keydir/key" -out "$keydir/cert"
+/usr/lib/systemd/ukify build --linux=esp/vmlinuz --initrd=esp/initrd \
+  --cmdline="console=ttyS0,115200 panic=1 tuxos.slot=A tuxos.hash=$hash" \
+  --secureboot-private-key="$keydir/key" --secureboot-certificate="$keydir/cert" --output=esp/probe.efi
+sbverify --cert "$keydir/cert" esp/probe.efi
+boot uki A "$hash"
+grep -Eiq 'invalid signature|bad shim signature|prohibited by secure boot|verification failed|security violation|denied by secure boot' evidence/uki.log
+if grep -q PROBE_INIT evidence/uki.log; then exit 1; fi
 sbattach --remove esp/vmlinuz
 boot unsigned A "$hash"
 grep -Eiq 'invalid signature|bad shim signature|prohibited by secure boot|verification failed|security violation' evidence/unsigned.log
 ! grep -q PROBE_INIT evidence/unsigned.log || exit 1
 {
   echo '### Debian boot probe (synthetic slots, no TuxOS disk)'
-  echo 'Secure Boot active at baseline. Unsigned kernel rejected.'
+  echo 'Secure Boot active at baseline. Unsigned kernel and UKI signed by an unenrolled test key rejected.'
   if grep -q PROBE_INIT=modified evidence/initrd.log; then echo '- BLOCKED for release — modified initramfs executed.'; else echo '- Initramfs result requires review.'; fi
   if grep -Fq "tuxos.slot=B tuxos.hash=$other" evidence/cmdline.log; then echo '- BLOCKED for release — changed slot and root hash reached userspace.'; else echo '- Command line result requires review.'; fi
 } | tee -a "$GITHUB_STEP_SUMMARY"
