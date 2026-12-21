@@ -7,7 +7,7 @@ cd "$tmp"
 docker run --rm -i -v "$tmp:/out" debian:sid bash -seu -o pipefail <<'SID'
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C
 apt-get update
-apt-get install -y --no-install-recommends busybox-static cpio sbsigntool binutils
+apt-get install -y --no-install-recommends busybox-static cpio sbsigntool binutils zstd xz-utils
 kernel=$(apt-cache depends linux-image-amd64 | awk '$1=="Depends:" && $2 ~ /^linux-image-[0-9].*-amd64$/ {print $2}')
 test "$(echo "$kernel" | wc -w)" -eq 1
 binary=$(apt-cache depends "$kernel" | awk '$1=="Depends:" && $2 ~ /^linux-binary-[0-9].*-amd64$/ {print $2}')
@@ -15,7 +15,7 @@ test "$(echo "$binary" | wc -w)" -eq 1
 install -d -o _apt /pkgs
 trap 'chown -R "$(stat -c "%u:%g" /out)" /out' EXIT
 cd /pkgs
-apt-get download shim-signed systemd-boot-efi-amd64-signed "$binary"
+apt-get download shim-signed systemd-boot-efi-amd64-signed "$binary" "${binary/linux-binary-/linux-modules-}"
 for pkg in *.deb; do
     dpkg-deb -f "$pkg" Package Version
     dpkg-deb -x "$pkg" /tree
@@ -35,6 +35,14 @@ for binary in EFI/BOOT/*; do objdump -s -j .sbat "$binary"; done
 printf 'default probe.conf\ntimeout 0\neditor no\n' >loader/loader.conf
 mkdir -p /ram/{bin,dev,proc,sys}
 
+module=$(find /tree -name 'efivarfs.ko*' -type f)
+case "$module" in
+    *.zst) zstd -dc "$module" >/ram/efivarfs.ko ;;
+    *.xz) xz -dc "$module" >/ram/efivarfs.ko ;;
+    *.ko) cp "$module" /ram/efivarfs.ko ;;
+    '') echo 'Checking for built-in efivarfs in guest' ;;
+    *) exit 1 ;;
+esac
 cp "$(command -v busybox)" /ram/bin/
 cd /ram
 cat >init <<'INIT'
@@ -44,8 +52,10 @@ export PATH=/bin
 for tool in mount od tr grep cat poweroff; do busybox ln -s busybox "/bin/$tool"; done
 mount -t devtmpfs devtmpfs /dev
 exec >/dev/ttyS0 2>&1
+set -x
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
+if test -f /efivarfs.ko; then busybox insmod /efivarfs.ko; fi
 mount -t efivarfs efivarfs /sys/firmware/efi/efivars
 cd /sys/firmware/efi/efivars
 flag() {
