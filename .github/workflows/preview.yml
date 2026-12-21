@@ -25,10 +25,9 @@ permissions:
   contents: read
 jobs:
   bridge:
+    if: github.ref != 'refs/heads/release/verified-iso'
     uses: ./.github/workflows/sysupdated.yml
   desktop:
-    outputs:
-      fingerprint: ${{ steps.cert.outputs.fp }}
     needs: bridge
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -89,8 +88,6 @@ jobs:
           path: evidence/
           if-no-files-found: ignore
           retention-days: 7
-      - id: cert
-        run: echo "fp=$(openssl x509 -in dist/test.pem -noout -fingerprint -sha256 | cut -d= -f2)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v6
         with:
           name: unqualified-ci-media
@@ -105,23 +102,3 @@ jobs:
             work/update-key.gpg
           retention-days: 2
           compression-level: 0
-
-  publish-iso:
-    needs: desktop
-    if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/release/verified-iso' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v5
-        with:
-          name: unqualified-ci-media
-          path: dist
-      - name: Verify signed ISO and publish versioned prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FP: ${{ needs.desktop.outputs.fingerprint }}
-        run: bash tools/publish-iso
