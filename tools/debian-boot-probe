@@ -1,0 +1,87 @@
+#!/bin/bash
+# Disposable VM only. No signing keys, TuxOS MOK, installer or release access.
+set -euo pipefail
+mkdir -p evidence esp/EFI/{BOOT,debian} ram/{bin,proc,sys,dev}
+docker run --rm -v "$PWD:/out" -w /out debian:sid bash -euc '
+  apt-get update -qq
+  apt-cache depends linux-image-amd64
+  kernel=$(apt-cache depends linux-image-amd64 | awk "/Depends: linux-image-[0-9]/{print \$2;exit}")
+  test -n "$kernel"
+  mkdir deb
+  cd deb
+  apt-get download shim-signed grub-efi-amd64-signed "$kernel" busybox-static
+  sha256sum *.deb > ../evidence/packages.txt
+  for p in *.deb; do dpkg-deb -x "$p" tree; done
+  cp -L tree/usr/lib/shim/shimx64.efi.signed ../esp/EFI/BOOT/BOOTX64.EFI
+  cp -L tree/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed ../esp/EFI/BOOT/grubx64.efi
+  cp tree/boot/vmlinuz-* ../esp/vmlinuz
+  cp "$(find tree -name busybox -type f | head -1)" ../ram/bin/
+'
+ln -s busybox ram/bin/sh
+for f in esp/EFI/BOOT/*.EFI esp/EFI/BOOT/*.efi esp/vmlinuz; do
+  sbverify --list "$f" 2>&1 | tee -a evidence/signatures.txt
+done
+cat >ram/init <<'INIT'
+#!/bin/sh
+export PATH=/bin
+busybox mount -t proc proc /proc
+busybox mount -t sysfs sysfs /sys
+busybox mount -t efivarfs efivarfs /sys/firmware/efi/efivars
+sb=$(busybox od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-* | busybox tr -d ' ')
+echo "PROBE_SB=$sb"
+echo "PROBE_CMD=$(busybox cat /proc/cmdline)"
+echo "PROBE_INIT=original"
+busybox poweroff -f
+INIT
+chmod +x ram/init
+pack() {
+  (cd ram && find . -print0 | cpio --null -o -H newc | gzip -n) > esp/initrd
+}
+boot() {
+  local name=$1 slot=$2 log="evidence/$1.log"
+  cat >esp/EFI/debian/grub.cfg <<CFG
+serial --unit=0 --speed=115200
+terminal_output serial
+echo TUXOS_GRUB
+linux /vmlinuz console=ttyS0,115200 panic=1 tuxos.slot=$slot tuxos.hash=$3
+initrd /initrd
+boot
+echo TUXOS_BOOT_FAILED
+halt
+CFG
+  cp esp/EFI/{debian,BOOT}/grub.cfg
+  truncate -s 128M disk.img
+  mkfs.vfat -F32 disk.img
+  mcopy -si disk.img esp/* ::
+  cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd vars.fd
+  timeout 60 qemu-system-x86_64 -machine q35,accel=kvm,smm=on -cpu host -m 1536 \
+    -global driver=cfi.pflash01,property=secure,value=on \
+    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd \
+    -drive if=pflash,format=raw,file=vars.fd \
+    -drive if=virtio,file=disk.img,format=raw -net none -display none -no-reboot \
+    -serial "file:$log" || { tail -c 1400 "$log"; return 1; }
+  tail -c 900 "$log"
+}
+pack
+hash=$(printf 'a%.0s' {1..64})
+boot baseline A "$hash"
+grep -Fq PROBE_SB=1 evidence/baseline.log
+grep -Fq PROBE_INIT=original evidence/baseline.log
+grep -Fq "tuxos.slot=A tuxos.hash=$hash" evidence/baseline.log
+sed -i s/PROBE_INIT=original/PROBE_INIT=modified/ ram/init
+pack
+boot initrd A "$hash"
+sed -i s/PROBE_INIT=modified/PROBE_INIT=original/ ram/init
+pack
+other=$(printf 'b%.0s' {1..64})
+boot cmdline B "$other"
+sbattach --remove esp/vmlinuz
+boot unsigned A "$hash"
+grep -Eiq 'invalid signature|bad shim signature|prohibited by secure boot|verification failed|security violation' evidence/unsigned.log
+! grep -q PROBE_INIT evidence/unsigned.log || exit 1
+{
+  echo '### Debian boot probe (synthetic slots, no TuxOS disk)'
+  echo 'Secure Boot active at baseline. Unsigned kernel rejected.'
+  if grep -q PROBE_INIT=modified evidence/initrd.log; then echo '- BLOCKED for release — modified initramfs executed.'; else echo '- Initramfs result requires review.'; fi
+  if grep -Fq "tuxos.slot=B tuxos.hash=$other" evidence/cmdline.log; then echo '- BLOCKED for release — changed slot and root hash reached userspace.'; else echo '- Command line result requires review.'; fi
+} | tee -a "$GITHUB_STEP_SUMMARY"
