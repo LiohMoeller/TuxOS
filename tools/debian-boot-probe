@@ -93,12 +93,16 @@ openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=TuxOS-probe -keyout 
   --secureboot-private-key="$keydir/key" --secureboot-certificate="$keydir/cert" --output=esp/probe.efi
 sbverify --cert "$keydir/cert" esp/probe.efi
 boot uki A "$hash"
-grep -Eiq 'invalid signature|bad shim signature|bad shim lock signature|invalid shim signature|prohibited by secure boot|verification failed|security violation|denied by secure boot' evidence/uki.log
+grep -Eiq 'invalid signature|bad shim (loader |lock )?signature|invalid shim signature|prohibited by secure boot|verification failed|security violation|denied by secure boot' evidence/uki.log
 if grep -q PROBE_INIT evidence/uki.log; then exit 1; fi
-sbattach --remove esp/vmlinuz
+# Work on a runner-owned copy of the kernel extracted by Docker.
+cp esp/vmlinuz unsigned-copy
+chmod u+w unsigned-copy
+sbattach --remove unsigned-copy
+mv -f unsigned-copy esp/vmlinuz
 boot unsigned A "$hash"
-grep -Eiq 'invalid signature|bad shim signature|bad shim lock signature|invalid shim signature|prohibited by secure boot|verification failed|security violation' evidence/unsigned.log
-! grep -q PROBE_INIT evidence/unsigned.log || exit 1
+grep -Eiq 'invalid signature|bad shim (loader |lock )?signature|invalid shim signature|prohibited by secure boot|verification failed|security violation' evidence/unsigned.log
+if grep -q PROBE_INIT evidence/unsigned.log; then exit 1; fi
 {
   echo '### Debian boot probe (synthetic slots, no TuxOS disk)'
   echo 'Secure Boot active at baseline. Unsigned kernel and UKI signed by an unenrolled test key rejected.'
