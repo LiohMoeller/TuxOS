@@ -32,9 +32,6 @@ cat >ram/init <<'INIT'
 export PATH=/bin
 busybox mount -t proc proc /proc
 busybox mount -t sysfs sysfs /sys
-busybox mount -t efivarfs efivarfs /sys/firmware/efi/efivars
-sb=$(busybox od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-* | busybox tr -d ' ')
-echo "PROBE_SB=$sb"
 echo "PROBE_CMD=$(busybox cat /proc/cmdline)"
 echo "PROBE_INIT=original"
 busybox poweroff -f
@@ -70,13 +67,13 @@ CFG
     -drive if=pflash,format=raw,file=vars.fd \
     -drive if=virtio,file=disk.img,format=raw -net none -display none -no-reboot \
     -serial "file:$log" || { tail -c 1400 "$log"; return 1; }
-  grep -Ei 'secure boot|initramfs|initrd|/init|panic|PROBE_|error:' "$log" || true
+  grep -Ei 'secure boot|secureboot|initramfs|initrd|/init|panic|PROBE_|error:' "$log" || true
   tail -c 1200 "$log"
 }
 pack
 hash=$(printf 'a%.0s' {1..64})
 boot baseline A "$hash"
-grep -Fq PROBE_SB=1 evidence/baseline.log
+grep -Fq "Kernel is locked down from EFI Secure Boot" evidence/baseline.log
 grep -Fq PROBE_INIT=original evidence/baseline.log
 grep -Fq "tuxos.slot=A tuxos.hash=$hash" evidence/baseline.log
 sed -i s/PROBE_INIT=original/PROBE_INIT=modified/ ram/init
@@ -96,11 +93,11 @@ openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=TuxOS-probe -keyout 
   --secureboot-private-key="$keydir/key" --secureboot-certificate="$keydir/cert" --output=esp/probe.efi
 sbverify --cert "$keydir/cert" esp/probe.efi
 boot uki A "$hash"
-grep -Eiq 'invalid signature|bad shim signature|prohibited by secure boot|verification failed|security violation|denied by secure boot' evidence/uki.log
+grep -Eiq 'invalid signature|bad shim signature|bad shim lock signature|invalid shim signature|prohibited by secure boot|verification failed|security violation|denied by secure boot' evidence/uki.log
 if grep -q PROBE_INIT evidence/uki.log; then exit 1; fi
 sbattach --remove esp/vmlinuz
 boot unsigned A "$hash"
-grep -Eiq 'invalid signature|bad shim signature|prohibited by secure boot|verification failed|security violation' evidence/unsigned.log
+grep -Eiq 'invalid signature|bad shim signature|bad shim lock signature|invalid shim signature|prohibited by secure boot|verification failed|security violation' evidence/unsigned.log
 ! grep -q PROBE_INIT evidence/unsigned.log || exit 1
 {
   echo '### Debian boot probe (synthetic slots, no TuxOS disk)'
