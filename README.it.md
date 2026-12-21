@@ -19,7 +19,7 @@ Forse conosci già [Tuxphone](https://tuxphone.spacefun.ch/), il nostro sistema 
 **[Scarica la ISO · Somme di controllo](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Tutte le versioni](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> L’installazione cancella tutto il disco selezionato. Usa un disco virtuale vuoto. Abbiamo provato l’installazione in QEMU con VirtIO, SATA e NVMe. Restano da fare le prove in VirtualBox e su hardware fisico.
+> L’installazione cancella tutto il disco selezionato. Usa un disco virtuale vuoto. Abbiamo provato l’installazione in QEMU con VirtIO, SATA e NVMe.
 
 ## Installa TuxOS con il programma grafico
 

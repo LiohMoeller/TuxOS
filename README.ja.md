@@ -19,7 +19,7 @@ TuxOS で、Linux の自由をあなたのコンピューターに届けたい�
 **[ISO をダウンロード · チェックサム](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [すべてのバージョン](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> インストールすると選択したディスクのデータがすべて消去されます。空の仮想ディスクを使用してください。QEMU で VirtIO、SATA、NVMe を使ったインストールを確認しました。VirtualBox と実機ではまだ検証していません。
+> インストールすると選択したディスクのデータがすべて消去されます。空の仮想ディスクを使用してください。QEMU で VirtIO、SATA、NVMe を使ったインストールを確認しました。
 
 ## グラフィカルインストーラーで TuxOS をインストール
 

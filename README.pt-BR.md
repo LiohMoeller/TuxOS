@@ -19,7 +19,7 @@ Talvez você já conheça o [Tuxphone](https://tuxphone.spacefun.ch/), nosso sis
 **[Baixar ISO · Somas de verificação](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Todas as versões](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> A instalação apaga todo o disco selecionado. Use um disco virtual vazio. Testamos a instalação no QEMU com VirtIO, SATA e NVMe. Ainda faltam testes no VirtualBox e em hardware físico.
+> A instalação apaga todo o disco selecionado. Use um disco virtual vazio. Testamos a instalação no QEMU com VirtIO, SATA e NVMe.
 
 ## Instale o TuxOS com o instalador gráfico
 

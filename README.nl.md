@@ -19,7 +19,7 @@ Misschien ken je [Tuxphone](https://tuxphone.spacefun.ch/) al, ons Linux-systeem
 **[ISO downloaden · Controlesommen](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Alle versies](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> De installatie wist de volledige geselecteerde schijf. Gebruik een lege virtuele schijf. De installatie is getest in QEMU met VirtIO, SATA en NVMe. Tests in VirtualBox en op fysieke hardware staan nog open.
+> De installatie wist de volledige geselecteerde schijf. Gebruik een lege virtuele schijf. De installatie is getest in QEMU met VirtIO, SATA en NVMe.
 
 ## TuxOS installeren met het grafische installatieprogramma
 

@@ -19,7 +19,7 @@ Quizá ya conozcas [Tuxphone](https://tuxphone.spacefun.ch/), nuestro sistema Li
 **[Descargar ISO · Sumas de verificación](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Todas las versiones](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> La instalación borra todo el disco seleccionado. Usa un disco virtual vacío. Hemos probado la instalación en QEMU con VirtIO, SATA y NVMe. Faltan las pruebas en VirtualBox y en equipos físicos.
+> La instalación borra todo el disco seleccionado. Usa un disco virtual vacío. Hemos probado la instalación en QEMU con VirtIO, SATA y NVMe.
 
 ## Instalar TuxOS con el instalador gráfico
 

@@ -19,7 +19,7 @@ You may already know [Tuxphone](https://tuxphone.spacefun.ch/), our Linux system
 **[Download ISO · Checksums](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [All versions](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> Installation erases the entire selected drive. Use an empty virtual disk. Installation has been tested in QEMU with VirtIO, SATA and NVMe. VirtualBox and physical hardware remain untested.
+> Installation erases the entire selected drive. Use an empty virtual disk. Installation has been tested in QEMU with VirtIO, SATA and NVMe.
 
 ## Install TuxOS with the graphical installer
 

@@ -19,7 +19,7 @@ Vielleicht kennst du bereits [Tuxphone](https://tuxphone.spacefun.ch/), unser Li
 **[ISO herunterladen · Prüfsummen](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Alle Versionen](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> Die Installation löscht das gesamte ausgewählte Laufwerk. Verwende eine leere virtuelle Festplatte. Die Installation wurde in QEMU mit VirtIO, SATA und NVMe getestet. Tests in VirtualBox und auf echter Hardware stehen noch aus.
+> Die Installation löscht das gesamte ausgewählte Laufwerk. Verwende eine leere virtuelle Festplatte. Die Installation wurde in QEMU mit VirtIO, SATA und NVMe getestet.
 
 ## TuxOS mit dem grafischen Installer installieren
 
