@@ -45,7 +45,7 @@ Kies je regio en tijdzone, zodat datums, getallen en tijden juist worden weergeg
 
 ### 4. Selecteer de doelschijf
 
-Kies voor de huidige testversie de lege virtuele SSD. Controleer de naam en grootte van de schijf. **De installatie wist alle gegevens op de gekozen schijf.**
+Kies de schijf waarop je TuxOS wilt installeren. Controleer aan de hand van de naam en de grootte of je de juiste schijf hebt gekozen. **De installatie wist alle gegevens op de gekozen schijf.**
 
 ![Selecteer de doelschijf](docs/screenshots/installer-current/drive.png)
 

@@ -45,7 +45,7 @@ Escolha sua região e seu fuso horário para que datas, números e horários sej
 
 ### 4. Selecione o disco de destino
 
-Para a versão de teste atual, selecione o SSD virtual vazio. Confira cuidadosamente o nome e o tamanho do disco. **A instalação apaga todos os dados do disco selecionado.**
+Selecione o disco em que deseja instalar o TuxOS. Confira o nome e a capacidade para ter certeza de que selecionou o disco correto. **A instalação apaga todos os dados do disco selecionado.**
 
 ![Selecione o disco de destino](docs/screenshots/installer-current/drive.png)
 

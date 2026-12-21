@@ -45,7 +45,7 @@ Wähle die passende Region und Zeitzone, damit Datum, Zahlen und Uhrzeit richtig
 
 ### 4. Ziellaufwerk auswählen
 
-Wähle für die aktuelle Testversion die leere virtuelle SSD. Prüfe besonders sorgfältig die Laufwerksbezeichnung und die Grösse. **Die Installation löscht sämtliche Daten auf dem gewählten Laufwerk.**
+Wähle das Laufwerk aus, auf dem du TuxOS installieren möchtest. Prüfe anhand von Name und Grösse, ob es das richtige Laufwerk ist. **Die Installation löscht sämtliche Daten auf dem gewählten Laufwerk.**
 
 ![Ziellaufwerk auswählen](docs/screenshots/installer-current/drive.png)
 

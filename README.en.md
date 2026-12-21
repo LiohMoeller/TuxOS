@@ -45,7 +45,7 @@ Choose your region and time zone so that dates, numbers and times are displayed 
 
 ### 4. Select the target drive
 
-For the current test version, select the empty virtual SSD. Check the drive name and size carefully. **Installation erases all data on the selected drive.**
+Select the drive where you want to install TuxOS. Check its name and size to make sure you’ve selected the right drive. **Installation erases all data on the selected drive.**
 
 ![Select the target drive](docs/screenshots/installer-current/drive.png)
 

@@ -45,7 +45,7 @@ Sélectionnez votre région et votre fuseau horaire pour afficher correctement l
 
 ### 4. Choisir le disque cible
 
-Pour la version de test actuelle, sélectionnez le SSD virtuel vide. Vérifiez soigneusement son nom et sa capacité. **L’installation efface toutes les données du disque choisi.**
+Sélectionnez le disque sur lequel vous souhaitez installer TuxOS. Vérifiez son nom et sa capacité pour vous assurer qu’il s’agit du bon disque. **L’installation efface toutes les données du disque choisi.**
 
 ![Choisir le disque cible](docs/screenshots/installer-current/drive.png)
 
