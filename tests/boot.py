@@ -57,18 +57,13 @@ with tempfile.TemporaryDirectory() as tmp:
         "-nic","user,model=virtio-net-pci",*drive,*target_device,
         *live_device,"-serial","file:"+str(out/"kernel.txt"),"-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"]
     if secure_boot:
-        # Only pre-enroll the build certificate as MOK, never in firmware db.
-        # The Microsoft firmware trust store must authenticate Debian shim.
+        import shutil
         varstore = Path(tmp, "vars.fd")
+        shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", varstore)
         if reject_untrusted:
-            # Use the same Microsoft-trusted firmware policy, but without
-            # allowing a TuxOS certificate in either db or MOK.
-            import shutil
-            shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", varstore)
-        else:
-            subprocess.run(["virt-fw-vars", "-i", "/usr/share/OVMF/OVMF_VARS_4M.ms.fd",
-                            "--add-mok", "605dab50-e046-4300-abb6-3dd810dd8b23",
-                            "dist/test.pem", "-o", str(varstore)], check=True)
+            command[command.index("-cdrom"):command.index("-serial")] = [
+                "-drive","file=work/qa/untrusted.img,format=raw,if=none,id=bad,snapshot=on",
+                "-device","virtio-blk-pci,drive=bad,bootindex=1"]
         command[command.index("q35,accel=kvm")] = "q35,accel=kvm,smm=on"
         command[command.index("if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd")] = "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd"
         command[command.index("if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd")] = f"if=pflash,format=raw,file={varstore}"
@@ -105,14 +100,14 @@ with tempfile.TemporaryDirectory() as tmp:
                 if proc.poll() is not None:
                     raise RuntimeError("VM exited before verifying rejection")
                 if "QA_LIVE_BOOT" in serial.read_text(errors="replace"):
-                    raise RuntimeError("Unenrolled TuxOS key was accepted")
+                    raise RuntimeError("Untrusted EFI binary was accepted")
                 qmp("screendump", filename=str(screenshot.absolute()))
                 message = subprocess.check_output(
                     ["tesseract", str(screenshot), "stdout"], text=True,
                     stderr=subprocess.DEVNULL).lower()
                 if "security violation" in message or "verification failed" in message:
                     (out/"rejection.txt").write_text(message)
-                    print("Secure Boot rejected TuxOS without an enrolled MOK")
+                    print("Secure Boot rejected the unsigned bootloader")
                     sys.exit(0)
                 time.sleep(2)
             raise RuntimeError("No explicit Secure Boot rejection observed")
@@ -133,7 +128,7 @@ with tempfile.TemporaryDirectory() as tmp:
             time.sleep(1)
         else: raise TimeoutError("Plasma readiness probe failed")
         if secure_boot and "QA_SECURE_BOOT_ACTIVE" not in serial.read_text(errors="replace"):
-            raise RuntimeError("Secure Boot or MOK validation not active in the live guest")
+            raise RuntimeError("Secure Boot validation not active in the live guest")
         if clean_smoke:
             assert "QA_WIZARD" not in serial.read_text(errors="replace")
             print("Clean public ISO reached the Plasma live desktop via", "USB" if usb_smoke else "optical media")

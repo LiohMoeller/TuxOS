@@ -1,0 +1,16 @@
+[Transfer]
+Verify=yes
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=provider:[/run/tuxupdate-provider.sock]/feed
+MatchPattern=tuxos_@v.initrd
+
+[Target]
+Type=regular-file
+Path=/EFI/TuxOS
+PathRelativeTo=boot
+MatchPattern=tuxos_@v.initrd
+Mode=0600
+InstancesMax=2

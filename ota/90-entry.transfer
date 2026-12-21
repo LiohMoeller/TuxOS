@@ -1,0 +1,18 @@
+[Transfer]
+Verify=yes
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=provider:[/run/tuxupdate-provider.sock]/feed
+MatchPattern=tuxos_@v.conf
+
+[Target]
+Type=regular-file
+Path=/loader/entries
+PathRelativeTo=boot
+MatchPattern=tuxos_@v+@l-@d.conf tuxos_@v+@l.conf tuxos_@v.conf
+Mode=0600
+TriesLeft=3
+TriesDone=0
+InstancesMax=2

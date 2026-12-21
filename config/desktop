@@ -3,7 +3,7 @@ dpkg -i /tmp/tuxupdate.deb
 rm /tmp/tuxupdate.deb
 # Use the shared upstream systemd 263 ResourceProvider, not a second updater.
 install -d /usr/lib/tuxupdate
-printf '%s\n' 'https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64' >/usr/lib/tuxupdate/feed
+printf '%s\n' 'https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64-bls-v1' >/usr/lib/tuxupdate/feed
 systemctl enable tuxupdate-provider.socket
 systemctl --global enable tuxupdate-clean.timer
 cat >/usr/lib/os-release <<OS
@@ -75,7 +75,7 @@ JS
 ls /usr/share/wayland-sessions
 echo COMPRESS=zstd >/etc/initramfs-tools/conf.d/compress
 kver=$(basename "$(ls -d /usr/lib/modules/*-amd64 | sort -V | tail -1)")
-# The public UKI must never contain the automated installation harness.
+# The public initramfs must never contain the automated installation harness.
 mkinitramfs -o /boot/tuxos.img "$kver"
 if [ -d /tmp/tuxos-qa ]; then
     cp /tmp/tuxos-qa/* /tmp/installer/

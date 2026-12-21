@@ -41,7 +41,7 @@ if [ ! -f "$stamp" ]; then
     # Test the real ResourceProvider transport. Only the isolated QA VM
     # mounts a loopback feed on top of the verified production URL.
     test "$(dpkg-query -W -f='${Version}' tuxupdate)" = "0.1.0~alpha17"
-    test "$(cat /usr/lib/tuxupdate/feed)" = "https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64"
+    test "$(cat /usr/lib/tuxupdate/feed)" = "https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64-bls-v1"
     for definition in /usr/lib/sysupdate.d/*.transfer; do
         grep -Fxq 'Path=provider:[/run/tuxupdate-provider.sock]/feed' "$definition"
     done
@@ -70,13 +70,18 @@ PYTHON
     updatectl list
     /usr/lib/systemd/systemd-sysupdate list
     systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
-    test ! -e "/efi/EFI/Linux/tuxos_$expected.efi"
+    test ! -e "/efi/loader/entries/tuxos_$expected.conf"
     echo QA_PROVIDER_TRANSFER
     systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
     umount /usr/lib/tuxupdate/feed
     umount "$inbox"
     systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate --offline update "$expected"
-    test -f "/efi/EFI/Linux/tuxos_$IMAGE_VERSION.efi"
+    for v in "$IMAGE_VERSION" "$expected"; do
+        test -s "/efi/EFI/TuxOS/tuxos_$v.linux"
+        test -s "/efi/EFI/TuxOS/tuxos_$v.initrd"
+    done
+    test -f "/efi/loader/entries/tuxos_$IMAGE_VERSION.conf"
+    test -f "/efi/loader/entries/tuxos_$expected+3-0.conf"
     grep -qx "IMAGE_VERSION=$IMAGE_VERSION" /usr/lib/os-release
     check_order
     echo QA_STAGED
@@ -98,7 +103,8 @@ else
         test "$IMAGE_VERSION" = "$expected"
         check_order
         echo QA_UPDATED
-        bootctl set-oneshot "tuxos_$previous.efi"
+        test -f "/efi/loader/entries/tuxos_$expected.conf"
+        bootctl set-oneshot "tuxos_$previous.conf"
         touch /var/lib/tuxos/return
         sync
         trap - EXIT

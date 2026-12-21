@@ -2,38 +2,22 @@
 set -euo pipefail
 export LC_ALL=C
 root=$PWD/work/desktop
-mkdir -p dist work/iso/live work/esp/EFI/{BOOT,Linux} work/esp/loader
+mkdir -p dist work/iso/live work/esp/EFI/BOOT work/esp/loader/entries
 chroot "$root" dpkg-query -W >dist/packages.tsv
 # Extract the official signed Debian binaries without running bootloader maintainer
 # scripts inside the build container. APT authenticates the repository metadata.
 mkdir -p work/shim-packages work/shim
 (
     cd work/shim-packages
-    apt-get download shim-signed shim-helpers-amd64-signed
+    apt-get download shim-signed systemd-boot-efi-amd64-signed
     for package in ./*.deb; do dpkg-deb -x "$package" ../shim; done
 )
-shim=work/shim/usr/lib/shim
-for binary in shimx64 mmx64; do
-    install -m644 "$shim/$binary.efi.signed" "work/iso/$binary.efi"
-    sbverify --list "work/iso/$binary.efi"
+install -m644 work/shim/usr/lib/shim/shimx64.efi.signed work/iso/shimx64.efi
+install -m644 work/shim/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed work/iso/bootx64.efi
+for binary in work/iso/{shimx64,bootx64}.efi; do
+    sbverify --list "$binary"
+    objdump -s -j .sbat "$binary"
 done
-openssl x509 -in dist/test.pem -outform DER -out work/iso/TuxOS.der
-# Debian ships the current SBAT metadata in the monolithic GRUB EFI image,
-# not as a standalone CSV. Use the matching installed GRUB package and
-# retain all upstream and Debian generation/revocation records verbatim.
-test "$(dpkg-query -W -f='${Version}' grub-efi-amd64-bin)" = "$(dpkg-query -W -f='${Version}' grub-efi-amd64-unsigned)"
-objcopy --dump-section .sbat=work/grub.sbat.raw \
-    /usr/lib/grub/x86_64-efi/monolithic/grubx64.efi work/grub-sbat-source.efi
-python3 - <<'PYTHON'
-from pathlib import Path
-raw = Path("work/grub.sbat.raw").read_bytes().rstrip(b"\0")
-rows = raw.decode("ascii").splitlines()
-assert rows and rows[0].startswith("sbat,1,")
-assert any(r.startswith("grub,") for r in rows)
-assert any(r.startswith("grub.debian,") for r in rows)
-assert all(len(r.split(",")) == 6 for r in rows)
-Path("work/grub.sbat.csv").write_bytes(raw.rstrip(b"\n") + b"\n")
-PYTHON
 base=work/iso/live/filesystem.squashfs
 # The same signed compressed filesystem goes on the ISO, installed disk and OTA.
 # XZ with an x86 filter reduces media size without removing packages, firmware
@@ -51,34 +35,48 @@ pack_system "$base"
 veritysetup format "$base" "$base.verity" --root-hash-file=work/hash
 hash=$(cat work/hash)
 veritysetup verify "$base" "$base.verity" "$hash"
-# Trust anchor selected by scripts/build. Never export private material from this container.
-uki() {
-    ukify build --linux="$kernel" --initrd="$initrd" --cmdline="$1" --os-release="@$root/usr/lib/os-release" \
-        --secureboot-private-key="$keys/key" --secureboot-certificate=dist/test.pem --output="$2"
-    sbverify --cert dist/test.pem "$2"
+# Type #1 entries are activated last by sysupdate. Keep kernels outside EFI/Linux
+# so systemd-boot never auto-discovers an incomplete slot as a Type #2 UKI.
+sbverify --list "$kernel" >work/kernel-signature 2>&1
+grep -q 'signature 1' work/kernel-signature
+slot_files() {
+    local prefix=$1 version=$2 digest=$3
+    [[ $version =~ ^[0-9]{14}$ && $digest =~ ^[0-9a-f]{64}$ ]]
+    cp "$kernel" "$prefix.linux"
+    cp "$initrd" "$prefix.initrd"
+    cat >"$prefix.conf" <<EOF
+title TuxOS
+sort-key tuxos
+version $version
+linux /EFI/TuxOS/tuxos_$version.linux
+initrd /EFI/TuxOS/tuxos_$version.initrd
+options root=/dev/tuxos-root rw rootwait tuxos.slot=$version tuxos.hash=$digest $installed_options
+EOF
 }
 make_iso() {
     local iso=$1
     # Only the small boot/manifests change. Both ISOs contain the same squashfs
     # and verity tree. The QA ISO is never uploaded as release media.
-    rm -f work/iso/{tuxos.efi,tuxos-live.efi,bootx64.efi,SHA256SUMS,SHA256SUMS.sig} \
-        work/esp.img work/optical.efi work/esp/EFI/BOOT/BOOTX64.EFI
-    uki "root=/dev/tuxos-root rw rootwait tuxos.slot=$VERSION tuxos.hash=$hash $installed_options" work/iso/tuxos.efi
-    uki "boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0" work/iso/tuxos-live.efi
-    sbsign --key "$keys/key" --cert dist/test.pem --output work/iso/bootx64.efi /usr/lib/systemd/boot/efi/systemd-bootx64.efi
-    bash live/optical
-    install -m644 work/iso/shimx64.efi work/esp/EFI/BOOT/BOOTX64.EFI
-    install -m644 work/iso/mmx64.efi work/esp/EFI/BOOT/mmx64.efi
-    install -m644 work/iso/TuxOS.der work/esp/EFI/BOOT/TuxOS.der
-    for binary in work/iso/bootx64.efi work/iso/tuxos*.efi work/esp/EFI/BOOT/grubx64.efi; do
-        objdump -h "$binary" | grep -E "[[:space:]]\.sbat[[:space:]]"
-    done
-    sbverify --cert dist/test.pem work/iso/bootx64.efi
-    truncate -s 24M work/esp.img
+    rm -f work/esp.img
+    slot_files work/iso/tuxos "$VERSION" "$hash"
+    cp work/iso/shimx64.efi work/esp/EFI/BOOT/BOOTX64.EFI
+    cp work/iso/bootx64.efi work/esp/EFI/BOOT/grubx64.efi
+    cp work/iso/tuxos.linux work/esp/linux.efi
+    cp work/iso/tuxos.initrd work/esp/initrd
+    printf 'default tuxos-live.conf\ntimeout 0\neditor no\n' >work/esp/loader/loader.conf
+    cat >work/esp/loader/entries/tuxos-live.conf <<EOF
+title TuxOS Live
+linux /linux.efi
+initrd /initrd
+options boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0
+EOF
+    local size
+    size=$(du -sm --apparent-size work/esp | cut -f1)
+    truncate -s "$((size+8))M" work/esp.img
     mkfs.vfat -F16 work/esp.img
     mcopy -si work/esp.img work/esp/* ::
     cp work/version work/hash dist/test.pem work/iso/
-    (cd work/iso && sha256sum version hash tuxos.efi bootx64.efi tuxos-live.efi shimx64.efi mmx64.efi TuxOS.der live/* >SHA256SUMS)
+    (cd work/iso && sha256sum version hash tuxos.{linux,initrd,conf} bootx64.efi shimx64.efi live/* >SHA256SUMS)
     openssl dgst -sha256 -sign "$keys/key" -out work/iso/SHA256SUMS.sig work/iso/SHA256SUMS
     xorriso -as mkisofs -iso-level 3 -r -V TUXOS -o "$iso" \
         -append_partition 2 0xef work/esp.img -appended_part_as_gpt \
@@ -91,6 +89,9 @@ if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then
     installed_options="console=ttyS0,115200 console=tty0"
     make_iso "work/qa/TuxOS-$VERSION.iso"
     # Signed second version for the isolated VM; no test update reaches the feed.
+    # Keep a separate negative control, never alter the image under test.
+    cp work/esp.img work/qa/untrusted.img
+    mcopy -o -i work/qa/untrusted.img /usr/lib/systemd/boot/efi/systemd-bootx64.efi ::/EFI/BOOT/grubx64.efi
     source tests/second-image
     rm -rf work/next
 fi
@@ -119,7 +120,9 @@ tools/verify-media dist "$(openssl x509 -in dist/test.pem -noout -fingerprint -s
 mkdir -p work/ota
 ln "$base" "work/ota/tuxos_$VERSION.usr.raw"
 ln "$base.verity" "work/ota/tuxos_$VERSION.verity.raw"
-ln work/iso/tuxos.efi "work/ota/tuxos_$VERSION.efi"
+for suffix in linux initrd conf; do
+    ln "work/iso/tuxos.$suffix" "work/ota/tuxos_$VERSION.$suffix"
+done
 (cd work/ota && sha256sum tuxos_* > SHA256SUMS && gpg --batch --detach-sign -o SHA256SUMS.gpg SHA256SUMS)
 gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS
 (cd work/ota && sha256sum --strict -c SHA256SUMS)

@@ -5,7 +5,7 @@ set +x
 set -euo pipefail
 umask 077
 readonly repo=LiohMoeller/TuxOS
-readonly tag=ota-amd64
+readonly tag=ota-amd64-bls-v1
 die() { echo "TuxOS release: $*" >&2; exit 1; }
 [[ $# == 2 ]] || die 'expected media and OTA artifact directories'
 [[ ${GITHUB_REPOSITORY:-} == "$repo" && ${GITHUB_REF:-} == refs/heads/main && ${GITHUB_SHA:-} =~ ^[0-9a-f]{40}$ ]] ||
@@ -35,13 +35,13 @@ test "$(cat "$media/update.fingerprint")" = "$gpg_pin"
 actual=$(gpg --batch --no-options --show-keys --with-colons "$keyring")
 test "$(awk -F: '$1=="pub"{n++}END{print n+0}' <<<"$actual")" = 1
 test "$(awk -F: '$1=="fpr"{print $10;exit}' <<<"$actual")" = "$gpg_pin"
-# Strictly validate the three expected OTA resources and all bytes.
+# Strictly validate the five expected OTA resources and all bytes.
 gpgv --keyring "$keyring" "$ota/SHA256SUMS.gpg" "$ota/SHA256SUMS"
 python3 - "$ota" "$version" <<'PY'
 import re,sys
 from pathlib import Path
 root=Path(sys.argv[1]); version=sys.argv[2]
-expected={f"tuxos_{version}.{suffix}" for suffix in ("usr.raw","verity.raw","efi")}
+expected={f"tuxos_{version}.{suffix}" for suffix in ("usr.raw","verity.raw","linux","initrd","conf")}
 lines=(root/"SHA256SUMS").read_text().splitlines()
 names=set()
 for line in lines:
@@ -56,12 +56,19 @@ if names!=expected:
     raise SystemExit("Incomplete OTA manifest")
 PY
 (cd "$ota" && sha256sum --strict -c SHA256SUMS)
-uki="$ota/tuxos_$version.efi"
-sbverify --cert "$media/test.pem" "$uki"
-objcopy --dump-section ".cmdline=$tmp/cmdline" "$uki" "$tmp/uki-copy"
-hash=$(tr -d '\000' < "$tmp/cmdline" | tr ' ' '\n' | sed -n 's/^tuxos.hash=//p')
-slot=$(tr -d '\000' < "$tmp/cmdline" | tr ' ' '\n' | sed -n 's/^tuxos.slot=//p')
-[[ "$hash" =~ ^[0-9a-f]{64}$ && "$slot" == "$version" ]] || die 'UKI root hash or slot missing'
+entry="$ota/tuxos_$version.conf"
+sbverify --list "$ota/tuxos_$version.linux" >"$tmp/signatures" 2>&1
+grep -q 'signature 1' "$tmp/signatures"
+hash=$(sed -n 's/.* tuxos.hash=\([a-f0-9]*\) .*/\1/p' "$entry")
+[[ "$hash" =~ ^[0-9a-f]{64}$ ]] || die 'Invalid verity hash'
+cmp "$entry" - <<EOF
+title TuxOS
+sort-key tuxos
+version $version
+linux /EFI/TuxOS/tuxos_$version.linux
+initrd /EFI/TuxOS/tuxos_$version.initrd
+options root=/dev/tuxos-root rw rootwait tuxos.slot=$version tuxos.hash=$hash splash
+EOF
 veritysetup verify "$ota/tuxos_$version.usr.raw" "$ota/tuxos_$version.verity.raw" "$hash"
 
 # Use the normal OTA feed; never publish a QA-key build or replace an existing
@@ -77,7 +84,7 @@ fi
 
 stage="$tmp/assets"
 mkdir "$stage"
-for name in "tuxos_$version.usr.raw" "tuxos_$version.verity.raw" "tuxos_$version.efi" SHA256SUMS SHA256SUMS.gpg; do
+for name in "tuxos_$version.usr.raw" "tuxos_$version.verity.raw" "tuxos_$version."{linux,initrd,conf} SHA256SUMS SHA256SUMS.gpg; do
     ln "$ota/$name" "$stage/$name" || cp "$ota/$name" "$stage/$name"
 done
 cp "$keyring" "$stage/update-key.gpg"
@@ -105,16 +112,16 @@ comprehensively qualified: use a spare device or a disposable VM first.
 
 **The installer erases the selected entire disk.** Back up your data, disconnect
 unrelated drives, review the displayed drive and confirm it independently.
-Legacy BIOS and ARM are not supported. The custom EFI signing certificate is
-not enrolled in factory Secure Boot databases: with Secure Boot enabled a
-standard PC may refuse to start the ISO. No automatic firmware-key changes.
+Legacy BIOS and ARM are not supported. Fresh installation required. Secure Boot needs the Microsoft third-party
+UEFI CA for Debian shim. Separate initramfs and boot parameters are outside
+the kernel signature. Verify the ISO and protect your EFI partition.
 
 $iso_note
 
 Verify the reconstructed ISO against ISO-SHA256SUMS (signature ISO-SHA256SUMS.sig)
 and independently compare the certificate fingerprint with the repository
 ota/signing.fingerprints. The OTA manifest SHA256SUMS and SHA256SUMS.gpg use
-the pinned TuxOS Ed25519 key. Regular OTA feed: the ota-amd64 release.
+the pinned TuxOS Ed25519 key. Regular OTA feed: the ota-amd64-bls-v1 release.
 The first feed matches this first image; a later higher version is required
 before an installed system will offer an update.
 
@@ -152,7 +159,7 @@ for name in SHA256SUMS SHA256SUMS.gpg ISO-SHA256SUMS ISO-SHA256SUMS.sig; do
     cmp "$tmp/public-$name" "$stage/$name"
 done
 gpgv --keyring "$keyring" "$tmp/public-SHA256SUMS.gpg" "$tmp/public-SHA256SUMS"
-for name in "tuxos_$version.usr.raw" "tuxos_$version.verity.raw" "tuxos_$version.efi"; do
+for name in "tuxos_$version.usr.raw" "tuxos_$version.verity.raw" "tuxos_$version."{linux,initrd,conf}; do
     curl --proto '=https' --proto-redir '=https' --retry 6 --retry-all-errors -fsSLI "$feed/$name" >/dev/null
 done
 # Also check the actual public installer download, not an expiring CI artifact.

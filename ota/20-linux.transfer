@@ -5,14 +5,12 @@ ProtectVersion=%A
 [Source]
 Type=url-file
 Path=provider:[/run/tuxupdate-provider.sock]/feed
-MatchPattern=tuxos_@v.efi
+MatchPattern=tuxos_@v.linux
 
 [Target]
 Type=regular-file
-Path=/EFI/Linux
+Path=/EFI/TuxOS
 PathRelativeTo=boot
-MatchPattern=tuxos_@v+@l-@d.efi tuxos_@v+@l.efi tuxos_@v.efi
+MatchPattern=tuxos_@v.linux
 Mode=0600
-TriesLeft=3
-TriesDone=0
 InstancesMax=2

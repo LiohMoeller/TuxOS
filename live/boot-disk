@@ -11,7 +11,7 @@ for arg in $(cat /proc/cmdline); do
 done
 [ -n "$slot" ] || exit 0
 
-# systemd-boot supplies the GPT identity of the ESP that loaded this UKI.
+# systemd-boot supplies the GPT identity of the ESP that loaded this boot entry.
 # Use a private, temporary read-only mount, leaving the firmware state alone.
 esp_uuid() (
     dir=/sys/firmware/efi/efivars
