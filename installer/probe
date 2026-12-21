@@ -18,7 +18,7 @@ for i in $(seq 1 600); do
     state=$(runuser -u live -- head -c 260 /var/lib/tuxos-live/.tuxos-ci 2>/dev/null || true)
     if test "$state" != "$previous"; then
         case "$state" in
-            WIZARD|LANG[0-7]|KEYBOARD|REGION|DRIVE|ACCOUNT|DISK_ERROR|NAV_ERROR|INPUT_ERROR|CONFIRM|STEP[1-7]|INSTALLED) echo "QA_$state";;
+            WIZARD|LANG[0-7]|KEYBOARD|REGION|DRIVE|ACCOUNT|DISK_ERROR|NAV_ERROR|INPUT_ERROR|CONFIRM|CONSOLE|STEP[1-7]|INSTALLED) echo "QA_$state";;
             FAIL*) echo "QA_$state" | tr -cd 'A-Za-z0-9 _.-'; echo;;
         esac
         previous="$state"

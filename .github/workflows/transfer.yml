@@ -2,7 +2,7 @@ name: Signed updates
 on:
   workflow_dispatch:
   push:
-    paths: ['tools/transfer-test', 'ota/**','.github/workflows/transfer.yml']
+    paths: ['tools/transfer-test', 'tests/signing-*', 'ota/**','.github/workflows/transfer.yml']
 permissions:
   contents: read
 jobs:
@@ -13,4 +13,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Check signing target guards
+        run: bash tests/signing-target
+      - name: Test disposable signing bundle
+        run: bash tests/signing-bundle
       - run: docker run --rm -v "$PWD/tools:/tests:ro" debian:sid bash /tests/transfer-test

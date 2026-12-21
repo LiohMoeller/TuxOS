@@ -5,41 +5,78 @@ root=$PWD/work/desktop
 mkdir -p dist work/iso/live work/esp/EFI/{BOOT,Linux} work/esp/loader
 chroot "$root" dpkg-query -W >dist/packages.tsv
 base=work/iso/live/filesystem.squashfs
-mksquashfs "$root" "$base" -noappend -no-progress -comp zstd -b 1M -Xcompression-level 13 -mem 1400M -wildcards -e "boot/*"
+# The same signed compressed filesystem goes on the ISO, installed disk and OTA.
+# XZ with an x86 filter reduces media size without removing packages, firmware
+# or translations. Retain 1 MiB blocks and verify both live and installed boots.
+kernel=$(ls "$root"/boot/vmlinuz-* | sort -V | tail -1)
+kernel_config="$root/boot/config-${kernel##*/vmlinuz-}"
+grep -qx 'CONFIG_SQUASHFS_XZ=y' "$kernel_config" || {
+    echo "The selected kernel does not support XZ SquashFS: $kernel" >&2
+    exit 1
+}
+pack_system() {
+    mksquashfs "$root" "$1" -noappend -no-progress -comp xz -b 1M -Xbcj x86 -mem 1400M -wildcards -e "boot/*"
+}
+pack_system "$base"
 veritysetup format "$base" "$base.verity" --root-hash-file=work/hash
 hash=$(cat work/hash)
 veritysetup verify "$base" "$base.verity" "$hash"
-# Test-only trust anchor. Never export private material from this container.
-kernel=$(ls "$root"/boot/vmlinuz-* | sort -V | tail -1)
+# Trust anchor selected by scripts/build. Never export private material from this container.
 uki() {
-    ukify build --linux="$kernel" --initrd="$root/boot/tuxos.img" --cmdline="$1" --os-release="@$root/usr/lib/os-release" \
+    ukify build --linux="$kernel" --initrd="$initrd" --cmdline="$1" --os-release="@$root/usr/lib/os-release" \
         --secureboot-private-key="$keys/key" --secureboot-certificate=dist/test.pem --output="$2"
     sbverify --cert dist/test.pem "$2"
 }
-installed_options=splash
+make_iso() {
+    local iso=$1
+    # Only the small boot/manifests change. Both ISOs contain the same squashfs
+    # and verity tree. The QA ISO is never uploaded as release media.
+    rm -f work/iso/{tuxos.efi,tuxos-live.efi,bootx64.efi,SHA256SUMS,SHA256SUMS.sig} \
+        work/esp.img work/optical.efi work/esp/EFI/BOOT/BOOTX64.EFI
+    uki "root=LABEL=TUXOS_ROOT rw rootwait tuxos.slot=$VERSION tuxos.hash=$hash $installed_options" work/iso/tuxos.efi
+    uki "boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0" work/iso/tuxos-live.efi
+    sbsign --key "$keys/key" --cert dist/test.pem --output work/iso/bootx64.efi /usr/lib/systemd/boot/efi/systemd-bootx64.efi
+    bash live/optical
+    sbverify --cert dist/test.pem work/iso/bootx64.efi
+    truncate -s 16M work/esp.img
+    mkfs.vfat -F16 work/esp.img
+    mcopy -si work/esp.img work/esp/* ::
+    cp work/version work/hash dist/test.pem work/iso/
+    (cd work/iso && sha256sum version hash tuxos.efi bootx64.efi tuxos-live.efi live/* >SHA256SUMS)
+    openssl dgst -sha256 -sign "$keys/key" -out work/iso/SHA256SUMS.sig work/iso/SHA256SUMS
+    xorriso -as mkisofs -iso-level 3 -r -V TUXOS -o "$iso" \
+        -append_partition 2 0xef work/esp.img -appended_part_as_gpt \
+        -e '--interval:appended_partition_2:all::' -no-emul-boot work/iso
+    xorriso -indev "$iso" -report_el_torito plain -report_system_area plain
+}
 if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then
+    mkdir -p work/qa
+    initrd="$root/boot/tuxos-qa.img"
     installed_options="console=ttyS0,115200 console=tty0"
+    make_iso "work/qa/TuxOS-$VERSION.iso"
+    # Signed second version for the isolated VM; no test update reaches the feed.
+    source tests/second-image
+    rm -rf work/next
 fi
-uki "root=LABEL=TUXOS_ROOT rw rootwait tuxos.slot=$VERSION tuxos.hash=$hash $installed_options" work/iso/tuxos.efi
-uki "boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0" work/iso/tuxos-live.efi
-sbsign --key "$keys/key" --cert dist/test.pem --output work/iso/bootx64.efi /usr/lib/systemd/boot/efi/systemd-bootx64.efi
-bash live/optical
-sbverify --cert dist/test.pem work/iso/bootx64.efi
-truncate -s 16M work/esp.img
-mkfs.vfat -F16 work/esp.img
-mcopy -si work/esp.img work/esp/* ::
-cp work/version work/hash dist/test.pem work/iso/
-(cd work/iso && sha256sum version hash tuxos.efi bootx64.efi tuxos-live.efi live/* >SHA256SUMS)
-openssl dgst -sha256 -sign "$keys/key" -out work/iso/SHA256SUMS.sig work/iso/SHA256SUMS
+initrd="$root/boot/tuxos.img"
+installed_options=splash
+# Assert that the release initramfs contains no automated installer fixtures.
+lsinitramfs "$initrd" > work/public-initramfs.list
+if grep -E '(^|/)tuxos-installer/(guest\.py|installed|update)$' work/public-initramfs.list >/dev/null; then
+    echo 'Refusing to package QA installation hooks in public media.' >&2
+    exit 1
+fi
 iso=dist/TuxOS-$VERSION.iso
-xorriso -as mkisofs -iso-level 3 -r -V TUXOS -o "$iso" \
-    -append_partition 2 0xef work/esp.img -appended_part_as_gpt \
-    -e '--interval:appended_partition_2:all::' -no-emul-boot work/iso
-xorriso -indev "$iso" -report_el_torito plain -report_system_area plain
+make_iso "$iso"
 openssl x509 -in dist/test.pem -noout -fingerprint -sha256
 gpg --batch --with-colons --fingerprint | awk -F: '$1=="fpr"{print $10}' >dist/update.fingerprint
 stat -c '%n %s bytes' "$iso"
-(cd dist && sha256sum TuxOS-*.iso build.json changes.txt commit.txt packages.tsv test.pem update.fingerprint | tee SHA256SUMS)
+# One directly bootable ISO must fit in a single persistent GitHub Release asset.
+if (( $(stat -c %s "$iso") >= 2147483648 )); then
+    echo "ISO exceeds GitHub's 2 GiB per-asset limit; optimise the image before release." >&2
+    exit 1
+fi
+(cd dist && sha256sum TuxOS-*.iso build.json changes.txt commit.txt packages.tsv package-origins.tsv test.pem update.fingerprint | tee SHA256SUMS)
 openssl dgst -sha256 -sign "$keys/key" -out dist/SHA256SUMS.sig dist/SHA256SUMS
 tools/verify-media dist "$(openssl x509 -in dist/test.pem -noout -fingerprint -sha256 | cut -d= -f2)"
 # Preserve one copy of the compressed system for all three delivery paths.
@@ -50,6 +87,5 @@ ln work/iso/tuxos.efi "work/ota/tuxos_$VERSION.efi"
 (cd work/ota && sha256sum tuxos_* > SHA256SUMS && gpg --batch --detach-sign -o SHA256SUMS.gpg SHA256SUMS)
 gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS
 (cd work/ota && sha256sum --strict -c SHA256SUMS)
-if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then source tests/second-image; fi
 
 chmod 0644 work/update-key.gpg work/ota/tuxos_* work/ota/SHA256SUMS work/ota/SHA256SUMS.gpg

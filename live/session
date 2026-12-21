@@ -5,7 +5,7 @@ base=/run/live/rootfs/filesystem.squashfs
 grep -q "^/dev/mapper/.* $base " /proc/mounts || grep -q "^/dev/dm-.* $base " /proc/mounts || panic "No verified TuxOS base"
 mkdir -p "$rootmnt/opt"
 cp -a /tuxos-installer "$rootmnt/opt/installer" || panic "Installer missing"
-if grep -q TUXOS-CI /sys/class/dmi/id/product_name; then touch "$rootmnt/opt/installer/ci"; fi
+if grep -qx QEMU /sys/class/dmi/id/sys_vendor && grep -qx TUXOS-CI /sys/class/dmi/id/product_name; then touch "$rootmnt/opt/installer/ci"; fi
 # Generate a new identity on the temporary overlay for this installation.
 # homed binds the assigned uid/gid to this ID before the first disk boot.
 tr -d '-' </proc/sys/kernel/random/uuid >"$rootmnt/etc/machine-id"
@@ -19,8 +19,10 @@ if test -f /opt/installer/install.desktop; then
     install -m755 /opt/installer/install.desktop /var/lib/tuxos-live/Desktop/
     install -m644 /opt/installer/install.desktop /usr/share/applications/
     install -m644 /opt/installer/*.policy /usr/share/polkit-1/actions/
+    install -Dm644 /opt/installer/10-tuxos.rules /etc/polkit-1/rules.d/10-tuxos.rules
 fi
 mkdir -p /etc/systemd/system/graphical.target.wants
+if test -e /opt/installer/ci; then
 cat >/etc/systemd/system/tuxos-live-probe.service <<PROBE
 [Service]
 ExecStart=/bin/sh /opt/installer/probe
@@ -28,6 +30,7 @@ StandardOutput=tty
 TTYPath=/dev/ttyS1
 PROBE
 ln -s ../tuxos-live-probe.service /etc/systemd/system/graphical.target.wants/tuxos-live-probe.service
+fi
 if test -e /opt/installer/guest.py && test -e /opt/installer/ci; then
     sed "s/main.py$/main.py --exercise/" /opt/installer/install.desktop >/etc/xdg/autostart/tuxos-test.desktop
 fi

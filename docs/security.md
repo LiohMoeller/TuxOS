@@ -1,6 +1,15 @@
 # Sicherheitsmodell im Entwicklungszweig
 
-Der Installer schreibt nur auf die für den VM-Test gekennzeichnete VirtIO-Platte unter QEMU. Kein physisches Gerät ist freigegeben. Prüfe bei jedem Test den Inhalt der VM-Konfiguration. Leite nie eine echte Festplatte durch. Der Helfer erhält eine begrenzte JSON-Anfrage über eine Pipe, prüft die Laufwerksgeneration und verwirft belegte Geräte. Der Live-Benutzer kann den Helfer über eine auf den Pfad beschränkte Polkit-Aktion starten. Die grafische Bestätigung allein ist keine Sicherheitsgrenze gegenüber anderen Prozessen desselben Live-Kontos. Vor einer Hardwarefreigabe braucht der privilegierte Teil eine unabhängige Bestätigung und eine erneute Prüfung gegen konkurrierende Zugriffe.
+Der Alpha-Installer erlaubt auch geeignete physische AMD64-UEFI-Ziellaufwerke.
+Er löscht das ausgewählte Laufwerk vollständig; nutze zuerst einen separaten
+Testrechner und ziehe nicht benötigte Laufwerke ab. Er schliesst das
+Live-Medium, belegte und schreibgeschützte Laufwerke aus, prüft die stabile
+Laufwerksidentität, verlangt eine unabhängige Bestätigung über eine root-eigene
+virtuelle Konsole und reserviert das Ziel gegen konkurrierende UDisks-Zugriffe.
+Diese Massnahmen sind keine Garantie gegen alle Hotplug-Rennen oder Fehler
+auf ungetesteter Hardware. Automatisierte Testinstallationen bleiben auf
+explizit gekennzeichnete, virtuelle QA-Medien beschränkt und sind in der
+öffentlichen ISO nicht enthalten.
 
 ## Daten bei ausgeschaltetem Rechner
 
@@ -18,6 +27,13 @@ Nutze für Passwortänderungen zunächst homectl. Das Aktualisieren eines lokale
 
 ## Start und Signaturen
 
-Die CI erzeugt kurzlebige, getrennte Schlüssel für EFI und das GPG-Manifest. Die privaten Schlüssel bleiben im temporären Container. Hash und Version des Images sind im UKI verankert. Auf dem optischen Medium vergleicht der signierte Loader den Hash des Live-UKI mit dem eingebetteten Wert. Der Installer prüft das signierte Manifest gegen den im initramfs mitgelieferten öffentlichen Schlüssel. Ein Start ohne vertrauenswürdigen ersten Loader schützt nicht vor dem Austausch des gesamten Mediums.
+Normale CI erzeugt kurzlebige, getrennte Schlüssel für EFI und das GPG-Manifest. Freigabebuilds verwenden die dauerhaft fixierten, separaten TuxOS-Schlüssel. Die privaten Schlüssel bleiben im temporären Container. Hash und Version des Images sind im UKI verankert. Auf dem optischen Medium vergleicht der signierte Loader den Hash des Live-UKI mit dem eingebetteten Wert. Der Installer prüft das signierte Manifest gegen den im initramfs mitgelieferten öffentlichen Schlüssel. Ein Start ohne vertrauenswürdigen ersten Loader schützt nicht vor dem Austausch des gesamten Mediums.
 
 Die CI-Schlüssel sind nicht Teil der werkseitigen Vertrauensdatenbank eines PCs. Die Tests mit OVMF belegen keine Secure-Boot-Freigabe. Für eigene eingeschriebene Schlüssel sind eine separat geschützte Signierumgebung, geprüfte Registrierung und Wiederherstellungswege erforderlich. Keine automatischen Firmwareänderungen. Ein schreibgeschütztes /usr schützt die verifizierten Inhalte. Manipulierbare Konfiguration, Dienste und Zustandsdaten ausserhalb dieses Baums bleiben ein Risiko bei physischem Zugriff.
+
+Für eine explizite signierte Qualifikation und Freigabe können separate dauerhafte TuxOS-Schlüssel
+über [ota/setup.sh](../ota/setup.sh) eingerichtet werden. Der Build vergleicht
+die öffentlichen Fingerabdrücke mit der auf main hinterlegten Identität, bevor
+er die Schlüssel verwendet. Das ersetzt weder die Hardwarefreigabe noch eine
+vertrauenswürdige Secure-Boot-Einschreibung. Automatische CI-Builds verwenden
+weiterhin kurzlebige Schlüssel.

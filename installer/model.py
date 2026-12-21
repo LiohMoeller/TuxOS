@@ -4,7 +4,7 @@ import unicodedata
 from pathlib import Path
 
 MIB = 1024**2
-CATALOG_COLUMNS = 54
+CATALOG_COLUMNS = 59
 LANGUAGES = ["Deutsch","English","Français","Italiano","Español","Nederlands","Português (Brasil)","日本語"]
 REGIONS = {
     "de_DE":"de","de_CH":"ch","de_AT":"at","en_US":"us","en_GB":"gb",
@@ -45,18 +45,24 @@ def definitions(layout):
             values["NoAuto"]="yes"
         yield f"{i}.conf","[Partition]\n"+"".join(f"{k}={v}\n" for k,v in values.items())
 
-def eligible(disk, limit, busy):
-    if disk["type"]!="disk" or disk["ro"] or disk["rm"] or disk["size"]<limit:
+def eligible(disk, limit, busy, allowed_mounts=()):
+    if disk["type"]!="disk" or disk["ro"] or disk["size"]<limit:
         return False
-    if disk["tran"] not in (None,"nvme","sata","ata","virtio","pcie","sas","mmc"):
+    if disk["rm"] and disk["tran"] not in ("usb","mmc"):
+        return False
+    if disk["tran"] not in (None,"nvme","sata","ata","virtio","pcie","sas","mmc","usb"):
         return False
     if not re.fullmatch(r"/dev/(sd[a-z]+|vd[a-z]+|nvme\d+n\d+|mmcblk\d+)",disk["path"]):
         return False
-    return all(n["type"] in ("disk","part") and not any(n["mountpoints"])
+    allowed = set(allowed_mounts)
+    return all(n["type"] in ("disk","part")
+               and {point for point in (n.get("mountpoints") or []) if point}.issubset(allowed)
                and not n.get("children") and n["maj:min"] not in busy
                for n in [dict(disk,children=[]),*disk.get("children",[])])
 
 def validate(r, zones):
+    if isinstance(r,dict) and (type(r.get("language",1)) is not int or r.get("language",1) not in range(8)):
+        raise ValueError("language")
     if type(r) is not dict or r.get("erase") is not True:
         raise ValueError("erase")
     for k in ("disk","user","name","host","password","region","layout","zone"):

@@ -1,18 +1,43 @@
 name: TuxOS Sid
 on:
   workflow_dispatch:
+    inputs:
+      persistent_signing:
+        description: 'Verify persistent signing only, without publishing the ISO'
+        type: boolean
+        default: false
+      publish_alpha:
+        description: 'Publish the initial signed OTA feed after all tests'
+        type: boolean
+        default: false
   pull_request:
+    paths:
+      - 'mkosi.conf'
+      - 'scripts/**'
+      - 'live/**'
+      - 'config/**'
+      - 'branding/**'
+      - 'installer/**'
+      - 'tests/**'
+      - 'ota/**'
+      - '.github/workflows/preview.yml'
+      - '.github/workflows/sysupdated.yml'
   schedule:
     - cron: '15 4 * * 1'
   push:
     branches: [main]
     paths-ignore: ['README*', 'docs/**', 'installer/**', 'tests/test_*.py', '.github/workflows/installer.yml', '.github/workflows/sysupdated.yml', 'tools/**', 'ota/**', '.github/workflows/transfer.yml']
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
 jobs:
   bridge:
     uses: ./.github/workflows/sysupdated.yml
   desktop:
+    outputs:
+      fingerprint: ${{ steps.cert.outputs.fp }}
     needs: bridge
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -33,11 +58,31 @@ jobs:
         with:
           path: cache/base.tar
           key: sid-${{ steps.day.outputs.utc }}-${{ hashFiles('mkosi.conf') }}
+      - name: Reject persistent signing outside official main
+        if: (inputs.persistent_signing == true || (inputs.publish_alpha == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[tuxos-alpha-release]')))) && !(github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push'))
+        run: exit 1
       - name: Build Debian Sid desktop
+        if: ${{ !(github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) }}
         run: |
           df -h .
           if [ "$GITHUB_EVENT_NAME" = push ]; then mkdir -p cache; fi
           docker run --rm --privileged -e TUXOS_VM_TEST=1 -v "$PWD:/src" -w /src debian:sid bash scripts/build
+      - name: Build with dedicated TuxOS persistent signing keys
+        if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          TUXOS_BUNDLE: ${{ secrets.TUXOS_OTA_SIGNING_V1 }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          test -s ota/signing.fingerprints
+          test -n "$TUXOS_BUNDLE"
+          signing=$(mktemp "$RUNNER_TEMP/tuxos-signing.XXXXXXXX")
+          trap 'rm -f -- "$signing"' EXIT
+          printf '%s' "$TUXOS_BUNDLE" > "$signing"
+          unset TUXOS_BUNDLE
+          docker run --rm --privileged -e TUXOS_VM_TEST=1 -e TUXOS_SIGNING_MODE=persistent \
+            -v "$signing:/run/tuxos-signing:ro" -v "$PWD:/src" -w /src debian:sid bash scripts/build
       - uses: actions/cache/save@v5
         if: always() && github.event_name == 'push' && steps.base.outputs.cache-hit != 'true' && hashFiles('cache/base.tar') != ''
         with:
@@ -48,14 +93,23 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf tesseract-ocr python3-pil
           sudo chgrp "$(id -gn)" /dev/kvm
-          python3 tests/boot.py || { tail -12 evidence/kernel.txt; tail -50 evidence/serial.txt; if test -f evidence/installed.txt; then tail -50 evidence/installed.txt; fi; for f in evidence/*.ppm; do tesseract "$f" stdout || true; done; exit 1; }
+          TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/clean-public-media python3 tests/boot.py
+          TUXOS_SMOKE_CLEAN=1 TUXOS_SMOKE_USB=1 TUXOS_EVIDENCE=evidence/clean-usb-media python3 tests/boot.py
+          for disk in virtio sata nvme; do
+            echo "Testing installer with $disk target controller"
+            TUXOS_QEMU_DISK="$disk" TUXOS_EVIDENCE="evidence/$disk" python3 tests/boot.py || {
+              for f in evidence/"$disk"/*.txt; do test ! -f "$f" || tail -50 "$f"; done
+              for f in evidence/"$disk"/*.ppm; do test ! -f "$f" || tesseract "$f" stdout || true; done
+              exit 1
+            }
+          done
       - name: Save original QEMU frames as PNG
-        if: always() && hashFiles('evidence/*.ppm') != ''
+        if: always() && hashFiles('evidence/**/*.ppm') != ''
         run: |
           /usr/bin/python3 - <<'PY'
           from PIL import Image
           from pathlib import Path
-          for frame in Path("evidence").glob("*.ppm"):
+          for frame in Path("evidence").rglob("*.ppm"):
               with Image.open(frame) as picture:
                   picture.save(frame.with_suffix(".png"))
           PY
@@ -66,6 +120,8 @@ jobs:
           path: evidence/
           if-no-files-found: ignore
           retention-days: 7
+      - id: cert
+        run: echo "fp=$(openssl x509 -in dist/test.pem -noout -fingerprint -sha256 | cut -d= -f2)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v6
         with:
           name: unqualified-ci-media
@@ -80,3 +136,51 @@ jobs:
             work/update-key.gpg
           retention-days: 2
           compression-level: 0
+
+  publish-alpha:
+    needs: desktop
+    if: (inputs.publish_alpha == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[tuxos-alpha-release]'))) && github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: unqualified-ci-media
+          path: release-input/media
+      - uses: actions/download-artifact@v5
+        with:
+          name: signed-ota-test-set
+          path: release-input/ota
+      - name: Install media verification tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gpgv gnupg cryptsetup-bin sbsigntool binutils
+      - name: Verify and publish the initial signed OTA feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ota/publish-alpha.sh release-input/media release-input/ota
+
+  publish-iso:
+    needs: desktop
+    if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && inputs.persistent_signing != true && inputs.publish_alpha != true && !contains(github.event.head_commit.message, '[tuxos-alpha-release]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: unqualified-ci-media
+          path: dist
+      - name: Verify signed ISO and publish versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FP: ${{ needs.desktop.outputs.fingerprint }}
+        run: bash tools/publish-iso

@@ -1,0 +1,2 @@
+# Binary names|Upstream|Reason|Remove when
+tuxupdate|https://github.com/LiohMoeller/Tuxupdate|Shared Kirigami OTA client, release checksum verified separately|Debian packages the client with the required job tracking

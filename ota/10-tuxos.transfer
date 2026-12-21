@@ -4,7 +4,7 @@ ProtectVersion=%A
 
 [Source]
 Type=url-file
-Path=file:///var/lib/tuxos/inbox/
+Path=provider:[/run/tuxupdate-provider.sock]/feed
 MatchPattern=tuxos_@v.usr.raw
 
 [Target]

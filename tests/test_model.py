@@ -16,12 +16,58 @@ class Storage(unittest.TestCase):
         self.assertTrue(self.ok(self.disk))
         for device in ["259:0","259:1"]:
             self.assertFalse(self.ok(self.disk,{device}))
-        for prop,value in [("rm",True),("ro",True),("tran","usb"),("size",minimum(self.layout)-1),("path","/dev/loop0")]:
+        for prop,value in [("rm",True),("ro",True),("size",minimum(self.layout)-1),("path","/dev/loop0")]:
             self.assertFalse(self.ok(dict(self.disk,**{prop:value})))
+        self.assertTrue(self.ok(dict(self.disk,tran="usb")))
         for change in [dict(mountpoints=["/"]),dict(type="raid"),dict(children=[{"type":"crypt"}])]:
             d=copy.deepcopy(self.disk)
             d["children"][0].update(change)
             self.assertFalse(self.ok(d))
+
+    def test_revalidation_allows_only_installer_owned_mounts(self):
+        disk = copy.deepcopy(self.disk)
+        disk["children"][0]["mountpoints"] = ["/run/tuxos-install/root"]
+        self.assertFalse(self.ok(disk))
+        self.assertTrue(eligible(disk, minimum(self.layout), (),
+                                 {"/run/tuxos-install/root"}))
+        self.assertFalse(eligible(disk, minimum(self.layout), (),
+                                  {"/run/tuxos-install/other"}))
+        disk["children"][0]["mountpoints"] = ["/run/tuxos-install/root", "/mnt/unexpected"]
+        self.assertFalse(eligible(disk, minimum(self.layout), (),
+                                  {"/run/tuxos-install/root"}))
+
+    def test_common_physical_and_virtual_disk_buses(self):
+        cases = [
+            ("/dev/sda", "sata"),
+            ("/dev/sdb", "ata"),
+            ("/dev/vda", "virtio"),
+            ("/dev/nvme0n1", "nvme"),
+            ("/dev/mmcblk0", "mmc"),
+            ("/dev/sda", "sas"),
+            ("/dev/nvme0n1", "pcie"),
+        ]
+        for path, transport in cases:
+            with self.subTest(path=path, transport=transport):
+                disk = copy.deepcopy(self.disk)
+                disk["path"] = path
+                disk["tran"] = transport
+                self.assertTrue(self.ok(disk))
+        usb = copy.deepcopy(self.disk)
+        usb["path"] = "/dev/sda"
+        usb["tran"] = "usb"
+        usb["rm"] = True
+        self.assertTrue(self.ok(usb))
+        self.assertFalse(self.ok(usb, {"259:0"}))
+        removable_sata = copy.deepcopy(self.disk)
+        removable_sata["path"] = "/dev/sda"
+        removable_sata["tran"] = "sata"
+        removable_sata["rm"] = True
+        self.assertFalse(self.ok(removable_sata))
+        removable_mmc = copy.deepcopy(self.disk)
+        removable_mmc["path"] = "/dev/mmcblk0"
+        removable_mmc["tran"] = "mmc"
+        removable_mmc["rm"] = True
+        self.assertTrue(self.ok(removable_mmc))
 
     def test_partitions_grow(self):
         bigger=plan(5*1024*MIB,210*MIB,"20261216101500")

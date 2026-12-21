@@ -38,8 +38,8 @@ def exercise(window, controller):
                     return
                 obj("drives").setProperty("currentIndex",0)
             if page == 3:
-                obj("full").setProperty("text","TuxOS Test")
-                obj("user").setProperty("text","tuxqa")
+                obj("full").setProperty("text","Astrunaut")
+                obj("user").setProperty("text","astronaut")
                 obj("pass").forceActiveFocus()
             marker=("KEYBOARD", "REGION", "DRIVE", "ACCOUNT")[page]
             QTimer.singleShot(400,lambda:report(marker))
@@ -53,10 +53,9 @@ def exercise(window, controller):
             if len(secret)!=24: report("INPUT_ERROR"); return
             obj("repeatPass").setProperty("text",secret)
             next_page()
-            obj("erase").forceActiveFocus()
             report("CONFIRM")
     def approve():
-        if window.property("pageNo")==5 and obj("erase").property("checked"):
+        if window.property("pageNo")==5:
             next_page()
     def language():
         if window.property("pageNo")==0:
@@ -67,6 +66,7 @@ def exercise(window, controller):
         shortcut=QShortcut(QKeySequence(key),window)
         shortcut.activated.connect(callback)
         setattr(window, "key"+key,shortcut)
+    controller.confirming.connect(lambda:report("CONSOLE"))
     controller.stage.connect(lambda n:report("STEP"+str(n)))
     controller.result.connect(lambda ok,d:report("INSTALLED" if ok else "FAIL "+d))
     QTimer.singleShot(1000,lambda:report("WIZARD"))

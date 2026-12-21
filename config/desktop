@@ -1,6 +1,11 @@
 export DEBIAN_FRONTEND=noninteractive
 dpkg -i /tmp/tuxupdate.deb
 rm /tmp/tuxupdate.deb
+# Use the shared upstream systemd 263 ResourceProvider, not a second updater.
+install -d /usr/lib/tuxupdate
+printf '%s\n' 'https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64' >/usr/lib/tuxupdate/feed
+systemctl enable tuxupdate-provider.socket
+systemctl --global enable tuxupdate-clean.timer
 cat >/usr/lib/os-release <<OS
 NAME=TuxOS
 PRETTY_NAME="TuxOS $1"
@@ -70,8 +75,13 @@ JS
 ls /usr/share/wayland-sessions
 echo COMPRESS=zstd >/etc/initramfs-tools/conf.d/compress
 kver=$(basename "$(ls -d /usr/lib/modules/*-amd64 | sort -V | tail -1)")
+# The public UKI must never contain the automated installation harness.
 mkinitramfs -o /boot/tuxos.img "$kver"
-rm -rf /tmp/installer
+if [ -d /tmp/tuxos-qa ]; then
+    cp /tmp/tuxos-qa/* /tmp/installer/
+    mkinitramfs -o /boot/tuxos-qa.img "$kver"
+fi
+rm -rf /tmp/installer /tmp/tuxos-qa
 rm -f /etc/ssh/ssh_host_* /var/lib/systemd/random-seed /var/lib/dbus/machine-id
 : >/etc/machine-id
 ln -s /etc/machine-id /var/lib/dbus/machine-id

@@ -4,6 +4,13 @@ on:
   push:
     paths: ['config/flathub.py','tools/test-flathub','tools/flatpak.Dockerfile','installer/**','tests/**','.github/workflows/installer.yml']
   pull_request:
+    paths:
+      - 'installer/**'
+      - 'tests/**'
+      - '.github/workflows/installer.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -18,7 +25,13 @@ jobs:
       - name: Install Sid test runtime
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssl python3 python3-pwquality python3-pyqt6.qtquick python3-pyqt6.qtqml qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript qml6-module-org-kde-kirigami qml6-module-org-kde-desktop breeze-icon-theme fonts-noto-core fonts-noto-cjk
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make libblkid-dev libkf6coreaddons-dev libkf6i18n-dev libkf6widgetsaddons-dev libpolkit-qt6-1-dev libkpmcore-dev pkgconf qt6-base-dev openssl python3 python3-pwquality python3-pyqt6.qtquick python3-pyqt6.qtqml qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript qml6-module-org-kde-kirigami qml6-module-org-kde-desktop breeze-icon-theme fonts-noto-core fonts-noto-cjk
+      - name: Build read-only KPMcore inventory prototype
+        run: |
+          cmake -S installer -B build/kpmcore -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/kpmcore --parallel 2
+          build/kpmcore/tuxos-kpmcore-inventory > /tmp/kpmcore-inventory.json
+          python3 -c 'import json; d=json.load(open("/tmp/kpmcore-inventory.json")); assert d["schema"] == 1 and isinstance(d["devices"], list)'
       - run: python3 -m unittest discover -v
       - name: Exercise Kirigami with both screen sizes in all languages
         run: QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software timeout 60 python3 -I installer/main.py --smoke
@@ -30,5 +43,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - run: python3 -m unittest -v tests.test_reservation_rule
       - run: docker build -t tuxos-flatpak-test -f tools/flatpak.Dockerfile .
       - run: docker run --rm --network none tuxos-flatpak-test

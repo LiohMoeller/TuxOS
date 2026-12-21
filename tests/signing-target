@@ -1,0 +1,43 @@
+#!/bin/bash
+# No network or real credentials: verify the workstation's fail-closed gates.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin" "$tmp/config"
+cat > "$tmp/bin/gh" <<'MOCK'
+#!/bin/bash
+set -eu
+printf '%s\n' "$*" >> "$GH_TEST_LOG"
+[[ ${GH_HOST:-} == github.com && -z ${GH_REPO:-} ]]
+case "$*" in
+    'auth status -h github.com') exit 0 ;;
+    'api --hostname github.com repos/LiohMoeller/TuxOS --jq .full_name + " " + (.id|tostring)')
+        if [[ $GH_TEST_SCENARIO == wrong ]]; then echo 'LiohMoeller/Tuxphone 1499240780'
+        else echo 'LiohMoeller/TuxOS 1499240780'; fi ;;
+    'api --hostname github.com --paginate repos/LiohMoeller/TuxOS/actions/secrets --jq .secrets[].name')
+        if [[ $GH_TEST_SCENARIO == existing ]]; then echo TUXOS_OTA_SIGNING_V1
+        else exit 1; fi ;;
+    *) echo 'Unexpected GitHub command' >&2; exit 99 ;;
+esac
+MOCK
+chmod +x "$tmp/bin/gh"
+# Target checks must never invoke gpgv; allow this test on minimal hosts.
+if ! command -v gpgv >/dev/null; then
+    printf '#!/bin/sh\nexit 99\n' > "$tmp/bin/gpgv"
+    chmod +x "$tmp/bin/gpgv"
+fi
+export PATH="$tmp/bin:$PATH" XDG_CONFIG_HOME="$tmp/config" GH_TEST_LOG="$tmp/gh.log"
+export GH_REPO='LiohMoeller/Tuxphone' GH_HOST='example.invalid'
+export GH_TEST_SCENARIO=wrong
+if bash ota/setup.sh >"$tmp/out" 2>&1; then cat "$tmp/out"; exit 1; fi
+grep -q 'Unexpected GitHub repository' "$tmp/out" || { cat "$tmp/out"; cat "$GH_TEST_LOG" 2>/dev/null || true; exit 1; }
+export GH_TEST_SCENARIO=existing
+bash ota/setup.sh >"$tmp/out" 2>&1
+grep -q 'Nothing was changed' "$tmp/out"
+export GH_TEST_SCENARIO=list_failure
+if bash ota/setup.sh >"$tmp/out" 2>&1; then cat "$tmp/out"; exit 1; fi
+grep -q 'Cannot list TuxOS repository secrets' "$tmp/out"
+test ! -e "$tmp/config/tuxos"
+! grep -q 'secret set' "$GH_TEST_LOG"
+echo 'Wrong target, existing secret and API failure correctly refused.'

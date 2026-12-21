@@ -8,7 +8,7 @@ mkdir -p "$dir"
 sed -i "s/$VERSION/$v2/g" "$root/usr/lib/os-release"
 payload="$dir/tuxos_$v2.usr.raw"
 verity="$dir/tuxos_$v2.verity.raw"
-mksquashfs "$root" "$payload" -noappend -no-progress -comp zstd -b 1M -Xcompression-level 4 -mem 1400M -wildcards -e "boot/*"
+pack_system "$payload"
 veritysetup format "$payload" "$verity" --root-hash-file=work/next-hash
 digest=$(cat work/next-hash)
 veritysetup verify "$payload" "$verity" "$digest"

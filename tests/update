@@ -3,16 +3,18 @@
 set -eu
 trap 'echo QA_FAIL_UPDATE' EXIT
 test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
-test "$(lsblk -dnro SERIAL /dev/vdb)" = TUXOSUPDATE
+update_dev=$(lsblk -dnpo PATH,SERIAL | awk '$2=="TUXOSUPDATE"{print $1}')
+test -n "$update_dev"
+test "$(lsblk -dnro SERIAL "$update_dev")" = TUXOSUPDATE
 . /usr/lib/os-release
 inbox=/var/lib/tuxos/inbox
-mount -t squashfs -o ro,nosuid,nodev,noexec /dev/vdb "$inbox"
+mount -t squashfs -o ro,nosuid,nodev,noexec "$update_dev" "$inbox"
 expected=$(cat "$inbox/version")
 stamp=/var/lib/tuxos/first-version
-home=/home/tuxqa
+home=/home/astronaut
 user_session() {
-    uid=$(id -u tuxqa)
-    runuser -u tuxqa -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+    uid=$(id -u astronaut)
+    runuser -u astronaut -- env XDG_RUNTIME_DIR="/run/user/$uid" \
         DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"
 }
 probe_app() {
@@ -21,15 +23,39 @@ probe_app() {
     user_session systemd-run --user --unit="$unit" --property=Type=exec "/usr/bin/$name"
     sleep 8
     user_session systemctl --user is-active "$unit"
-    pgrep -u tuxqa -x "$name" >/dev/null
+    pgrep -u astronaut -x "$name" >/dev/null
     echo "QA_APP_$name"
     sleep 4
     user_session systemctl --user stop "$unit"
 }
 if [ ! -f "$stamp" ]; then
     echo "$IMAGE_VERSION" > "$stamp"
-    runuser -u tuxqa -- sh -c 'umask 077; echo TuxOS > "$HOME/keep"; echo Test > "$HOME/.config/qa-settings"'
+    runuser -u astronaut -- sh -c 'umask 077; echo TuxOS > "$HOME/keep"; echo Test > "$HOME/.config/qa-settings"'
     test "$IMAGE_VERSION" != "$expected"
+    # Test the real ResourceProvider transport. Only the isolated QA VM
+    # mounts a loopback feed on top of the verified production URL.
+    test "$(dpkg-query -W -f='${Version}' tuxupdate)" = "0.1.0~alpha17"
+    test "$(cat /usr/lib/tuxupdate/feed)" = "https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64"
+    for definition in /usr/lib/sysupdate.d/*.transfer; do
+        grep -Fxq 'Path=provider:[/run/tuxupdate-provider.sock]/feed' "$definition"
+    done
+    printf '%s\n' http://127.0.0.1:8080 >/run/tuxos-qa-feed-url
+    mount --bind /run/tuxos-qa-feed-url /usr/lib/tuxupdate/feed
+    systemctl start tuxupdate-provider.socket
+    test -S /run/tuxupdate-provider.sock
+    systemd-run --unit=tuxos-qa-feed /usr/bin/python3 -m http.server 8080 --bind 127.0.0.1 --directory "$inbox"
+    python3 - <<'PYTHON'
+import time, urllib.request
+for attempt in range(30):
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8080/SHA256SUMS", timeout=2) as response:
+            assert response.status == 200
+        break
+    except OSError:
+        time.sleep(1)
+else:
+    raise RuntimeError("Test OTA feed unavailable")
+PYTHON
     sleep 6
     user_session systemd-run --user --wait --collect --unit=qa-tuxupdate-navigation --property=Type=exec /usr/bin/tuxupdate --smoke-test
     echo QA_TUXUPDATE_NAVIGATION
@@ -39,17 +65,20 @@ if [ ! -f "$stamp" ]; then
     /usr/lib/systemd/systemd-sysupdate list
     systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
     test ! -e "/efi/EFI/Linux/tuxos_$expected.efi"
+    echo QA_PROVIDER_TRANSFER
+    systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
+    umount /usr/lib/tuxupdate/feed
     umount "$inbox"
     systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate --offline update "$expected"
     test -f "/efi/EFI/Linux/tuxos_$IMAGE_VERSION.efi"
     grep -qx "IMAGE_VERSION=$IMAGE_VERSION" /usr/lib/os-release
     echo QA_STAGED
-    loginctl terminate-user tuxqa
+    loginctl terminate-user astronaut
     for n in $(seq 1 90); do
-        if ! mountpoint -q "$home" && [ ! -e /dev/mapper/home-tuxqa ]; then break; fi
+        if ! mountpoint -q "$home" && [ ! -e /dev/mapper/home-astronaut ]; then break; fi
         sleep 1
     done
-    if mountpoint -q "$home" || [ -e /dev/mapper/home-tuxqa ]; then exit 1; fi
+    if mountpoint -q "$home" || [ -e /dev/mapper/home-astronaut ]; then exit 1; fi
     echo QA_LOCKED
     sync
     trap - EXIT

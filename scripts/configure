@@ -20,7 +20,7 @@ for size in 16 22 24 32 48 64 96 128 256 512 1024; do
 done
 install -Dm644 branding/icons/256x256/tuxos.png "$root/usr/share/pixmaps/tuxos.png"
 
-fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha8/tuxupdate_0.1.0.alpha8_amd64.deb 98b1413704f2eac41255e55e0d802f8957f103973bf117f9ae813102a5c53dea "$root/tmp/tuxupdate.deb"
+fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha17/tuxupdate_0.1.0.alpha17_amd64.deb b7158ed7e401473742bf292fe4ee1db2fbb27bba180a3d56ac54f2c6ca15ee84 "$root/tmp/tuxupdate.deb"
 mkdir -p "$root/usr/lib/sysupdate.d" "$root/var/lib/tuxos/inbox"
 cp ota/*.transfer "$root/usr/lib/sysupdate.d/"
 cp work/update-key.gpg "$root/etc/systemd/import-pubring.pgp"
@@ -34,10 +34,19 @@ install -Dm755 live/installed "$root/etc/initramfs-tools/scripts/local-bottom/tu
 install -Dm755 live/session "$root/etc/initramfs-tools/scripts/live-bottom/tuxos"
 install -Dm755 live/check "$root/etc/initramfs-tools/scripts/live-realpremount/tuxos"
 cp -a installer "$root/tmp/"
+# The KPMcore executable is a CI-only inventory prototype, not part of the live runtime.
+rm -f "$root/tmp/installer/CMakeLists.txt" "$root/tmp/installer/kpmcore-inventory.cpp"
 cp work/public.pem "$root/tmp/installer/"
-if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then cp tests/guest.py tests/installed tests/update "$root/tmp/installer/"; fi
+if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then
+    mkdir -p "$root/tmp/tuxos-qa"
+    cp tests/guest.py tests/installed tests/update "$root/tmp/tuxos-qa/"
+fi
 mount -t proc proc "$root/proc"
 mount --rbind /dev "$root/dev"
 mount --rbind /sys "$root/sys"
 trap 'umount -R "$root/dev"; umount -R "$root/sys"; umount "$root/proc"' EXIT
 chroot "$root" /bin/bash -seu -- "$VERSION" < config/desktop
+bash scripts/sid-index > "$root/tmp/sid.index"
+cp scripts/audit-packages.py config/package-exceptions "$root/tmp/"
+chroot "$root" python3 /tmp/audit-packages.py /tmp/sid.index /tmp/package-exceptions | tee dist/package-origins.tsv | awk '$NF != "sid-match" || $4 == "systemd"'
+rm "$root/tmp/"{sid.index,audit-packages.py,package-exceptions}
