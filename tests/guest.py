@@ -15,6 +15,22 @@ def exercise(window, controller):
         return window.findChild(QQuickItem,name)
     def next_page():
         QMetaObject.invokeMethod(window,"next",Qt.ConnectionType.DirectConnection)
+    def select_target():
+        disks = controller.scan()["disks"]
+        serials = [disk["id"].split("|")[3] for disk in disks]
+        if sorted(serials) not in (["TUXOSTEST"], ["TUXOSGUARD", "TUXOSTEST"]):
+            return False
+        index = serials.index("TUXOSTEST")
+        combo = obj("drives")
+        combo.setProperty("currentIndex", index)
+        # Never rely on the order of two independent scans.
+        if window.property("selectedDiskId") != disks[index]["id"]:
+            return False
+        if len(disks) == 2:
+            return (disks[index]["transport"] == "USB" and
+                    combo.property("currentText").startswith("External USB drive"))
+        return True
+
     def step1():
         try:
             page = window.property("pageNo")
@@ -22,21 +38,17 @@ def exercise(window, controller):
                 report("NAV_ERROR")
                 return
             if page == 3:
-                disks=controller.scan()["disks"]
-                if len(disks)!=1 or "TUXOSTEST" not in disks[0]["id"].split("|"):
+                if not select_target():
                     report("DISK_ERROR")
                     return
-                obj("drives").setProperty("currentIndex",0)
             next_page()
             if window.property("pageNo")!=page+1:
                 report("NAV_ERROR")
                 return
             if page == 2:
-                disks=controller.scan()["disks"]
-                if len(disks)!=1 or "TUXOSTEST" not in disks[0]["id"].split("|"):
+                if not select_target():
                     report("DISK_ERROR")
                     return
-                obj("drives").setProperty("currentIndex",0)
             if page == 3:
                 obj("full").setProperty("text","Astrunaut")
                 obj("user").setProperty("text","astronaut")

@@ -1,4 +1,4 @@
-"""Boot an ephemeral VM. The only writable guest disk is created here."""
+"""Boot an ephemeral VM. All writable guest disks are created here."""
 import pathlib, tempfile, time, subprocess, socket, json, sys, os
 from pathlib import Path
 import secrets, string
@@ -20,7 +20,20 @@ with tempfile.TemporaryDirectory() as tmp:
     serial.touch()
     disk_bus = os.environ.get("TUXOS_QEMU_DISK", "virtio")
     drive = ["-drive", f"file={disk},format=raw,if=none,id=ssd"]
-    if disk_bus == "virtio":
+    if disk_bus == "usb":
+        # Two equally large writable candidates. The guest must explicitly pick
+        # the USB disk and never write to the internal disk, even temporarily.
+        guard = Path(tmp, "internal.raw")
+        with guard.open("xb") as f:
+            f.write(secrets.token_bytes(4096))
+            f.truncate(disk.stat().st_size)
+        guard_mtime = guard.stat().st_mtime_ns
+        usb_device = "usb-storage,drive=ssd,bus=xhci.0,serial=TUXOSTEST,removable=off"
+        target_device = [
+            "-drive", f"file={guard},format=raw,if=none,id=internal",
+            "-device", "virtio-blk-pci,drive=internal,serial=TUXOSGUARD",
+            "-device", "qemu-xhci,id=xhci", "-device", usb_device + ",port=1"]
+    elif disk_bus == "virtio":
         target_device = ["-device", "virtio-blk-pci,drive=ssd,serial=TUXOSTEST"]
     elif disk_bus == "sata":
         # ICH9 AHCI matches the SATA controller exposed by common VirtualBox VMs.
@@ -72,6 +85,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 msg = json.loads(stream.readline())
                 if "return" in msg: return msg["return"]
                 if "error" in msg: raise RuntimeError(msg)
+        def check_guard(phase):
+            stats, = [d["stats"] for d in qmp("query-blockstats") if d.get("device") == "internal"]
+            if (stats["wr_operations"] or stats.get("unmap_operations", 0)
+                    or guard.stat().st_mtime_ns != guard_mtime):
+                raise RuntimeError("Internal disk modified during " + phase)
+            print("QA_INTERNAL_UNCHANGED", phase, flush=True)
+
         qmp("qmp_capabilities")
         if reject_untrusted:
             # A timeout alone is not evidence. Require shim's explicit
@@ -156,12 +176,20 @@ with tempfile.TemporaryDirectory() as tmp:
                 raise RuntimeError("Missing wizard screenshot: "+frame)
         # INSTALLED is emitted only after sync and successful unmounts.
         # End this VM and start a separate OVMF process with no CD drive.
+        if disk_bus == "usb":
+            wait_for("USB_INSTALL_ORDER_OK", 15)
+            check_guard("installation")
         qmp("quit")
         proc.wait(30)
         stream.close()
         sock.close()
         Path(mon).unlink(missing_ok=True)
         command[command.index("-cdrom"):command.index("-serial")]=[]
+        if disk_bus == "usb":
+            # A new OVMF snapshot, a different machine ID and another USB
+            # port. No boot entry or bootindex points at the installed ESP.
+            command[command.index(usb_device + ",port=1")] = usb_device + ",port=2"
+            command.extend(["-uuid", "59e6f015-0026-4ef9-96a6-088a8f2dc224"])
         command.extend(["-drive","file=work/test-update.raw,format=raw,if=none,readonly=on,id=update",
                         "-device","virtio-blk-pci,drive=update,serial=TUXOSUPDATE"])
         (out/"kernel.txt").rename(out/"live-kernel.txt")
@@ -193,6 +221,10 @@ with tempfile.TemporaryDirectory() as tmp:
                     wait_for("APP_"+app,90)
                     qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
             wait_for(result,600)
+            if disk_bus == "usb":
+                wait_for("USB_MOUNTS_OK", 10, attempt)
+                wait_for("USB_ORDER_OK", 10, attempt)
+                check_guard(result)
             if attempt == 1:
                 wait_for("LOCKED",110)
         for marker in ("REJECTED","TUXUPDATE_NAVIGATION","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","UPDATED","ROLLED_BACK"):

@@ -37,6 +37,8 @@ def confirm(target, language):
     # Linux console fonts lack Japanese glyphs. Keep a readable fallback.
     if language == 7:
         words = Path(__file__).with_name("strings").read_text().splitlines()[1].split("|")
+    if target.get("tran") == "usb":
+        label = words[59] + "  " + label
     prompt = "\033[2J\033[H\r\n  TuxOS\r\n\r\n  " + label + "\r\n\r\n  "
     prompt += words[54].replace("%1",target["path"]) + "\r\n\r\n  F12   " + words[55] + "\r\n  Esc   " + words[39]
     with open("/dev/tty0", "rb", buffering=0) as console:

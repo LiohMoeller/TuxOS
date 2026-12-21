@@ -99,7 +99,7 @@ jobs:
           TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/secure-optical python3 tests/boot.py
           TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_SMOKE_USB=1 TUXOS_EVIDENCE=evidence/secure-usb python3 tests/boot.py
           TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
-          for disk in virtio sata nvme; do
+          for disk in usb virtio sata nvme; do
             echo "Testing installer with $disk target controller"
             TUXOS_QEMU_DISK="$disk" TUXOS_EVIDENCE="evidence/$disk" python3 tests/boot.py || {
               for f in evidence/"$disk"/*.txt; do test ! -f "$f" || tail -50 "$f"; done
