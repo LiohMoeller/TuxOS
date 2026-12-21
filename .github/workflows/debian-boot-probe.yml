@@ -1,0 +1,23 @@
+name: Debian boot trust boundary (diagnostic only)
+on:
+  push:
+    branches: ['ci/debian-signed-boot']
+    paths: ['tools/debian-boot-probe', '.github/workflows/debian-boot-probe.yml']
+  pull_request:
+    paths: ['tools/debian-boot-probe', '.github/workflows/debian-boot-probe.yml']
+permissions:
+  contents: read
+jobs:
+  unsigned-inputs:
+    name: Demonstrate external initrd and cmdline are outside the kernel signature
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf dosfstools mtools
+          sudo chgrp "$(id -gn)" /dev/kvm
+          bash tools/debian-boot-probe
