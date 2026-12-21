@@ -37,3 +37,7 @@ die öffentlichen Fingerabdrücke mit der auf main hinterlegten Identität, bevo
 er die Schlüssel verwendet. Das ersetzt weder die Hardwarefreigabe noch eine
 vertrauenswürdige Secure-Boot-Einschreibung. Automatische CI-Builds verwenden
 weiterhin kurzlebige Schlüssel.
+
+### Experimenteller Shim-Bootpfad
+
+Das Live-Medium und Neuinstallationen verwenden Debian Sids unveränderten Microsoft-signierten Shim und MokManager. Shim lädt auf dem Medium den TuxOS-signierten optischen Loader und auf der installierten ESP den signierten systemd-boot; die signierten UKIs, die Verity-Prüfung und A/B-Updates bleiben unverändert. Die TuxOS-Zertifikate sind nicht in der Debian-CA enthalten. Bei aktiviertem Secure Boot muss die Firmware dem Microsoft-UEFI-CA-Zertifikat des Debian-Shim vertrauen und der Benutzer das zum Release gehörende TuxOS-Zertifikat einmalig in MokManager (Enroll key from disk, EFI/BOOT/TuxOS.der) bestätigen. Vergleiche den SHA-256-Fingerabdruck mit der unabhängig bezogenen Release-Information, bevor du ihn bestätigst. Kein automatisches Eintragen, kein Abschalten von Shim-Validierung, keine Änderung der Firmware-Schlüssel. Der CI-Test simuliert nur die bereits bestätigte MOK-Registrierung in einer eigenen virtuellen Variablendatei; den manuellen Enrollment-Ablauf und echte Hardware müssen wir separat qualifizieren. Bestehende Installationen erhalten den neuen ESP-Bootloader nicht durch die bisherigen UKI-OTAs; eine getestete Migration ist notwendig.

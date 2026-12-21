@@ -4,6 +4,20 @@ export LC_ALL=C
 root=$PWD/work/desktop
 mkdir -p dist work/iso/live work/esp/EFI/{BOOT,Linux} work/esp/loader
 chroot "$root" dpkg-query -W >dist/packages.tsv
+# Extract the official signed Debian binaries without running bootloader maintainer
+# scripts inside the build container. APT authenticates the repository metadata.
+mkdir -p work/shim-packages work/shim
+(
+    cd work/shim-packages
+    apt-get download shim-signed shim-helpers-amd64-signed
+    for package in ./*.deb; do dpkg-deb -x "$package" ../shim; done
+)
+shim=work/shim/usr/lib/shim
+for binary in shimx64 mmx64; do
+    install -m644 "$shim/$binary.efi.signed" "work/iso/$binary.efi"
+    sbverify --list "work/iso/$binary.efi"
+done
+openssl x509 -in dist/test.pem -outform DER -out work/iso/TuxOS.der
 base=work/iso/live/filesystem.squashfs
 # The same signed compressed filesystem goes on the ISO, installed disk and OTA.
 # XZ with an x86 filter reduces media size without removing packages, firmware
@@ -37,12 +51,18 @@ make_iso() {
     uki "boot=live components nopersistence dm-verity-root-hash=filesystem.squashfs:$hash dm-verity-oncorruption=restart console=ttyS0,115200 console=tty0" work/iso/tuxos-live.efi
     sbsign --key "$keys/key" --cert dist/test.pem --output work/iso/bootx64.efi /usr/lib/systemd/boot/efi/systemd-bootx64.efi
     bash live/optical
+    install -m644 work/iso/shimx64.efi work/esp/EFI/BOOT/BOOTX64.EFI
+    install -m644 work/iso/mmx64.efi work/esp/EFI/BOOT/mmx64.efi
+    install -m644 work/iso/TuxOS.der work/esp/EFI/BOOT/TuxOS.der
+    for binary in work/iso/bootx64.efi work/iso/tuxos*.efi work/esp/EFI/BOOT/grubx64.efi; do
+        objdump -h "$binary" | grep -E "[[:space:]]\.sbat[[:space:]]"
+    done
     sbverify --cert dist/test.pem work/iso/bootx64.efi
-    truncate -s 16M work/esp.img
+    truncate -s 24M work/esp.img
     mkfs.vfat -F16 work/esp.img
     mcopy -si work/esp.img work/esp/* ::
     cp work/version work/hash dist/test.pem work/iso/
-    (cd work/iso && sha256sum version hash tuxos.efi bootx64.efi tuxos-live.efi live/* >SHA256SUMS)
+    (cd work/iso && sha256sum version hash tuxos.efi bootx64.efi tuxos-live.efi shimx64.efi mmx64.efi TuxOS.der live/* >SHA256SUMS)
     openssl dgst -sha256 -sign "$keys/key" -out work/iso/SHA256SUMS.sig work/iso/SHA256SUMS
     xorriso -as mkisofs -iso-level 3 -r -V TUXOS -o "$iso" \
         -append_partition 2 0xef work/esp.img -appended_part_as_gpt \
