@@ -9,7 +9,7 @@ docker run --rm -v "$PWD:/out" -w /out debian:sid bash -euc '
   test -n "$kernel"
   mkdir deb
   cd deb
-  apt-get download shim-signed grub-efi-amd64-signed busybox-static
+  apt-get download shim-signed grub-efi-amd64-signed
   apt-get -y --download-only --no-install-recommends install "$kernel"
   cp /var/cache/apt/archives/linux-*.deb .
   sha256sum *.deb > ../evidence/packages.txt
@@ -18,14 +18,17 @@ docker run --rm -v "$PWD:/out" -w /out debian:sid bash -euc '
   cp -L tree/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed ../esp/EFI/BOOT/grubx64.efi
   find tree -iname "*vmlinuz*"
   cp "$(find tree -type f -name 'vmlinuz*' -size +1M -print -quit)" ../esp/vmlinuz
-  cp "$(find tree -name busybox -type f | head -1)" ../ram/bin/
 '
+sudo apt-get install -y busybox-static
+cp "$(command -v busybox)" ram/bin/busybox
+file ram/bin/busybox
+sudo mknod -m 600 ram/dev/console c 5 1
 ln -s busybox ram/bin/sh
 for f in esp/EFI/BOOT/*.EFI esp/EFI/BOOT/*.efi esp/vmlinuz; do
   sbverify --list "$f" 2>&1 | tee -a evidence/signatures.txt
 done
 cat >ram/init <<'INIT'
-#!/bin/sh
+#!/bin/busybox sh
 export PATH=/bin
 busybox mount -t proc proc /proc
 busybox mount -t sysfs sysfs /sys
@@ -46,7 +49,7 @@ boot() {
 serial --unit=0 --speed=115200
 terminal_output serial
 echo TUXOS_GRUB
-linux /vmlinuz console=ttyS0,115200 panic=1 tuxos.slot=$slot tuxos.hash=$3
+linux /vmlinuz console=ttyS0,115200 panic=1 rdinit=/init tuxos.slot=$slot tuxos.hash=$3
 initrd /initrd
 boot
 echo TUXOS_BOOT_FAILED
@@ -67,7 +70,8 @@ CFG
     -drive if=pflash,format=raw,file=vars.fd \
     -drive if=virtio,file=disk.img,format=raw -net none -display none -no-reboot \
     -serial "file:$log" || { tail -c 1400 "$log"; return 1; }
-  tail -c 900 "$log"
+  grep -Ei 'secure boot|initramfs|initrd|/init|panic|PROBE_|error:' "$log" || true
+  tail -c 1200 "$log"
 }
 pack
 hash=$(printf 'a%.0s' {1..64})
