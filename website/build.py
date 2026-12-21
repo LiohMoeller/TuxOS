@@ -91,7 +91,15 @@ def page(lang, prefix, auto=False):
             # Detailed QEMU instructions are intentionally secondary for desktop users.
             technical = f'<details class="prose technical" id="detail-{i}"><summary>{esc(heading)}</summary>{render(body,prefix)}</details>'
         elif i == 0:
-            download = f'<section class="prose download" id="detail-0"><h2>{esc(heading)}</h2>{render(body,prefix)}</section>'
+            html_body = render(body, prefix)
+            latest = f'{REPO}/releases/latest'
+            # Preserve translated labels and the archive link from the README.
+            html_body = re.sub(
+                r'<p><strong><a href="' + re.escape(latest) + r'">([^<]+)</a></strong> · (<a [^>]+>[^<]+</a>)</p>',
+                rf'<div class="actions"><a class="primary" href="{latest}">\1<span aria-hidden="true">↗</span></a>\2</div>',
+                html_body,
+            )
+            download = f'<section class="prose download" id="detail-0"><h2>{esc(heading)}</h2>{html_body}</section>'
         else:
             section_id = "installation" if i == 1 else f"detail-{i}"
             section_class = "prose installation" if i == 1 else "prose"

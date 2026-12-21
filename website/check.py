@@ -36,6 +36,9 @@ def main():
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     response = page.goto(base + locale + "/")
                     assert response.status == 200
+                    download = page.locator('#detail-0 .primary')
+                    assert download.get_attribute("href") == "https://github.com/LiohMoeller/TuxOS/releases/latest"
+                    assert download.evaluate("a => a.scrollWidth <= a.clientWidth + 1")
                     assert page.locator("html").get_attribute("lang") == locale
                     assert page.locator("h1").text_content() == d["tagline"]
                     assert page.locator("h1 em").count() == 1
