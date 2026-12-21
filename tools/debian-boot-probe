@@ -64,7 +64,7 @@ flag() {
 test "$(flag SecureBoot)" = 1
 test "$(flag SetupMode)" = 0
 test -e LoaderInfo-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
-tr -d '\000' <LoaderInfo-* | grep -q '^systemd-boot'
+cat LoaderInfo-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f | busybox dd bs=1 skip=4 2>/dev/null | tr -d '\000' | grep -q '^systemd-boot'
 grep -qw "probe=$(cat /variant)" /proc/cmdline
 set +x
 echo "DEBIAN_BOOT_OK secure=1 setup=0 variant=$(cat /variant)"
