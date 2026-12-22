@@ -14,8 +14,16 @@ stamp=/var/lib/tuxos/first-version
 home=/home/astronaut
 efi_state=/var/lib/tuxos/efi-update.json
 efi_check() {
-    if ! systemctl start tuxos-efi-update.service; then
+    # The timer must come from /usr alone. Never start the unit by hand.
+    for tick in $(seq 1 60); do
+        systemctl is-active --quiet tuxos-efi-update.service && break
+        systemctl is-failed --quiet tuxos-efi-update.service && break
+        sleep 1
+    done
+    if ! systemctl is-active --quiet tuxos-efi-update.service; then
         journalctl -u tuxos-efi-update.service -b --no-pager
+        systemctl status tuxos-efi-update.timer boot-complete.target || :
+        systemctl --failed --no-pager || :
         lsblk -Jlp -o PATH,TYPE,PKNAME,PARTUUID,PARTTYPE,PARTLABEL,FSTYPE,TRAN,RM,HOTPLUG
         bootctl status || :
         exit 1
@@ -50,11 +58,21 @@ if [ ! -f "$stamp" ]; then
     # Emulate an existing BLS disk: only the signed fallback pair, no EFI
     # service state, no enabled unit in /etc and no prior recovery directory.
     efi_check current
+    test "$(cat /run/tuxos-efi-status)" = current
     cmp /efi/EFI/BOOT/BOOTX64.EFI /usr/lib/tuxos/efi/BOOTX64.EFI
     cmp /efi/EFI/BOOT/grubx64.efi /usr/lib/tuxos/efi/grubx64.efi
     rm "$efi_state"
-    rm -r /efi/EFI/TuxOS/boot-*
-    install -m644 "$inbox/previous.efi" /efi/EFI/BOOT/grubx64.efi
+    python3 -I - <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, "/usr/lib/tuxos")
+import efi_update as efi
+folder = Path("/efi") / efi.recovery_path(efi.read_pair(efi.SOURCE))
+for name in efi.NAMES:
+    (folder/name).unlink()
+folder.rmdir()
+PY
+    cp "$inbox/previous.efi" /efi/EFI/BOOT/grubx64.efi
     cmp "$inbox/previous.efi" /efi/EFI/BOOT/grubx64.efi
     runuser -u astronaut -- sh -c 'umask 077; echo TuxOS > "$HOME/keep"; echo Test > "$HOME/.config/qa-settings"'
     test "$IMAGE_VERSION" != "$expected"

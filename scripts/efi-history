@@ -12,6 +12,9 @@ fetch SHA256SUMS
 fetch SHA256SUMS.gpg
 pin=$(sed -n 's/^GPG_FINGERPRINT=//p' ota/signing.fingerprints)
 [[ $pin =~ ^[0-9A-F]{40}$ ]]
+key_info=$(gpg --batch --no-options --show-keys --with-colons "$tmp/update-key.gpg")
+test "$(awk -F: '$1=="pub"{n++}END{print n+0}' <<<"$key_info")" = 1
+test "$(awk -F: '$1=="fpr"{print $10;exit}' <<<"$key_info")" = "$pin"
 gpgv --keyring "$PWD/$tmp/update-key.gpg" --status-fd=1 "$tmp/SHA256SUMS.gpg" "$tmp/SHA256SUMS" >"$tmp/status"
 test "$(awk '$2=="VALIDSIG"{print $3}' "$tmp/status")" = "$pin"
 # Select the newest authenticated image, even when the feed includes older versions.

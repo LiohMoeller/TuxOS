@@ -34,7 +34,8 @@ systemd-boot die Auswahl der Systemversion.
 Die Firmware muss der Microsoft-UEFI-CA des Debian-Shim vertrauen. Auf der SSD lädt Shim das
 Debian-signierte systemd-boot unter dem erwarteten Namen `EFI/BOOT/grubx64.efi`.
 systemd-boot lädt den signierten Debian-Kernel. TuxOS registriert keine eigenen
-Schlüssel und ändert keine Firmware-Einstellungen. Ein widerrufener Loader oder
+Schlüssel. Bei internen Laufwerken kann ein einmaliger UEFI-Teststart über
+BootNext erfolgen. Auf USB-Laufwerken bleibt die Bootreihenfolge des Rechners unberührt. Ein widerrufener Loader oder
 eine fehlende CA kann den Start verhindern.
 
 ### Grenzen des Schutzes
@@ -57,7 +58,7 @@ gegen die hinterlegten Fingerabdrücke geprüft. PR-Builds verwenden Wegwerfschl
 
 Für den Wechsel von UKI-Installationen ist eine Neuinstallation erforderlich.
 Der neue Kanal `ota-amd64-bls-v1` liefert keine UKIs. Der alte Kanal bleibt getrennt.
-Die fünf versionierten Transfers ersetzen keine gemeinsamen EFI-Binärdateien.
-Aktualisierungen von Shim und systemd-boot auf bestehenden ESPs sind separat
-zu qualifizieren. Vor einem Firmware- oder Sperrlistenupdate die Kompatibilität
-beider Bootstufen prüfen.
+Der vorhandene Transfer für /usr liefert die signierten EFI-Komponenten
+und den Dienst zur [Pflege und Reparatur der Startdateien](efi-updates.md).
+Bestehende BLS-Installationen erhalten ihn über Tuxupdate. Vor einem
+Firmware- oder Sperrlistenupdate die Kompatibilität beider Bootstufen prüfen.

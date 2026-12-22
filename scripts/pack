@@ -26,9 +26,13 @@ units="$root/usr/lib/systemd/system"
 install -d "$efi" "$units/timers.target.wants"
 install -m644 work/iso/shimx64.efi "$efi/BOOTX64.EFI"
 install -m644 work/iso/bootx64.efi "$efi/grubx64.efi"
-install -m644 config/efi_{policy,update}.py "$root/usr/lib/tuxos/"
+install -m644 config/efi_{policy,update,notice}.py "$root/usr/lib/tuxos/"
 install -m644 config/tuxos-efi-update.{service,timer} "$units/"
 ln -s ../tuxos-efi-update.timer "$units/timers.target.wants/tuxos-efi-update.timer"
+users="$root/usr/lib/systemd/user"
+install -d "$users/graphical-session.target.wants"
+install -m644 config/tuxos-efi-notice.service "$users/"
+ln -s ../tuxos-efi-notice.service "$users/graphical-session.target.wants/tuxos-efi-notice.service"
 bash scripts/efi-history
 python3 -I scripts/efi-metadata.py "$efi/BOOTX64.EFI" "$efi/grubx64.efi" >work/current.json
 python3 -I - "$efi" <<'PY'

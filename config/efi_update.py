@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """Migrate a confirmed BLS installation. Never select an ESP by label alone."""
 import fcntl
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ import tempfile
 from uuid import UUID
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from efi_policy import check_policy, fingerprint, require, sha256
+from efi_policy import check_policy, fingerprint, require
 
 SOURCE = Path("/usr/lib/tuxos/efi")
 STATE = Path("/var/lib/tuxos/efi-update.json")
@@ -82,6 +83,8 @@ def installed(esp):
     disk, part = disk_identity(mount(esp), mount("/"), uuid, inventory())
     require(esp.stat().st_dev == Path(part["path"]).stat().st_rdev, "Changed mount")
     mapper = Path("/dev/mapper/tuxos-usr").resolve(strict=True)
+    require("verity" in command("veritysetup", "status", "tuxos-usr").lower(),
+            "Missing verity mapping")
     require(Path("/usr").stat().st_dev == mapper.stat().st_rdev and
             os.statvfs("/usr").f_flag & os.ST_RDONLY, "Unverified /usr mount")
     parent = Path("/sys/class/block", Path(disk["path"]).name).resolve(strict=True)
@@ -142,9 +145,13 @@ def hashes(pair):
     return tuple(sha256(data).hexdigest() for data in pair)
 
 
+def recovery_path(pair):
+    return Path("EFI/TuxOS") / ("boot-" + sha256(b"".join(pair)).hexdigest()[:24])
+
+
 def stage(esp, pair):
     # Content-addressed directories are independent of the operating system slots.
-    directory = esp / "EFI/TuxOS" / ("boot-" + sha256(b"".join(pair)).hexdigest()[:24])
+    directory = esp / recovery_path(pair)
     if not directory.exists():
         directory.mkdir()
         sync_dir(directory.parent)
@@ -200,9 +207,32 @@ class Boot:
 
     def cleanup(self, trial, directory):
         number = trial["number"]
+        require(re.fullmatch("[0-9A-F]{4}", number), "Invalid trial")
+        if not (VARS / ("Boot" + number + "-" + GLOBAL)).exists():
+            return
+        identifier = int(number, 16).to_bytes(2, "little")
+        order = var("BootOrder")
+        require(identifier != var("BootNext", optional=True) and
+                identifier not in [order[i:i+2] for i in range(0, len(order), 2)],
+                "Trial entry is in use elsewhere")
         require(not self.portable and self.option(number, directory) == trial["option"],
                 "Firmware entry no longer belongs to TuxOS")
         command("efibootmgr", "-b", number, "-B")
+
+
+def next_pair(before, target, previous):
+    """Use only boot combinations that have already shipped together."""
+    if before[0] == target[0] or before[1] == target[1]:
+        return target
+    # A skipped OTA may have carried a suitable intermediate release. Never
+    # invent an untested pair, or roll back to a release older than the ESP.
+    for item in previous:
+        if fingerprint(item) == hashes(before):
+            break
+        for bridge in ((before[0], target[1]), (target[0], before[1])):
+            if fingerprint(item) == hashes(bridge):
+                return bridge
+    raise ValueError("A two-component migration requires an intermediate release")
 
 
 def update(esp, source, state, boot, policy, boot_id):
@@ -212,8 +242,12 @@ def update(esp, source, state, boot, policy, boot_id):
     require(hashes(target) == fingerprint(current), "Damaged EFI payload")
     fallback = esp / FALLBACK
     before = read_pair(fallback)
-    old, = [p for p in [current, *manifest["previous"]] if fingerprint(p) == hashes(before)]
-    check_policy([old, current], *policy)
+    known = [p for p in [current, *manifest["previous"]] if fingerprint(p) == hashes(before)]
+    require(len(known) == 1, "Unknown or ambiguous installed loader pair")
+    old, = known
+    target = next_pair(before, target, manifest["previous"])
+    step, = [p for p in [current, *manifest["previous"]] if fingerprint(p) == hashes(target)]
+    check_policy([old, step, current], *policy)
     differences = [i for i in range(2) if before[i] != target[i]]
     # Replacing two files is not atomic on FAT. Require a separately qualified bridge.
     require(len(differences) <= 1, "A two-component migration requires an intermediate release")
@@ -227,6 +261,8 @@ def update(esp, source, state, boot, policy, boot_id):
     require(shutil.disk_usage(esp).free >= 32 * 1024**2 + 3 * sum(map(len, target)),
             "Insufficient EFI space")
     trial = record.get("trial")
+    if record.get("phase") == "failed" and differences:
+        require(record["pair"] != list(hashes(target)), "This trial already failed")
     if trial:
         require(record["pair"] == list(hashes(target)), "Another boot trial is pending")
         require(record["boot_id"] != boot_id, "Reboot required for boot trial")
@@ -242,15 +278,28 @@ def update(esp, source, state, boot, policy, boot_id):
         if record.get("phase") != "current" or record.get("pair") != list(hashes(target)):
             save("current")
         return "current"
+    if record.get("phase") == "awaiting-fallback":
+        require(record["pair"] == list(hashes(before)) and record["boot_id"] != boot_id,
+                "Previous fallback update not yet confirmed")
     if record.get("phase") == "current":
         # Never let an older /usr rollback restore an older loader generation.
         require(record["pair"] == list(hashes(before)), "Fallback changed outside TuxOS")
     if not boot.portable:
         if not trial:
             trial = boot.create(directory)
-            save("trial", trial=trial)
-            boot.arm(trial["number"])
+            try:
+                save("trial", trial=trial)
+                boot.arm(trial["number"])
+            except (OSError, ValueError, subprocess.SubprocessError):
+                # Never remove a BootNext target, even if efibootmgr timed out.
+                boot.cleanup(trial, directory)
+                save("failed")
+                raise
             return "trial"
+        if boot.running(FALLBACK):
+            boot.cleanup(trial, directory)
+            save("failed")
+            raise ValueError("Trial failed. Original loader retained")
         boot.confirm(trial, directory)
     else:
         require(not trial, "Cannot confirm an internal trial on USB")
@@ -265,27 +314,41 @@ def update(esp, source, state, boot, policy, boot_id):
     return "awaiting-fallback"
 
 
-def repair(esp, uuid):
+def repair(mount, uuid):
     """Explicit, live-only restoration on an already mounted, selected TuxOS ESP."""
     require("boot=live" in Path("/proc/cmdline").read_text().split(), "Live environment required")
-    require(esp.is_mount() and esp != Path("/") and not (esp / "EFI/Microsoft").exists(),
+    require(mount.is_mount() and mount != Path("/"),
             "Select a separate mounted TuxOS ESP")
-    device = command("findmnt", "-rnM", str(esp), "-o", "SOURCE")
-    disk_identity(device, None, str(UUID(uuid)), inventory())
+    device = command("findmnt", "-rnM", str(mount), "-o", "SOURCE")
+    devices = inventory()
+    disk, _ = disk_identity(device, None, str(UUID(uuid)), devices)
+    require(not any(any(d["mountpoints"]) for d in devices if
+                    d["pkname"] == disk["path"] and d["path"] != device),
+            "Other partitions on the repair disk are mounted")
+    fd = os.open(mount, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        require(os.fstat(fd).st_dev == Path(device).stat().st_rdev, "Repair target changed")
+        restore(Path(f"/proc/self/fd/{fd}"), SOURCE, firmware())
+    finally:
+        os.close(fd)
+
+
+def restore(esp, source, policy):
+    require(not (esp / "EFI/Microsoft").exists(), "Shared ESP")
     require(any((esp / "loader/entries").glob("tuxos_??????????????*.conf")), "No BLS slots")
-    pair = read_pair(SOURCE)
-    manifest = json.loads((SOURCE / "pairs.json").read_text())
+    pair = read_pair(source)
+    manifest = json.loads((source / "pairs.json").read_text())
     require(hashes(pair) == fingerprint(manifest["current"]), "Damaged repair media")
-    check_policy([manifest["current"]], *firmware())
+    check_policy([manifest["current"]], *policy)
     folder = esp / FALLBACK
-    folder.mkdir(exist_ok=True)
     for index, name in enumerate(NAMES):
         file = folder / name
         if file.exists():
-            require(sha256(file.read_bytes()).hexdigest() in
+            require(file.stat().st_size <= 8 * 1024**2 and sha256(file.read_bytes()).hexdigest() in
                     {fingerprint(p)[index] for p in [manifest["current"], *manifest["previous"]]},
                     "Unknown EFI file, refusing to overwrite it")
     stage(esp, pair)
+    folder.mkdir(exist_ok=True)
     for index in (1, 0):
         file = folder / NAMES[index]
         if not file.exists() or file.read_bytes() != pair[index]:
@@ -311,9 +374,19 @@ def main(args):
             result = update(Path(f"/proc/self/fd/{fd}"), SOURCE, STATE, boot, firmware(),
                             Path("/proc/sys/kernel/random/boot_id").read_text().strip())
             print("TuxOS EFI:", result)
+            return result
         finally:
             os.close(fd)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    if len(sys.argv) > 1:
+        main(sys.argv[1:])
+    else:
+        status = "blocked"
+        try:
+            status = main([])
+        finally:
+            report = Path("/run/tuxos-efi-status")
+            replace(report, status.encode())
+            report.chmod(0o644)
