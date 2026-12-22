@@ -21,11 +21,11 @@ efi_check() {
         sleep 1
     done
     if ! systemctl is-active --quiet tuxos-efi-update.service; then
-        journalctl -u tuxos-efi-update.service -b --no-pager
         systemctl status tuxos-efi-update.timer boot-complete.target || :
         systemctl --failed --no-pager || :
         lsblk -Jlp -o PATH,TYPE,PKNAME,PARTUUID,PARTTYPE,PARTLABEL,FSTYPE,TRAN,RM,HOTPLUG
         bootctl status || :
+        journalctl -u tuxos-efi-update.service -b --no-pager
         exit 1
     fi
     python3 -I -c 'import json,sys; assert json.load(open(sys.argv[1]))["phase"] == sys.argv[2]' "$efi_state" "$1"

@@ -42,7 +42,15 @@ def loader(name):
 
 
 def firmware():
-    secure = var("SecureBoot")
+    secure = var("SecureBoot", optional=True)
+    if not secure:
+        # Some UEFI implementations have no Secure Boot support at all.
+        # Missing SecureBoot alone is not evidence that verification is off.
+        require(len(var("BootCurrent")) == 2 and
+                not any(var(name, optional=True) for name in ("SetupMode", "PK", "KEK")) and
+                not any(var(name, IMAGE, True) for name in ("db", "dbx")),
+                "Inconsistent or unavailable firmware security state")
+        secure = bytes(1)
     require(secure in (b"\0", b"\1"), "Unknown Secure Boot state")
     if secure == b"\1":
         require(var("SetupMode") == b"\0" and not var("MokSBStateRT", SHIM, True).strip(b"\0"),

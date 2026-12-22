@@ -399,3 +399,25 @@ class Migration(unittest.TestCase):
         self.assertEqual(self.run_update(2), "current")
         self.assertFalse((self.esp/efi.recovery_path(self.old)).exists())
         self.assertEqual(efi.read_pair(self.fallback), self.new)
+
+    def test_firmware_without_secure_boot_support(self):
+        with patch.object(efi, "VARS", self.source):
+            with self.assertRaises(FileNotFoundError):
+                efi.firmware()
+            (self.source/("BootCurrent-"+efi.GLOBAL)).write_bytes(bytes(6))
+            self.assertEqual(efi.firmware(), (b"", b"", b"", False))
+            for name, guid in (("SetupMode", efi.GLOBAL), ("PK", efi.GLOBAL),
+                               ("KEK", efi.GLOBAL), ("db", efi.IMAGE), ("dbx", efi.IMAGE)):
+                path = self.source/(name+"-"+guid)
+                path.write_bytes(bytes(5))
+                with self.assertRaisesRegex(ValueError, "Inconsistent"):
+                    efi.firmware()
+                path.unlink()
+
+    def test_invalid_secure_boot_value_is_not_disabled(self):
+        with patch.object(efi, "VARS", self.source):
+            path = self.source/("SecureBoot-"+efi.GLOBAL)
+            for raw in (bytes(4), bytes(4)+bytes([2]), bytes(6)):
+                path.write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    efi.firmware()
