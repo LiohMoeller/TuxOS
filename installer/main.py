@@ -106,6 +106,10 @@ class Controller(QObject):
         self.result.emit(code==0 and status==QProcess.ExitStatus.NormalExit and self.step==7,self.detail or "Exit "+str(code))
 
     @pyqtSlot()
+    def poweroff(self):
+        subprocess.run(["systemctl","poweroff"],check=False)
+
+    @pyqtSlot()
     def reboot(self):
         subprocess.run(["systemctl","reboot"],check=False)
 

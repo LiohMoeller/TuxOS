@@ -89,6 +89,14 @@ for n in $(seq 1 150); do
     if pgrep -u astronaut -x plasmashell >/dev/null && mountpoint -q /home/astronaut; then
         findmnt -rn -M /home/astronaut
         runuser -u astronaut -- flatpak remotes --user --columns=name | grep -x flathub || { sleep 1; continue; }
+        # Collect a per-boot baseline for the installed system without disabling units.
+        # The serial log is uploaded by the existing CI evidence job.
+        echo QA_BOOT_TIMING_BEGIN
+        systemd-analyze time || :
+        systemd-analyze critical-chain graphical.target || :
+        systemd-analyze blame | head -35 || :
+        journalctl -b -p warning --no-pager -n 60 | grep -Eiv 'secret|password[=:]|token[=:]|hash|credential|identity:' || :
+        echo QA_BOOT_TIMING_END
         echo QA_UNLOCKED
         exec /bin/sh -e /etc/systemd/system/qa-update
     fi

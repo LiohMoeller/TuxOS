@@ -61,8 +61,12 @@ TTYPath=/dev/ttyS1
 PROBE
 ln -s ../tuxos-live-probe.service /etc/systemd/system/graphical.target.wants/tuxos-live-probe.service
 fi
+# The original Kirigami welcome page opens in the live session only.
+# Keep the desktop shortcut for users who close it to explore Plasma.
 if test -e /opt/installer/guest.py && test -e /opt/installer/ci; then
-    sed "s/main.py$/main.py --exercise/" /opt/installer/install.desktop >/etc/xdg/autostart/tuxos-test.desktop
+    sed "s/main.py$/main.py --exercise/" /opt/installer/install.desktop >/etc/xdg/autostart/tuxos-welcome.desktop
+else
+    install -Dm644 /opt/installer/install.desktop /etc/xdg/autostart/tuxos-welcome.desktop
 fi
 chown -R live:live /var/lib/tuxos-live
 LIVE
