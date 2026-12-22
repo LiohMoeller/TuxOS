@@ -3,6 +3,12 @@ case "${1:-}" in prereqs) exit 0;; esac
 . /scripts/functions
 base=/run/live/rootfs/filesystem.squashfs
 grep -q "^/dev/mapper/.* $base " /proc/mounts || grep -q "^/dev/dm-.* $base " /proc/mounts || panic "No verified TuxOS base"
+# The verity-checked live filesystem contains the cache generated against its
+# own library tree. If the cache/configuration does not match, let the upstream
+# service run normally. /run is ephemeral and is not copied to installed disks.
+if chroot "$rootmnt" /bin/sh -ec 'cd / && sha256sum --strict -c /usr/lib/tuxos/live-ldconfig-cache.sha256 >/dev/null'; then
+    touch /run/tuxos-live-ldconfig-ready
+fi
 # Hide the whole live USB disk from desktop storage actions, including sibling
 # partitions. /run is carried into the live system but never copied to the target.
 source_id=

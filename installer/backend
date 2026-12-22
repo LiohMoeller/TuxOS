@@ -351,7 +351,9 @@ def install(r,layout,version,work):
     except OSError as exc:
         if str(exc)=="cancelled":
             raise
-        raise PermissionError("console",exc.errno or 0) from exc
+        failure = PermissionError("console",exc.errno or 0)
+        failure.console_stage = getattr(exc,"console_stage","unknown")
+        raise failure from exc
     with reserve_disk(target) as fd, contextlib.ExitStack() as mounts:
         args=["systemd-repart","--empty=force","--definitions="+str(defs),"--offline=yes"]
         # Re-resolve the same stable identity before and after the dry run.
@@ -512,7 +514,7 @@ if __name__=="__main__":
     try: main()
     except Exception as e:
         if isinstance(e,PermissionError) and e.args and e.args[0] in ("cancelled","console"):
-            print("error",*e.args,flush=True)
+            print("error", *e.args, *([e.console_stage] if hasattr(e,"console_stage") else []), flush=True)
             sys.exit(1)
         if (isinstance(e,ValueError) and str(e) in ("disk changed","partition changed","mount source changed","busy")) or (
                 isinstance(e,OSError) and e.errno in (11,16,19)):

@@ -133,6 +133,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 break
             time.sleep(1)
         else: raise TimeoutError("Plasma readiness probe failed")
+        if "QA_LIVE_LDCONFIG_CACHE_READY" not in serial.read_text(errors="replace"):
+            raise RuntimeError("Verified live loader cache not used")
         if secure_boot and "QA_SECURE_BOOT_ACTIVE" not in serial.read_text(errors="replace"):
             raise RuntimeError("Secure Boot validation not active in the live guest")
         if clean_smoke:
@@ -179,6 +181,15 @@ with tempfile.TemporaryDirectory() as tmp:
         # Click the destructive button on the independent graphical VT.
         # The bottom row has equal-width cancel and install buttons.
         from PIL import Image
+        # The trusted display must actually show drive model, size and data
+        # loss before injecting a genuine pointer click. A marker alone
+        # cannot distinguish a rendered confirmation from a blank screen.
+        rendered = subprocess.check_output(
+            ["tesseract", str(out/"confirmation.ppm"), "stdout"], text=True,
+            stderr=subprocess.DEVNULL).lower()
+        expected_identity = {"usb": "qemu", "sata": "qemu", "nvme": "qemu", "virtio": "virtio"}[disk_bus]
+        if not all(word in rendered for word in (expected_identity, "64.0", "will be erased", "cancel")):
+            raise RuntimeError("Independent graphical drive confirmation not visible")
         with Image.open(out/"confirmation.ppm") as frame:
             width, height = frame.size
         qmp("input-send-event", events=[

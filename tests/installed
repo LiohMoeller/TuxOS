@@ -3,6 +3,7 @@ set -eu
 trap 'echo QA_FAIL_INSTALLED' EXIT
 test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
 test ! -e /run/live/medium/version
+test ! -e /run/tuxos-live-ldconfig-ready
 test ! -d /opt/installer
 # Read sequentially, skipping the four efivarfs attribute bytes.
 efi_byte() {

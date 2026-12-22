@@ -4,6 +4,7 @@ import time
 import fcntl
 import os
 import json
+from contextlib import contextmanager
 import subprocess
 import tempfile
 import struct
@@ -34,6 +35,11 @@ def presentation(target, language):
     # Never show control characters or bidi overrides from device metadata.
     model = " ".join((target.get(k) or "").strip() for k in ("vendor","model"))
     model = "".join(c if " " <= c <= "~" else "?" for c in model)[:60].strip()
+    # VirtIO and some other block devices expose no manufacturer/model.
+    # Show the actual device identity rather than inventing a model name.
+    if not model:
+        name = Path(target["path"]).name
+        model = ("VirtIO " if name.startswith("vd") else "") + name
     label = f"{target['path']}  {target['size']/2**30:.1f} GiB  {model}"
     if target.get("tran") == "usb":
         label = words[59] + "  " + label
@@ -45,7 +51,16 @@ def consent_valid(returncode, vt):
     return returncode == 42 and vt == VT
 
 
-def graphical_confirmation(fd, data):
+@contextmanager
+def console_stage(stage):
+    try:
+        yield
+    except OSError as exc:
+        exc.console_stage = stage
+        raise
+
+
+def graphical_confirmation(console, fd, data):
     # Child gets a new controlling terminal and direct Qt KMS/input, never
     # DISPLAY, WAYLAND_DISPLAY, XAUTHORITY or a user-owned runtime directory.
     def acquire_tty():
@@ -64,35 +79,80 @@ def graphical_confirmation(fd, data):
                 timeout=125, check=False)
         except subprocess.TimeoutExpired as exc:
             raise PermissionError("cancelled") from exc
-    if not consent_valid(result.returncode, active(fd)):
+    # The renderer owns a controlling terminal. Linux hangs up its VT file
+    # descriptions on session-leader exit. Query the previous VT's independent
+    # console descriptor instead of a potentially hung-up renderer descriptor.
+    if not consent_valid(result.returncode, active(console)):
         raise PermissionError("cancelled")
+
+
+def reopen_vt(path, device):
+    # Closing the session leader may asynchronously hang up all previous
+    # open descriptions of its tty. Restore using a newly opened description.
+    for delay in (0, .02, .05, .1, .2):
+        time.sleep(delay)
+        try:
+            fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NOFOLLOW)
+        except OSError as exc:
+            if exc.errno not in (errno.EIO, errno.EBUSY):
+                raise
+            last = exc
+            continue
+        try:
+            metadata = os.fstat(fd)
+            if metadata.st_uid != 0 or metadata.st_rdev != device:
+                raise PermissionError("console changed")
+        except BaseException:
+            os.close(fd)
+            raise
+        return fd
+    raise last
 
 
 def confirm(target, language):
     data = presentation(target, language)
+    path = f"/dev/tty{VT}"
     with open("/dev/tty0", "rb", buffering=0) as console:
-        state = struct.unpack("HHH", fcntl.ioctl(console, VT_GETSTATE, bytes(6)))
-        if state[2] & (1 << VT):
-            raise PermissionError("console occupied")
-    fd = os.open(f"/dev/tty{VT}", os.O_RDWR | os.O_NOCTTY | os.O_NOFOLLOW)
-    try:
-        previous = active(fd)
-        if previous == VT or os.fstat(fd).st_uid != 0:
-            raise PermissionError("console unavailable")
-        attrs = termios.tcgetattr(fd)
+        # Keep this descriptor on the original console throughout the
+        # renderer's separate session and its possible terminal hangup.
+        with console_stage("initial-vt"):
+            state = struct.unpack("HHH", fcntl.ioctl(console, VT_GETSTATE, bytes(6)))
+            if state[2] & (1 << VT):
+                raise PermissionError("console occupied")
+            fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NOFOLLOW)
         try:
-            fcntl.ioctl(fd, VT_ACTIVATE, VT)
-            fcntl.ioctl(fd, VT_WAITACTIVE, VT)
-            graphical_confirmation(fd, data)
-        finally:
-            # Restore text mode and the previous VT also on renderer failure.
+            with console_stage("prepare-vt"):
+                previous = active(console)
+                metadata = os.fstat(fd)
+                if previous == VT or metadata.st_uid != 0:
+                    raise PermissionError("console unavailable")
+                attrs = termios.tcgetattr(fd)
             try:
-                fcntl.ioctl(fd, 0x4B3A, 0)  # KDSETMODE / KD_TEXT
-                termios.tcsetattr(fd, termios.TCSAFLUSH, attrs)
+                with console_stage("activate-vt"):
+                    fcntl.ioctl(console, VT_ACTIVATE, VT)
+                    fcntl.ioctl(console, VT_WAITACTIVE, VT)
+                with console_stage("render-or-consent"):
+                    graphical_confirmation(console, fd, data)
             finally:
-                fcntl.ioctl(fd, VT_ACTIVATE, previous)
-                fcntl.ioctl(fd, VT_WAITACTIVE, previous)
-    finally:
-        os.close(fd)
-        with open("/dev/tty0", "rb", buffering=0) as console:
-            release_console(console)
+                # A child which becomes a session leader can hang up the old
+                # descriptor when it exits, even after a genuine mouse click.
+                # Close it and reopen for the text-mode/termios restoration.
+                os.close(fd)
+                fd = -1
+                try:
+                    with console_stage("restore-vt"):
+                        restore = reopen_vt(path, metadata.st_rdev)
+                        try:
+                            fcntl.ioctl(restore, 0x4B3A, 0)  # KDSETMODE / KD_TEXT
+                            termios.tcsetattr(restore, termios.TCSAFLUSH, attrs)
+                        finally:
+                            os.close(restore)
+                finally:
+                    with console_stage("return-vt"):
+                        fcntl.ioctl(console, VT_ACTIVATE, previous)
+                        fcntl.ioctl(console, VT_WAITACTIVE, previous)
+                    with console_stage("release-vt"):
+                        release_console(console)
+        finally:
+            if fd >= 0:
+                os.close(fd)

@@ -6,6 +6,14 @@ for key in Autolock LockOnResume LockOnStart; do
     fi
 done
 echo QA_LIVE_BOOT
+# Verify the conditional optimization, not a globally masked service.
+if ! test -e /run/tuxos-live-ldconfig-ready ||
+   test "$(systemctl show -p ConditionResult --value ldconfig.service)" != no ||
+   ! /sbin/ldconfig -p >/dev/null; then
+    echo QA_FAIL_LIVE_LDCONFIG_CACHE
+    exit 1
+fi
+echo QA_LIVE_LDCONFIG_CACHE_READY
 # Read sequentially, skipping the four efivarfs attribute bytes.
 efi_byte() {
     cat "/sys/firmware/efi/efivars/$1" | od -An -tu1 -j4 -N1 | tr -d ' '
