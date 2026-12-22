@@ -20,7 +20,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make pkgconf qt6-declarative-dev libkf6coreaddons-dev libkf6kcmutils-dev libkf6i18n-dev libsystemd-dev libcrypt-dev gettext python3 systemsettings plasma-workspace libkf6kcmutils-bin qml6-module-org-kde-kcmutils dbus-x11 qt6-qpa-plugins qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-dialogs qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtqml-workerscript qml6-module-qtquick-window qml6-module-qtquick-templates
-      - run: cmake -S users-kcm -B build/users-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+      - run: cmake -S users-kcm -B build/users-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DTUXOS_KCM_QA=ON
       - run: cmake --build build/users-kcm --parallel 2
       - run: cmake --install build/users-kcm
       - run: python3 -m unittest -v tests.test_users_kcm

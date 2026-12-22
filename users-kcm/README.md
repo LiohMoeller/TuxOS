@@ -24,5 +24,10 @@ can enable/disable the replacement together without a KDE fork.
 
 The build adds no developer libraries to the OS image. The replacement is
 release-gated on compiling and loading in Sid, legacy-module discovery exclusion, and
-real guest account lifecycle and login tests. Do not merge a draft solely on
+the installed-guest lifecycle probe. The Secure Boot VirtIO run loads the actual
+KCM plugin as the installed administrator, uses the real Plasma Polkit agent,
+creates a standard LUKS2 home, changes its password, verifies a PAM login and
+avatar synchronization/persistence, denies an unprivileged action and removes
+the test account. The helper and credential channel are disposable QA fixtures,
+never release content. Do not merge a draft solely on
 source-policy tests.

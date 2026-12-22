@@ -217,6 +217,13 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not secure_boot and "QA_SECURE_BOOT_ACTIVE" not in (out/"serial.txt").read_text(errors="replace")
             use_secure_firmware()
             secure_boot = True
+        kcm_runtime = secure_boot and disk_bus == "virtio"
+        kcm_socket = str(Path(tmp, "kcm-qa"))
+        if kcm_runtime:
+            # A private, disposable test-only input channel; not in the public ISO.
+            command.extend(["-chardev", f"socket,id=kcmqa,path={kcm_socket},server=on,wait=off",
+                            "-device", "virtio-serial-pci",
+                            "-device", "virtserialport,chardev=kcmqa,name=org.tuxos.kcm-qa"])
         proc=subprocess.Popen(command)
         for _ in range(40):
             if Path(mon).exists(): break
@@ -245,7 +252,58 @@ with tempfile.TemporaryDirectory() as tmp:
                 for app in ("tuxupdate", "plasma-discover"):
                     wait_for("APP_"+app,90)
                     qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
+                if kcm_runtime:
+                    wait_for("APP_USERS_KCM", 60)
+                    qmp("screendump", filename=str((out/"users-kcm.ppm").absolute()))
+                    page = subprocess.check_output(["tesseract", str(out/"users-kcm.ppm"), "stdout"],
+                                                   text=True, stderr=subprocess.DEVNULL).lower()
+                    if not all(text in page for text in ("add user", "astronaut", "change password")):
+                        raise RuntimeError("Installed native KCM controls not visible")
+                    wait_for("KCM_CREDENTIAL_CHANNEL", 60)
+                    with socket.socket(socket.AF_UNIX) as channel:
+                        channel.settimeout(15)
+                        channel.connect(kcm_socket)
+                        test_credentials = ["".join(secrets.choice(string.ascii_letters+string.digits)
+                                                   for _ in range(32)) for _ in range(2)]
+                        channel.sendall(("\n".join([password, *test_credentials])+"\n").encode())
+                        wait_for("KCM_CREDENTIALS_RECEIVED", 15)
+                    # Exercise the real polkit agent, never install a permissive
+                    # test policy or run the KCM as root. Read only rendered text.
+                    deadline = time.monotonic()+700
+                    prompt_seen = False
+                    authorized = 0
+                    while time.monotonic() < deadline:
+                        output = serial.read_text(errors="replace")
+                        if "QA_FAIL" in output:
+                            raise RuntimeError("Installed KCM lifecycle failed")
+                        if "QA_KCM_RUNTIME" in output:
+                            break
+                        frame = out/"kcm-polkit-current.ppm"
+                        qmp("screendump", filename=str(frame.absolute()))
+                        rendered = subprocess.check_output(["tesseract", str(frame), "stdout"],
+                                                           text=True, stderr=subprocess.DEVNULL).lower()
+                        prompt = ("authentication" in rendered or "authenticate" in rendered) and "password" in rendered
+                        if prompt and not prompt_seen:
+                            (out/"kcm-polkit.ppm").write_bytes(frame.read_bytes())
+                            for key in password:
+                                press(key)
+                            press("ret")
+                            authorized += 1
+                            prompt_seen = True
+                        elif not prompt:
+                            prompt_seen = False
+                        time.sleep(2)
+                    else:
+                        raise TimeoutError("Installed KCM lifecycle or authorization did not complete")
+                    if not authorized:
+                        raise RuntimeError("No real polkit authorization prompt observed")
+                    for marker in ("KCM_LUKS_PASSWORD", "KCM_PAM_LOGIN", "KCM_AVATAR_SYNC", "KCM_POLKIT_DENIED"):
+                        wait_for(marker, 5)
+                    print("QA_KCM_REAL_POLKIT_AUTHORIZATION", flush=True)
+                    (out/"kcm-polkit-current.ppm").unlink(missing_ok=True)
             wait_for(result,600)
+            if kcm_runtime and attempt > 1:
+                wait_for("KCM_AVATAR_PERSISTED", 10, occurrence=attempt-1)
             if disk_bus == "usb":
                 wait_for("USB_MOUNTS_OK", 10, attempt)
                 wait_for("USB_ORDER_OK", 10, attempt)

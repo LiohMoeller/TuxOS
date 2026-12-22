@@ -45,7 +45,7 @@ print(json.dumps(dict(version=sys.argv[1],distribution="debian",suite="sid",arch
                        mkosi=subprocess.check_output(["mkosi","--version"],text=True).strip()),indent=2))
 PYTHON
 openssl x509 -in dist/test.pem -pubkey -noout > work/public.pem
-cmake -S users-kcm -B work/users-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake -S users-kcm -B work/users-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DTUXOS_KCM_QA="${TUXOS_VM_TEST:-0}"
 cmake --build work/users-kcm --parallel 2
 bash scripts/configure
 bash scripts/pack
