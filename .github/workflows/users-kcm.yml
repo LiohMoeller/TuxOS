@@ -1,0 +1,44 @@
+name: Encrypted user management
+on:
+  pull_request:
+    paths: ['users-kcm/**', 'config/tuxos-users-*', 'scripts/configure', 'scripts/build', 'tests/test_users_kcm.py', '.github/workflows/users-kcm.yml']
+  push:
+    branches: [main]
+    paths: ['users-kcm/**', 'config/tuxos-users-*', 'scripts/configure', 'scripts/build', 'tests/test_users_kcm.py', '.github/workflows/users-kcm.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: debian:sid
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Debian Sid development packages
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make pkgconf qt6-declarative-dev libkf6coreaddons-dev libkf6kcmutils-dev libkf6i18n-dev libsystemd-dev libcrypt-dev gettext python3 systemsettings plasma-workspace libkf6kcmutils-bin qml6-module-org-kde-kcmutils dbus-x11 qt6-qpa-plugins qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-dialogs qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtqml-workerscript qml6-module-qtquick-window qml6-module-qtquick-templates
+      - run: cmake -S users-kcm -B build/users-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+      - run: cmake --build build/users-kcm --parallel 2
+      - run: cmake --install build/users-kcm
+      - run: python3 -m unittest -v tests.test_users_kcm
+      - name: Check KDE discovery and kiosk configuration
+        run: |
+          install -Dm644 config/tuxos-users-kdeglobals /usr/share/tuxos/xdg/kdeglobals
+          export XDG_CONFIG_DIRS=/etc/xdg:/usr/share/tuxos/xdg QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+          dbus-run-session -- kcmshell6 --list > /tmp/kcms
+          cat /tmp/kcms
+          grep -q kcm_tuxos_users /tmp/kcms
+          ! grep -Eq '^[[:space:]]*kcm_users[[:space:]]' /tmp/kcms
+      - name: Open native Kirigami page (daemon absent, error state visible)
+        run: |
+          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+          set +e
+          dbus-run-session -- timeout 8 kcmshell6 kcm_tuxos_users >/tmp/kcm.log 2>&1
+          code=$?
+          set -e
+          cat /tmp/kcm.log
+          test "$code" = 124
+          ! grep -Ei 'failed to load|is not a type|module .* is not installed|ReferenceError|TypeError' /tmp/kcm.log

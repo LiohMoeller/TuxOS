@@ -1,0 +1,97 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Users\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Account type"
+msgstr "Tipo di account"
+
+msgid "Add user"
+msgstr "Aggiungi utente"
+
+msgid "Administrator"
+msgstr "Amministratore"
+
+msgid "Authorization was denied."
+msgstr "Autorizzazione negata."
+
+msgid "Change password"
+msgstr "Cambia password"
+
+msgid "Change picture"
+msgstr "Cambia immagine"
+
+msgid "Check the entered information."
+msgstr "Controlla le informazioni inserite."
+
+msgid "Choose a Plasma picture"
+msgstr "Scegli un’immagine di Plasma"
+
+msgid "Choose a stronger password."
+msgstr "Scegli una password più sicura."
+
+msgid "Choose a supported image."
+msgstr "Scegli un’immagine supportata."
+
+msgid "Choose image file"
+msgstr "Scegli un file immagine"
+
+msgid "Current password"
+msgstr "Password attuale"
+
+msgid "Full name"
+msgstr "Nome completo"
+
+msgid "Hide password"
+msgstr "Nascondi password"
+
+msgid "Images"
+msgstr "Immagini"
+
+msgid "New home folders are encrypted with LUKS2."
+msgstr "Le nuove cartelle personali sono cifrate con LUKS2."
+
+msgid "New password"
+msgstr "Nuova password"
+
+msgid "Password"
+msgstr "Password"
+
+msgid "Permanently delete this user and all personal data?"
+msgstr "Eliminare definitivamente questo utente e tutti i suoi dati personali?"
+
+msgid "Refresh"
+msgstr "Aggiorna"
+
+msgid "Remove user"
+msgstr "Rimuovi utente"
+
+msgid "Repeat password"
+msgstr "Ripeti password"
+
+msgid "Show password"
+msgstr "Mostra password"
+
+msgid "Sign out of this account before removing it."
+msgstr "Disconnetti l’account prima di rimuoverlo."
+
+msgid "Standard user"
+msgstr "Utente standard"
+
+msgid "The current password is incorrect."
+msgstr "La password attuale è errata."
+
+msgid "The operation could not be completed."
+msgstr "Impossibile completare l’operazione."
+
+msgid "The user management service is unavailable."
+msgstr "Il servizio di gestione utenti non è disponibile."
+
+msgid "Username"
+msgstr "Nome utente"
+
+msgid "Users"
+msgstr "Utenti"

@@ -1,0 +1,97 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Users\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Account type"
+msgstr "Accounttype"
+
+msgid "Add user"
+msgstr "Gebruiker toevoegen"
+
+msgid "Administrator"
+msgstr "Beheerder"
+
+msgid "Authorization was denied."
+msgstr "Autorisatie geweigerd."
+
+msgid "Change password"
+msgstr "Wachtwoord wijzigen"
+
+msgid "Change picture"
+msgstr "Afbeelding wijzigen"
+
+msgid "Check the entered information."
+msgstr "Controleer de ingevoerde gegevens."
+
+msgid "Choose a Plasma picture"
+msgstr "Een Plasma-afbeelding kiezen"
+
+msgid "Choose a stronger password."
+msgstr "Kies een sterker wachtwoord."
+
+msgid "Choose a supported image."
+msgstr "Kies een ondersteunde afbeelding."
+
+msgid "Choose image file"
+msgstr "Afbeeldingsbestand kiezen"
+
+msgid "Current password"
+msgstr "Huidig wachtwoord"
+
+msgid "Full name"
+msgstr "Volledige naam"
+
+msgid "Hide password"
+msgstr "Wachtwoord verbergen"
+
+msgid "Images"
+msgstr "Afbeeldingen"
+
+msgid "New home folders are encrypted with LUKS2."
+msgstr "Nieuwe persoonlijke mappen worden met LUKS2 versleuteld."
+
+msgid "New password"
+msgstr "Nieuw wachtwoord"
+
+msgid "Password"
+msgstr "Wachtwoord"
+
+msgid "Permanently delete this user and all personal data?"
+msgstr "Deze gebruiker en alle persoonlijke gegevens definitief verwijderen?"
+
+msgid "Refresh"
+msgstr "Vernieuwen"
+
+msgid "Remove user"
+msgstr "Gebruiker verwijderen"
+
+msgid "Repeat password"
+msgstr "Wachtwoord herhalen"
+
+msgid "Show password"
+msgstr "Wachtwoord tonen"
+
+msgid "Sign out of this account before removing it."
+msgstr "Meld dit account af voordat je het verwijdert."
+
+msgid "Standard user"
+msgstr "Standaardgebruiker"
+
+msgid "The current password is incorrect."
+msgstr "Het huidige wachtwoord is onjuist."
+
+msgid "The operation could not be completed."
+msgstr "De bewerking kon niet worden voltooid."
+
+msgid "The user management service is unavailable."
+msgstr "De dienst voor gebruikersbeheer is niet beschikbaar."
+
+msgid "Username"
+msgstr "Gebruikersnaam"
+
+msgid "Users"
+msgstr "Gebruikers"

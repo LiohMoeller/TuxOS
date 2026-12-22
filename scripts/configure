@@ -5,6 +5,10 @@ chmod u+w "$root"
 test "$(cat bridge/version)" = "$(chroot "$root" dpkg-query -W -f='${Version}' systemd)"
 cp -a bridge/usr/. "$root/usr/"
 chroot "$root" updatectl --version
+DESTDIR="$root" cmake --install work/users-kcm
+test -s "$root/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/kcm_tuxos_users.so"
+install -Dm644 config/tuxos-users-kdeglobals "$root/usr/share/tuxos/xdg/kdeglobals"
+install -Dm644 config/tuxos-users-environment.conf "$root/usr/lib/environment.d/60-tuxos-users.conf"
 install -d "$root"/usr/{lib,share}/tuxos
 fetch() {
     curl --proto '=https' --proto-redir '=https' -fLsS --retry 3 "$1" -o "$3"

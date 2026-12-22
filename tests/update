@@ -105,6 +105,13 @@ PYTHON
     echo QA_TUXUPDATE_NAVIGATION
     probe_app tuxupdate
     probe_app plasma-discover
+    user_session systemd-run --user --wait --pipe --collect --unit=qa-users-kcm-list kcmshell6 --list >/run/qa-kcms
+    grep -q kcm_tuxos_users /run/qa-kcms
+    if grep -Eq '^[[:space:]]*kcm_users[[:space:]]' /run/qa-kcms; then
+        echo "Original users KCM still visible"
+        exit 1
+    fi
+    echo QA_USERS_KCM_DISCOVERY
     # Snapshot the active slot before acquire. The installer already verified
     # the media manifest. Offline installation must preserve those exact bytes.
     sha256sum "/efi/loader/entries/tuxos_$IMAGE_VERSION.conf" \

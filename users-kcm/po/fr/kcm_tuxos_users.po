@@ -1,0 +1,97 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Users\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Account type"
+msgstr "Type de compte"
+
+msgid "Add user"
+msgstr "Ajouter un utilisateur"
+
+msgid "Administrator"
+msgstr "Administrateur"
+
+msgid "Authorization was denied."
+msgstr "L’autorisation a été refusée."
+
+msgid "Change password"
+msgstr "Modifier le mot de passe"
+
+msgid "Change picture"
+msgstr "Modifier l’image"
+
+msgid "Check the entered information."
+msgstr "Vérifiez les informations saisies."
+
+msgid "Choose a Plasma picture"
+msgstr "Choisir une image Plasma"
+
+msgid "Choose a stronger password."
+msgstr "Choisissez un mot de passe plus robuste."
+
+msgid "Choose a supported image."
+msgstr "Choisissez une image prise en charge."
+
+msgid "Choose image file"
+msgstr "Choisir un fichier image"
+
+msgid "Current password"
+msgstr "Mot de passe actuel"
+
+msgid "Full name"
+msgstr "Nom complet"
+
+msgid "Hide password"
+msgstr "Masquer le mot de passe"
+
+msgid "Images"
+msgstr "Images"
+
+msgid "New home folders are encrypted with LUKS2."
+msgstr "Les nouveaux dossiers personnels sont chiffrés avec LUKS2."
+
+msgid "New password"
+msgstr "Nouveau mot de passe"
+
+msgid "Password"
+msgstr "Mot de passe"
+
+msgid "Permanently delete this user and all personal data?"
+msgstr "Supprimer définitivement cet utilisateur et toutes ses données personnelles ?"
+
+msgid "Refresh"
+msgstr "Actualiser"
+
+msgid "Remove user"
+msgstr "Supprimer l’utilisateur"
+
+msgid "Repeat password"
+msgstr "Répéter le mot de passe"
+
+msgid "Show password"
+msgstr "Afficher le mot de passe"
+
+msgid "Sign out of this account before removing it."
+msgstr "Déconnectez ce compte avant de le supprimer."
+
+msgid "Standard user"
+msgstr "Utilisateur standard"
+
+msgid "The current password is incorrect."
+msgstr "Le mot de passe actuel est incorrect."
+
+msgid "The operation could not be completed."
+msgstr "L’opération n’a pas pu être terminée."
+
+msgid "The user management service is unavailable."
+msgstr "Le service de gestion des utilisateurs est indisponible."
+
+msgid "Username"
+msgstr "Nom d’utilisateur"
+
+msgid "Users"
+msgstr "Utilisateurs"

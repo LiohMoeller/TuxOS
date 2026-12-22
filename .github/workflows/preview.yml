@@ -18,6 +18,7 @@ on:
       - 'config/**'
       - 'branding/**'
       - 'installer/**'
+      - 'users-kcm/**'
       - 'tests/**'
       - 'ota/**'
       - '.github/workflows/preview.yml'

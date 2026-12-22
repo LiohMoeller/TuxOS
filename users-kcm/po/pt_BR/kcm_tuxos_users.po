@@ -1,0 +1,97 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Users\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Account type"
+msgstr "Tipo de conta"
+
+msgid "Add user"
+msgstr "Adicionar usuário"
+
+msgid "Administrator"
+msgstr "Administrador"
+
+msgid "Authorization was denied."
+msgstr "A autorização foi negada."
+
+msgid "Change password"
+msgstr "Alterar senha"
+
+msgid "Change picture"
+msgstr "Alterar foto"
+
+msgid "Check the entered information."
+msgstr "Verifique os dados informados."
+
+msgid "Choose a Plasma picture"
+msgstr "Escolher uma imagem do Plasma"
+
+msgid "Choose a stronger password."
+msgstr "Escolha uma senha mais forte."
+
+msgid "Choose a supported image."
+msgstr "Escolha uma imagem compatível."
+
+msgid "Choose image file"
+msgstr "Escolher arquivo de imagem"
+
+msgid "Current password"
+msgstr "Senha atual"
+
+msgid "Full name"
+msgstr "Nome completo"
+
+msgid "Hide password"
+msgstr "Ocultar senha"
+
+msgid "Images"
+msgstr "Imagens"
+
+msgid "New home folders are encrypted with LUKS2."
+msgstr "Novas pastas pessoais são criptografadas com LUKS2."
+
+msgid "New password"
+msgstr "Nova senha"
+
+msgid "Password"
+msgstr "Senha"
+
+msgid "Permanently delete this user and all personal data?"
+msgstr "Excluir permanentemente este usuário e todos os dados pessoais?"
+
+msgid "Refresh"
+msgstr "Atualizar"
+
+msgid "Remove user"
+msgstr "Remover usuário"
+
+msgid "Repeat password"
+msgstr "Repetir senha"
+
+msgid "Show password"
+msgstr "Mostrar senha"
+
+msgid "Sign out of this account before removing it."
+msgstr "Encerre a sessão desta conta antes de removê-la."
+
+msgid "Standard user"
+msgstr "Usuário padrão"
+
+msgid "The current password is incorrect."
+msgstr "A senha atual está incorreta."
+
+msgid "The operation could not be completed."
+msgstr "Não foi possível concluir a operação."
+
+msgid "The user management service is unavailable."
+msgstr "O serviço de gerenciamento de usuários está indisponível."
+
+msgid "Username"
+msgstr "Nome de usuário"
+
+msgid "Users"
+msgstr "Usuários"
