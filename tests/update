@@ -113,7 +113,13 @@ PYTHON
     # Exercise the actual D-Bus/Polkit path as the installed administrator.
     # Never let an authentication agent hide a permission regression.
     test "$(user_session id -u)" != 0
+    user_session id -nG | tr " " "\n" | grep -x sudo
     user_session updatectl --no-ask-password list host
+    user_session updatectl --no-ask-password check host
+    # Background Tuxupdate checks and downloads run in the user manager,
+    # not necessarily an active logind session. Test that context too.
+    user_session systemd-run --user --wait --pipe --collect --unit=qa-updatectl-check \
+        /usr/bin/updatectl --no-ask-password check host
     user_session updatectl --no-ask-password vacuum host
     if runuser -u nobody -- updatectl --no-ask-password vacuum host; then
         echo "Unexpected vacuum authorization for non-administrator"

@@ -15,3 +15,18 @@ The critical chain consistently runs through `systemd-update-done.service`, wait
 The live image already has a read-only library tree and a matching loader cache. Generate it explicitly after assembling the image, record the cache/configuration checksums, and let the live initramfs create an ephemeral marker only if the verity-checked cache and configuration match. The standard service remains intact; its added condition skips the redundant live-only scan. If validation fails, the upstream service runs normally. Installed boot, update and rollback must not inherit the marker and continue using the distribution's original update condition.
 
 Follow-up evidence must show the actual QEMU live boot, the condition and cache check, plus installed boot timing and successful signed update/rollback. The baseline stopped at installer confirmation, so installed timing is not yet available and no installed boot-time optimization is claimed.
+
+## Follow-up: live and installed evidence
+
+[Run 51105011206, vm-evidence](https://github.com/LiohMoeller/TuxOS/actions/runs/51105011206/artifacts/17569288562), same day. The independent Qt/KMS confirmation was rendered and the QEMU mouse-click test completed installation without touching the guard disk.
+
+| Boot | Kernel + userspace | graphical.target (userspace) |
+|---|---:|---:|
+| Optical live | 12.884 s | 8.961 s |
+| USB live | 14.780 s | 9.046 s |
+| Secure optical live | 12.487 s | 8.942 s |
+| Secure USB live | 14.788 s | 8.975 s |
+| USB installer VM live (optical medium) | 12.461 s | 8.878 s |
+| First installed boot (USB target, no Secure Boot) | 27.679 s | 21.879 s |
+
+All five live boots report `QA_LIVE_LDCONFIG_CACHE_READY`; both Secure Boot live boots report `QA_SECURE_BOOT_ACTIVE`. The live measurements improved by roughly 16 seconds. The installed critical chain still contains `ldconfig.service` (12.676 s). Since installed /etc is mutable and carried across OTA and rollback, the presence of a build-time cache alone is not enough to prove that this scan is redundant. The next QA run records whether the installed cache and stock loader configuration match the image before and after ldconfig, and lists configuration filenames, without changing installed boot behavior. This also distinguishes the first boot from update/rollback. No security or necessary service is disabled. The installed-system delay is still under investigation.

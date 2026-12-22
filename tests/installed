@@ -93,6 +93,15 @@ for n in $(seq 1 150); do
         # Collect a per-boot baseline for the installed system without disabling units.
         # The serial log is uploaded by the existing CI evidence job.
         echo QA_BOOT_TIMING_BEGIN
+        printf "Installed cache before ldconfig: "
+        cat /run/tuxos-qa-ldconfig-before || :
+        if (cd / && sha256sum --strict -c /usr/lib/tuxos/live-ldconfig-cache.sha256 >/dev/null 2>&1); then
+            echo "Installed cache after ldconfig: exact"
+        else
+            echo "Installed cache after ldconfig: different"
+        fi
+        # Configuration may contain local additions not listed by the manifest.
+        find /etc/ld.so.conf.d -maxdepth 1 -name "*.conf" -printf "%f\n" | sort
         systemd-analyze time || :
         systemd-analyze critical-chain graphical.target || :
         systemd-analyze blame | head -35 || :

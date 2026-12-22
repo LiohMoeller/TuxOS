@@ -12,3 +12,13 @@ veritysetup open /dev/tuxos-data tuxos-usr /dev/tuxos-tree "$hash" --restart-on-
 mkdir -p /run/tuxos-base
 mount -t squashfs -o ro /dev/mapper/tuxos-usr /run/tuxos-base || panic "Cannot mount system"
 mount -o bind /run/tuxos-base/usr "$rootmnt/usr" || panic "Cannot attach /usr"
+# QA only: establish whether the installed root already contained the exact
+# build-time loader cache before systemd ran ldconfig. Do not bypass the
+# installed service: /etc persists independently across OTA and rollback.
+if [ -f "$rootmnt/etc/systemd/system/qa.service" ]; then
+    if chroot "$rootmnt" /bin/sh -ec 'cd / && sha256sum --strict -c /usr/lib/tuxos/live-ldconfig-cache.sha256 >/dev/null 2>&1'; then
+        echo exact > /run/tuxos-qa-ldconfig-before
+    else
+        echo different > /run/tuxos-qa-ldconfig-before
+    fi
+fi

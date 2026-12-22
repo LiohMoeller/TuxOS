@@ -1,5 +1,5 @@
 // Allow installed administrators (including their systemd user services) to
-// maintain only the signed host image via upstream systemd-sysupdated.
+// check and maintain only the signed host image via upstream systemd-sysupdated.
 // Do not grant general root execution, feature management or other targets.
 polkit.addRule(function(action, subject) {
     if (!subject.isInGroup("sudo") ||
@@ -7,7 +7,12 @@ polkit.addRule(function(action, subject) {
         action.lookup("name") !== "host") {
         return;
     }
-    if (action.id === "org.freedesktop.sysupdate1.vacuum")
+    // List, Describe and CheckNew share the upstream check action.
+    // The update action selects the latest version (explicit versions use
+    // update-to-version below). Both can run from systemd user timers.
+    if (action.id === "org.freedesktop.sysupdate1.check" ||
+        action.id === "org.freedesktop.sysupdate1.update" ||
+        action.id === "org.freedesktop.sysupdate1.vacuum")
         return polkit.Result.YES;
     if (action.id === "org.freedesktop.sysupdate1.update-to-version" &&
         /^[0-9]{14}$/.test(action.lookup("version") || ""))
