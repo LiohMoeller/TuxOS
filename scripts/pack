@@ -127,4 +127,5 @@ done
 gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS
 (cd work/ota && sha256sum --strict -c SHA256SUMS)
 
+python3 -I ota/check-image.py "$iso" work/ota/SHA256SUMS "$VERSION"
 chmod 0644 work/update-key.gpg work/ota/tuxos_* work/ota/SHA256SUMS work/ota/SHA256SUMS.gpg
