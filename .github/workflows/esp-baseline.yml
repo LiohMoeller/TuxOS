@@ -1,0 +1,25 @@
+name: Check first BLS boot pair
+on:
+  push:
+    branches: [boot/esp-ota-bls-v1]
+    paths: ['.github/workflows/esp-baseline.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Identify the exact loaders shipped on the first BLS channel ISO
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xorriso sbsigntool
+          curl -fsSL --retry 3 https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64-bls-v1/TuxOS-20261222010618.iso -o first.iso
+          echo '264873a8a6f7f5494506fcf4eceaf210ae9cbd3fbe82d46cf3958a3786a7b69d  first.iso' | sha256sum -c -
+          xorriso -osirrox on -indev first.iso -extract /shimx64.efi shim.efi -extract /bootx64.efi loader.efi
+          sha256sum shim.efi loader.efi
+          for f in shim.efi loader.efi; do
+            sbverify --list "$f"
+            objdump -s -j .sbat "$f"
+          done
+          objdump -s -j .sbatlevel shim.efi
