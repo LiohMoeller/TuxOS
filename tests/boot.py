@@ -1,7 +1,7 @@
 """Boot an ephemeral VM. All writable guest disks are created here."""
 import pathlib, tempfile, time, subprocess, socket, json, sys, os
 from pathlib import Path
-import secrets, string
+import secrets, string, re
 
 out = Path(os.environ.get("TUXOS_EVIDENCE", "evidence"))
 out.mkdir(parents=True, exist_ok=True)
@@ -187,8 +187,17 @@ with tempfile.TemporaryDirectory() as tmp:
         rendered = subprocess.check_output(
             ["tesseract", str(out/"confirmation.ppm"), "stdout"], text=True,
             stderr=subprocess.DEVNULL).lower()
-        expected_identity = {"usb": "qemu", "sata": "qemu", "nvme": "qemu", "virtio": "virtio"}[disk_bus]
-        if not all(word in rendered for word in (expected_identity, "64.0", "will be erased", "cancel")):
+        # Tesseract consistently reads the uppercase I in VirtIO as a
+        # lowercase l and the hexadecimal vendor ID 0x1af4 as Oxlaf4.
+        # Allow only these OCR confusables, and require the exact device path
+        # and vendor metadata on the same rendered confirmation.
+        expected_path = {"usb": "/dev/sda", "sata": "/dev/sda",
+                         "nvme": "/dev/nvme0n1", "virtio": "/dev/vda"}[disk_bus]
+        expected_identity = (r"\bvirt[il]o\s+[0o]x[1il]af4\b" if disk_bus == "virtio"
+                             else r"\bqemu\b")
+        if (not re.search(expected_identity, rendered)
+                or not all(word in rendered for word in
+                           (expected_path, "64.0 gib", "will be erased", "cancel"))):
             raise RuntimeError("Independent graphical drive confirmation not visible")
         with Image.open(out/"confirmation.ppm") as frame:
             width, height = frame.size
