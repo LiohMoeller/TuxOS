@@ -201,3 +201,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FP: ${{ needs.desktop.outputs.fingerprint }}
         run: bash tools/publish-iso
+
+  publish-ota:
+    needs: [desktop, publish-iso]
+    if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, '[tuxos-ota-release]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: unqualified-ci-media
+          path: release-input/media
+      - uses: actions/download-artifact@v5
+        with:
+          name: signed-ota-test-set
+          path: release-input/ota
+      - name: Install verification tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gpgv gnupg cryptsetup-bin sbsigntool binutils xorriso
+      - name: Verify and promote the same signed build on the existing BLS feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ota/promote.sh release-input/media release-input/ota

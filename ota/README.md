@@ -48,8 +48,8 @@ identity prevents signing and restoration.
 
 ## Normal feed and first public alpha
 
-Regular pull requests and unmarked pushes use disposable QA keys. The official
-main branch can request persistent signing explicitly with `persistent_signing`.
+Regular pull requests use disposable QA keys. The official
+main branch signs with the pinned keys. The `persistent_signing` input requests verification without publication.
 The one-time initial public alpha is requested by `publish_alpha=true` on a
 manual dispatch, or a deliberately approved main commit with the marker
 `[tuxos-alpha-release]`. Such a build uses the pinned persistent keys and
@@ -89,3 +89,24 @@ preserve the existing feed and installed trust identity.
 Anyone authorised to change workflows that can read a repository secret can
 potentially extract the key material. Restrict that access and review workflow
 changes carefully.
+
+## Signed updates on the existing AMD64 channel
+
+Keep `ota-amd64-bls-v1` as the default for compatible installations. A normal
+main push publishes the ISO only. To promote the very same build to the existing
+channel after qualification, include `[tuxos-ota-release]` in the approved merge
+commit on main. Never combine it with the one-time alpha marker.
+
+The follow-up job runs after the desktop tests and successful versioned ISO
+publication. It checks the pinned keys, media, boot files, signed OTA payloads,
+current signed feed and version ordering. It never uses private keys. The five
+new resources are uploaded and verified first. Previous resources stay available.
+The signed manifest only lists the newly offered version. Older signed manifest
+pairs are archived by version, and the original tag, initial ISO and keys stay
+in place. The current ISO has its own versioned release and checksums.
+
+GitHub renames the two metadata assets separately. Clients may need to retry
+during this short interval. Signature verification stays enabled. On a failed
+switch the publisher tries to restore the previous pair by asset ID. If interrupted,
+check the archived and staged pairs against the pinned public key and release
+asset IDs before resuming. Never delete the channel or overwrite a payload.

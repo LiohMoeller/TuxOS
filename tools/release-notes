@@ -20,43 +20,56 @@ def notes(image, tag, commit, run):
     repo = "https://github.com/LiohMoeller/TuxOS"
     url = f"{repo}/releases/download/{tag}"
     sums = "ISO-SHA256SUMS" if feed else "SHA256SUMS"
-    de = ("Der neue Updatekanal startet mit dieser Version. Tuxupdate meldet sich, sobald eine neuere Version bereitsteht."
-          if feed else "Dieses Release enthält das Installationsmedium. Updates über Tuxupdate geben wir separat frei.")
-    en = ("This version starts the new update channel. Tuxupdate will offer an update when a newer version is available."
-          if feed else "This release provides the installation image. Updates through Tuxupdate are published separately.")
+    channel = f"{repo}/releases/tag/ota-amd64-bls-v1"
     return f"""[Deutsch](#deutsch) · [English](#english)
 
 ## Deutsch
 
-Beim Einrichten deines Kontos siehst du direkt am Feld, was noch fehlt. Über die Augensymbole kannst du beide Passworteingaben einzeln prüfen. Verwende mindestens acht Zeichen, davon fünf verschiedene. Wähle ein langes Passwort, das sich schwer erraten lässt.
+### Brauche ich die neue ISO?
 
-Du kannst eine eingehängte externe USB-SSD im Installer aushängen und anschliessend erneut auswählen. Der Installationsstick bleibt geschützt. Im Live-System findest du ausserdem die KDE-Partitionsverwaltung.
+- **Du nutzt TuxOS bereits mit dem neuen Debian-Startverfahren?** Öffne Tuxupdate und wähle «Auf Updates prüfen». Sobald die Version für deinen Kanal freigegeben ist, kannst du sie dort installieren. Deine Dateien bleiben erhalten.
+- **Du möchtest TuxOS zum ersten Mal installieren oder der Installer blieb bei «Weiter» stehen?** Lade die [neue ISO]({url}/{name}) herunter und schreibe sie auf deinen Installationsstick. Ein Systemupdate verändert den Stick nicht.
+- **Du nutzt noch die ältere UKI-Version?** Für den Wechsel ist eine Neuinstallation erforderlich. Sichere deine Dateien vorher auf einem anderen Laufwerk.
 
-TuxOS startet jetzt mit den signierten Bootkomponenten von Debian. Auf Intel- und AMD-PCs mit 64-Bit-UEFI kannst du Secure Boot eingeschaltet lassen, wenn die Firmware dem Debian-Startprogramm vertraut. Du musst dafür keinen TuxOS-Schlüssel registrieren.
+**Bei einer Neuinstallation löscht der Installer das gesamte gewählte Ziellaufwerk.** Prüfe Modell und Grösse vor der Bestätigung.
 
-**Wenn du von einer bisherigen Version mit UKI wechselst, musst du TuxOS neu installieren.** Sichere vorher deine Daten. Der Installer löscht das gesamte ausgewählte Laufwerk.
+### Was hat sich geändert?
 
-Bei künftigen Updates bleibt die bisherige Systemversion als Rückweg erhalten. Tuxupdate bereitet die neue Version im zweiten Systembereich vor. Nach drei unbestätigten Startversuchen wählt TuxOS beim nächsten Start wieder die vorherige Version. Deine persönlichen Dateien bleiben bei regulären Updates erhalten. {de}
+**Konto einrichten.** Wenn «Weiter» grau bleibt, zeigt der Installer direkt am betroffenen Feld, was fehlt. Grossbuchstaben im Benutzer- und Computernamen werden automatisch in Kleinbuchstaben umgewandelt. Deinen vollständigen Namen kannst du wie gewohnt schreiben.
 
-Secure Boot prüft den Bootloader und den Linux-Kernel. Das separate Startabbild (Initramfs) und die Startparameter sind von dieser Prüfung ausgenommen. Prüfe deshalb das ISO vor der Installation und schütze das Laufwerk vor fremdem Zugriff.
+**Passwort prüfen.** Über das Auge neben jedem Passwortfeld kannst du die Eingabe einzeln ein- und ausblenden. Das Passwort muss mindestens acht Zeichen lang sein und mindestens fünf verschiedene Zeichen enthalten. Leicht erratbare Passwörter werden abgelehnt. Der Installer zeigt an, ob beide Eingaben übereinstimmen. Ein fehlendes Wörterbuch konnte bisher auch gültige Passwörter blockieren. Das Wörterbuch wird jetzt beim Bau der ISO geprüft.
 
-[ISO herunterladen]({url}/{name}) · [Prüfsummen]({url}/{sums}) · [Sicherheit]({repo}/blob/{commit}/docs/security.md)
+**Auf einer externen SSD installieren.** Ist die USB-SSD eingehängt, schliesse offene Dateien und wähle «Laufwerk aushängen». Lass die SSD angeschlossen und wähle sie nach der Aktualisierung erneut als Ziel aus. Der Installer schützt den Stick, von dem du gestartet hast. Im Live-System findest du auch die KDE-Partitionsverwaltung.
+
+Die Hinweise im Installer sind in allen acht Sprachen verfügbar. Bei einem Systemupdate bleibt die vorherige Version als Rückweg erhalten. Nach drei unbestätigten Startversuchen wählt TuxOS beim nächsten Start wieder die vorherige Version.
+
+Secure Boot prüft den Bootloader und den Linux-Kernel. Das separate Startabbild und die Startparameter sind von dieser Prüfung ausgenommen. Prüfe die ISO vor der Installation.
+
+[ISO herunterladen]({url}/{name}) · [Prüfsummen]({url}/{sums}) · [Updatekanal]({channel}) · [Sicherheit]({repo}/blob/{commit}/docs/security.md)
 
 ## English
 
-Account setup now explains each problem next to the relevant field. Use the eye buttons to check each password entry independently. Choose a long, hard-to-guess password with at least eight characters, including five distinct characters.
+### Do I need the new ISO?
 
-You can unmount a mounted external USB SSD in the installer and then select it again. The installer USB stick stays protected. KDE Partition Manager is also available in the live session.
+- **Already using TuxOS with the new Debian boot method?** Open Tuxupdate and check for updates. Once this version is available on your channel, you can install it there. Your files are preserved.
+- **Installing for the first time, or stuck on a disabled Next button?** Download the [new ISO]({url}/{name}) and write it to your installer USB stick. System updates leave that stick unchanged.
+- **Still running an older UKI version?** Switching requires a fresh installation. Back up your files to a separate drive first.
 
-TuxOS now starts with Debian’s signed boot components. On 64-bit Intel and AMD PCs with UEFI, you can leave Secure Boot enabled if your firmware trusts Debian’s shim. You don’t need to enrol a TuxOS key.
+**A fresh installation erases the entire target drive.** Check the model and capacity before confirming.
 
-**Moving from an earlier UKI-based version requires a fresh installation.** Back up your files first. The installer erases the entire drive you select.
+### What changed?
 
-For future updates, Tuxupdate prepares the new system in a second slot and keeps the previous version available. After three unconfirmed boot attempts, TuxOS selects the previous version on the next boot. Regular updates preserve your personal files. {en}
+**Account setup.** If Next stays disabled, the installer explains the problem next to the field. It converts uppercase letters in your username and computer name to lowercase. You can still enter your full name with its usual spelling.
 
-Secure Boot checks the bootloader and Linux kernel. It does not cover the separate initial filesystem (initramfs) or boot parameters. Verify the ISO before installation and protect the drive from unauthorised access.
+**Password checks.** Use the eye button beside either field to show or hide that entry. Choose at least eight characters, including five distinct characters. Easily guessed passwords are rejected. The installer tells you whether the two entries match. A missing dictionary could previously block valid passwords. The build now checks that the dictionary works.
 
-[Download ISO]({url}/{name}) · [Checksums]({url}/{sums}) · [Build log]({repo}/actions/runs/{run})
+**External SSDs.** If the USB SSD is mounted, close open files and select Unmount drive. Keep the SSD connected, then select it again after the list refreshes. The installer protects the USB stick you booted from. KDE Partition Manager is also available in the live session.
+
+Installer feedback is available in all eight languages. System updates keep the previous version available for rollback. After three unconfirmed boot attempts, TuxOS selects the previous version on the next boot.
+
+Secure Boot checks the bootloader and Linux kernel. The separate initial filesystem and boot parameters are outside that check. Verify the ISO before installation.
+
+[Download ISO]({url}/{name}) · [Checksums]({url}/{sums}) · [Update channel]({channel}) · [Build log]({repo}/actions/runs/{run})
 
 **SHA-256 · {name}**
 

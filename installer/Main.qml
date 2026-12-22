@@ -60,10 +60,10 @@ K.ApplicationWindow {
     property bool unmounting: false
     property int diskNotice: -1
     readonly property bool diskReady: !!chosen && chosen.available === true && !unmounting
-    readonly property var problems: bridge.accountErrors(request)
+    readonly property var problems: bridge ? bridge.accountErrors(request) : ({})
     readonly property var messages: ({user:63, reserved:64, name:65, host:66, long:67,
         required:73, distinct:74, short:76, control:77})
-    readonly property bool validForm: bridge.valid(request)
+    readonly property bool validForm: !!bridge && bridge.valid(request)
     readonly property bool accountReady: diskReady && validForm && quality.value > 0
                                          && pass.text === repeatPass.text
     function fieldHint(field, reason) {
@@ -506,7 +506,7 @@ K.ApplicationWindow {
                     Layout.fillWidth: true
                     Accessible.name: words[82]
                     to: 100
-                    value: problems.password ? 0 : bridge.strength(pass.text)
+                    value: !bridge || problems.password ? 0 : bridge.strength(pass.text)
                 }
                 Hint {
                     objectName: "passwordHint"
