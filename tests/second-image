@@ -7,8 +7,35 @@ dir=work/next
 mkdir -p "$dir"
 sed -i "s/$VERSION/$v2/g" "$root/usr/lib/os-release"
 payload="$dir/tuxos_$v2.usr.raw"
+# A genuinely different Debian-signed predecessor for the isolated migration
+# test only. Do not install packages or modify the release image.
+mkdir -p work/old-debs/lists/partial work/old-debs/root
+(
+    cd work/old-debs
+    echo 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian trixie main' >test.list
+    opts=(-o "Dir::Etc::sourcelist=$PWD/test.list" -o Dir::Etc::sourceparts=- -o "Dir::State::lists=$PWD/lists")
+    apt-get "${opts[@]}" update
+    apt-get "${opts[@]}" download systemd-boot-efi-amd64-signed
+    dpkg-deb -x ./*.deb root
+)
+install -m644 work/old-debs/root/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed "$dir/previous.efi"
+sbverify --list "$dir/previous.efi"
+if cmp -s "$dir/previous.efi" "$efi/grubx64.efi"; then exit 1; fi
+python3 -I scripts/efi-metadata.py "$efi/BOOTX64.EFI" "$dir/previous.efi" >work/previous.json
+cp "$efi/pairs.json" work/production-pairs.json
+python3 -I - "$efi/pairs.json" <<'PY'
+import json,sys
+from pathlib import Path
+path = Path(sys.argv[1])
+data = json.loads(path.read_text())
+old = json.loads(Path("work/previous.json").read_text())
+if old not in data["previous"]:
+    data["previous"].append(old)
+path.write_text(json.dumps(data))
+PY
 verity="$dir/tuxos_$v2.verity.raw"
 pack_system "$payload"
+mv work/production-pairs.json "$efi/pairs.json"
 veritysetup format "$payload" "$verity" --root-hash-file=work/next-hash
 digest=$(cat work/next-hash)
 veritysetup verify "$payload" "$verity" "$digest"

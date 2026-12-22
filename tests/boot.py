@@ -211,7 +211,7 @@ with tempfile.TemporaryDirectory() as tmp:
         stream=sock.makefile("rwb",buffering=0)
         assert "QMP" in json.loads(stream.readline())
         qmp("qmp_capabilities")
-        results = ["STAGED", "UPDATED", "ROLLED_BACK"]
+        results = ["STAGED", "EFI_STAGED", "UPDATED", "ROLLED_BACK"]
         if secure_boot:
             results.append("AUTO_FALLBACK")
         for attempt, result in enumerate(results, 1):
@@ -236,7 +236,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 check_guard(result)
             if attempt == 1:
                 wait_for("LOCKED",110)
-        for marker in ("REJECTED","TUXUPDATE_NAVIGATION","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","UPDATED","ROLLED_BACK"):
+        for marker in ("REJECTED","TUXUPDATE_NAVIGATION","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","EFI_MIGRATED","UPDATED","ROLLED_BACK"):
             if "QA_"+marker not in serial.read_text(errors="replace"):
                 raise RuntimeError("Missing evidence for "+marker)
         for line in serial.read_text(errors="replace").splitlines():
