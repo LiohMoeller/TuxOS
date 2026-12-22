@@ -3,6 +3,23 @@ case "${1:-}" in prereqs) exit 0;; esac
 . /scripts/functions
 base=/run/live/rootfs/filesystem.squashfs
 grep -q "^/dev/mapper/.* $base " /proc/mounts || grep -q "^/dev/dm-.* $base " /proc/mounts || panic "No verified TuxOS base"
+# Hide the whole live USB disk from desktop storage actions, including sibling
+# partitions. /run is carried into the live system but never copied to the target.
+source_id=$(awk '$5 == "/run/live/medium" {print $3; exit}' /proc/self/mountinfo)
+source_path=$(readlink -f "/sys/dev/block/$source_id")
+if [ -f "$source_path/partition" ]; then source_path=${source_path%/*}; fi
+source_name=${source_path##*/}
+case "$source_name" in
+    sd[a-z]*|nvme[0-9]*|mmcblk[0-9]*|vd[a-z]*)
+        case "$source_name" in *[!a-z0-9]*) panic "Invalid live device";; esac
+        mkdir -p /run/udev/rules.d
+        touch "/run/tuxos-medium-$source_name"
+        cat >/run/udev/rules.d/99-tuxos-live-medium.rules <<RULE
+SUBSYSTEM=="block", KERNEL=="$source_name", ENV{UDISKS_IGNORE}="1"
+SUBSYSTEM=="block", KERNELS=="$source_name", ENV{UDISKS_IGNORE}="1"
+RULE
+        ;;
+esac
 mkdir -p "$rootmnt/opt"
 cp -a /tuxos-installer "$rootmnt/opt/installer" || panic "Installer missing"
 if grep -qx QEMU /sys/class/dmi/id/sys_vendor && grep -qx TUXOS-CI /sys/class/dmi/id/product_name; then touch "$rootmnt/opt/installer/ci"; fi

@@ -92,6 +92,18 @@ class MountedUSB(TestCase):
             helper.unmount_usb(self.layout, self.identity)
         self.assertFalse(list(helper.disks(self.layout))[0]["available"])
 
+    def test_live_usb_and_sibling_cannot_be_unmounted_even_by_id(self):
+        self.disk["children"].append(dict(type="part", path="/dev/sdb2",
+            mountpoints=["/media/live/Extras"], **{"maj:min": "8:18"}))
+        for self.busy in ("8:16", "8:17", "8:18", "8:17 8:16"):
+            with self.subTest(source=self.busy):
+                self.assertEqual(list(helper.disks(self.layout)), [])
+                with self.assertRaises(ValueError):
+                    helper.unmount_usb(self.layout, self.identity)
+                with self.assertRaises(ValueError):
+                    helper.selected_disk(self.layout, self.identity)
+        self.command.assert_not_called()
+
     def test_multiple_partitions_and_replacement(self):
         self.disk["children"].append(dict(type="part", path="/dev/sdb2",
             mountpoints=["/run/media/live/Data"], **{"maj:min": "8:18"}))

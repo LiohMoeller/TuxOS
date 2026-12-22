@@ -34,6 +34,10 @@ def disks(layout, allowed_mounts=(), raw=False):
     if not busy:
         raise ValueError("medium")
     for d in lsblk():
+        # Reject the source disk and every sibling partition before considering
+        # either a display-only entry or an unmount request.
+        if any(node["maj:min"] in busy for node in [d, *(d.get("children") or [])]):
+            continue
         if eligible(d,minimum(layout),busy,allowed_mounts):
             yield dict(d, id=identity(d)) if raw else inventory_entry(d, identity(d))
         elif not raw:
