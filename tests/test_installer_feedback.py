@@ -1,6 +1,7 @@
 """Form rules and the boundary between a visible drive and an installable target."""
 import copy
 import subprocess
+import tempfile
 from pathlib import Path
 from unittest import TestCase, mock
 
@@ -123,3 +124,24 @@ class MountedUSB(TestCase):
         with self.assertRaisesRegex(ValueError, "disk changed"):
             helper.unmount_usb(self.layout, "drive-one")
         self.command.assert_called_once()
+
+class LiveSession(TestCase):
+    def test_live_overlay_protects_whole_disk_for_partition_or_whole_media(self):
+        source = Path("live/session").read_text()
+        script = source[source.index("source_id="):source.index('mkdir -p "$rootmnt/opt"')]
+        for dev, disk in [("sdb/sdb1", "sdb"), ("sdc", "sdc"), ("nvme0n1/nvme0n1p1", "nvme0n1")]:
+            with self.subTest(dev=dev), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                path = root/dev
+                path.mkdir(parents=True)
+                if "/" in dev:
+                    (path/"partition").touch()
+                (root/"8:1").symlink_to(path)
+                (root/"mountinfo").write_text("23 44 8:1 / /run/live/medium ro - iso9660 /dev/usb ro\n")
+                local = script.replace("/sys/dev/block/", tmp+"/").replace("/proc/self/mountinfo",
+                    tmp+"/mountinfo").replace("/run/tuxos-medium-", tmp+"/tuxos-medium-")
+                subprocess.run(["sh", "-ec", local], env={"rootmnt": tmp}, check=True)
+                self.assertTrue((root/("tuxos-medium-"+disk)).exists())
+                rules = (root/"etc/udev/rules.d/99-tuxos-live-medium.rules").read_text()
+                for match in ("KERNEL", "KERNELS"):
+                    self.assertIn(f'{match}=="{disk}", ENV{{UDISKS_IGNORE}}="1"', rules)

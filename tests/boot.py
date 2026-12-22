@@ -136,6 +136,8 @@ with tempfile.TemporaryDirectory() as tmp:
         if secure_boot and "QA_SECURE_BOOT_ACTIVE" not in serial.read_text(errors="replace"):
             raise RuntimeError("Secure Boot validation not active in the live guest")
         if clean_smoke:
+            if usb_smoke and "QA_LIVE_MEDIUM_PROTECTED" not in serial.read_text(errors="replace"):
+                raise RuntimeError("Live USB missing desktop protection")
             assert "QA_WIZARD" not in serial.read_text(errors="replace")
             print("Clean public ISO reached the Plasma live desktop via", "USB" if usb_smoke else "optical media")
             sys.exit(0)

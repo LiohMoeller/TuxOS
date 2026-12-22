@@ -119,7 +119,8 @@ def launch():
     locale=QLocale.system().name()
     initial=next((i for i,key in enumerate(("de","en","fr","it","es","nl","pt","ja")) if locale.startswith(key)),1)
     local=Path("/etc/localtime").resolve().as_posix().split("/zoneinfo/")[-1]
-    props=dict(bridge=controller, languages=LANGUAGES, regions=list(REGIONS), keyboards=LAYOUTS,
+    password_icons = all(not QIcon.fromTheme(icon).pixmap(22, 22).isNull() for icon in ("password-show-on", "password-show-off"))
+    props=dict(bridge=controller, passwordIcons=password_icons, languages=LANGUAGES, regions=list(REGIONS), keyboards=LAYOUTS,
         mapping=list(REGIONS.values()),times=zones, initialLanguage=initial,initialRegion=locale,
         initialZone=local if local in zones else "UTC",catalog=[x.split("|") for x in (HERE/"strings").read_text().splitlines()])
     if len(props["catalog"]) != len(LANGUAGES) or any(len(row) != CATALOG_COLUMNS or not all(row) for row in props["catalog"]):

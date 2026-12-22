@@ -5,16 +5,21 @@ base=/run/live/rootfs/filesystem.squashfs
 grep -q "^/dev/mapper/.* $base " /proc/mounts || grep -q "^/dev/dm-.* $base " /proc/mounts || panic "No verified TuxOS base"
 # Hide the whole live USB disk from desktop storage actions, including sibling
 # partitions. /run is carried into the live system but never copied to the target.
-source_id=$(awk '$5 == "/run/live/medium" {print $3; exit}' /proc/self/mountinfo)
+source_id=
+while read -r mid parent dev root path rest; do
+    case "$path" in
+        */live/medium) source_id=$dev; break;;
+    esac
+done </proc/self/mountinfo
 source_path=$(readlink -f "/sys/dev/block/$source_id")
 if [ -f "$source_path/partition" ]; then source_path=${source_path%/*}; fi
 source_name=${source_path##*/}
 case "$source_name" in
     sd[a-z]*|nvme[0-9]*|mmcblk[0-9]*|vd[a-z]*)
         case "$source_name" in *[!a-z0-9]*) panic "Invalid live device";; esac
-        mkdir -p /run/udev/rules.d
+        mkdir -p "$rootmnt/etc/udev/rules.d"
         touch "/run/tuxos-medium-$source_name"
-        cat >/run/udev/rules.d/99-tuxos-live-medium.rules <<RULE
+        cat >"$rootmnt/etc/udev/rules.d/99-tuxos-live-medium.rules" <<RULE
 SUBSYSTEM=="block", KERNEL=="$source_name", ENV{UDISKS_IGNORE}="1"
 SUBSYSTEM=="block", KERNELS=="$source_name", ENV{UDISKS_IGNORE}="1"
 RULE

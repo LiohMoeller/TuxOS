@@ -178,9 +178,9 @@ K.ApplicationWindow {
     }
     component Eye: C.ToolButton {
         checkable: true
-        icon.name: checked ? "visibility-off" : "visibility"
+        icon.name: checked ? "password-show-off" : "password-show-on"
         text: checked ? win.words[62] : win.words[61]
-        display: C.AbstractButton.IconOnly
+        display: passwordIcons ? C.AbstractButton.IconOnly : C.AbstractButton.TextOnly
         Accessible.name: text
         C.ToolTip.visible: hovered || activeFocus
         C.ToolTip.text: text

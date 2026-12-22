@@ -28,6 +28,10 @@ def notes(image, tag, commit, run):
 
 ## Deutsch
 
+Beim Einrichten deines Kontos siehst du direkt am Feld, was noch fehlt. Über die Augensymbole kannst du beide Passworteingaben einzeln prüfen. Verwende mindestens acht Zeichen, davon fünf verschiedene. Wähle ein langes Passwort, das sich schwer erraten lässt.
+
+Du kannst eine eingehängte externe USB-SSD im Installer aushängen und anschliessend erneut auswählen. Der Installationsstick bleibt geschützt. Im Live-System findest du ausserdem die KDE-Partitionsverwaltung.
+
 TuxOS startet jetzt mit den signierten Bootkomponenten von Debian. Auf Intel- und AMD-PCs mit 64-Bit-UEFI kannst du Secure Boot eingeschaltet lassen, wenn die Firmware dem Debian-Startprogramm vertraut. Du musst dafür keinen TuxOS-Schlüssel registrieren.
 
 **Wenn du von einer bisherigen Version mit UKI wechselst, musst du TuxOS neu installieren.** Sichere vorher deine Daten. Der Installer löscht das gesamte ausgewählte Laufwerk.
@@ -39,6 +43,10 @@ Secure Boot prüft den Bootloader und den Linux-Kernel. Das separate Startabbild
 [ISO herunterladen]({url}/{name}) · [Prüfsummen]({url}/{sums}) · [Sicherheit]({repo}/blob/{commit}/docs/security.md)
 
 ## English
+
+Account setup now explains each problem next to the relevant field. Use the eye buttons to check each password entry independently. Choose a long, hard-to-guess password with at least eight characters, including five distinct characters.
+
+You can unmount a mounted external USB SSD in the installer and then select it again. The installer USB stick stays protected. KDE Partition Manager is also available in the live session.
 
 TuxOS now starts with Debian’s signed boot components. On 64-bit Intel and AMD PCs with UEFI, you can leave Secure Boot enabled if your firmware trusts Debian’s shim. You don’t need to enrol a TuxOS key.
 

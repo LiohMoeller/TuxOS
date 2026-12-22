@@ -20,7 +20,8 @@ const polkit = {
     }
 };
 """ + Path("installer/10-tuxos.rules").read_text() + """
-const check = name => rule({id:"org.freedesktop.udisks2.filesystem-unmount-others",
+for (const operation of ["filesystem-mount","filesystem-unmount-others","eject-media","power-off-drive"]) {
+const check = name => rule({id:"org.freedesktop.udisks2."+operation,
     lookup: key => key==="device" ? "/dev/"+name : ""}, {user:"live"});
 for (const [drive,part,other] of [["sda","sda2","sdaa"],["vda","vda1","vdb"],
                                   ["nvme0n1","nvme0n1p10","nvme0n10"],["mmcblk0","mmcblk0p2","mmcblk1"]]) {
@@ -35,6 +36,7 @@ for (const [drive,part,other] of [["sda","sda2","sdaa"],["vda","vda1","vdb"],
     assert.equal(check(other),undefined);
     reserved=null;
     assert.equal(check(part),undefined);
+}
 }
 """
         subprocess.run(["node","-e",script],check=True)
