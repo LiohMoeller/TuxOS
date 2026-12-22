@@ -83,6 +83,10 @@ class Console(TestCase):
     def test_no_virtio_model_uses_real_device_identity(self):
         self.assertIn("VirtIO vda", vt.presentation({"path":"/dev/vda", "size":64*2**30},1)["target"])
 
+    def test_virtio_vendor_id_is_preserved_with_transport(self):
+        self.assertIn("VirtIO 0x1af4", vt.presentation(
+            {"path":"/dev/vda", "size":64*2**30, "vendor":"0x1af4"}, 1)["target"])
+
     def test_success_checks_independent_foreground_console(self):
         from types import SimpleNamespace
         with mock.patch.object(vt.subprocess,"run",return_value=SimpleNamespace(returncode=42)), \

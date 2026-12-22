@@ -37,9 +37,13 @@ def presentation(target, language):
     model = "".join(c if " " <= c <= "~" else "?" for c in model)[:60].strip()
     # VirtIO and some other block devices expose no manufacturer/model.
     # Show the actual device identity rather than inventing a model name.
-    if not model:
-        name = Path(target["path"]).name
-        model = ("VirtIO " if name.startswith("vd") else "") + name
+    name = Path(target["path"]).name
+    if name.startswith("vd"):
+        # lsblk may report a PCI vendor ID rather than a manufacturer/model.
+        # Keep the actual raw metadata and identify the VirtIO block device.
+        model = "VirtIO " + (model or name)
+    elif not model:
+        model = name
     label = f"{target['path']}  {target['size']/2**30:.1f} GiB  {model}"
     if target.get("tran") == "usb":
         label = words[59] + "  " + label

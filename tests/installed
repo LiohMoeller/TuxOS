@@ -5,6 +5,14 @@ test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
 test ! -e /run/live/medium/version
 test ! -e /run/tuxos-live-ldconfig-ready
 test ! -d /opt/installer
+test ! -e /etc/tuxos-ldconfig-initial
+if [ ! -f /var/lib/tuxos/first-version ]; then
+    journalctl -b -u ldconfig.service --no-pager -o cat | grep -Fx TUXOS_LDCONFIG_INITIAL_CACHE_REUSED
+else
+    if journalctl -b -u ldconfig.service --no-pager -o cat | grep -Fxq TUXOS_LDCONFIG_INITIAL_CACHE_REUSED; then
+        exit 1
+    fi
+fi
 # Read sequentially, skipping the four efivarfs attribute bytes.
 efi_byte() {
     cat "/sys/firmware/efi/efivars/$1" | od -An -tu1 -j4 -N1 | tr -d ' '

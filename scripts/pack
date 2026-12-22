@@ -49,13 +49,14 @@ if current == previous[0]:
 PY
 # Cache already belongs to this exact immutable library tree. Rebuild it
 # after all packages/files have been installed and record its configuration.
-# Only the verified live session may skip the redundant cold-media scan.
+# Live and a positively verified first install may skip the redundant scan.
 chroot "$root" /sbin/ldconfig
 (
     cd "$root"
     test -s etc/ld.so.cache
     sha256sum etc/ld.so.cache etc/ld.so.conf etc/ld.so.conf.d/*.conf >usr/lib/tuxos/live-ldconfig-cache.sha256
 )
+install -Dm644 config/ldconfig-initial.py "$root/usr/lib/tuxos/ldconfig-initial.py"
 install -Dm644 config/ldconfig-live.conf "$root/usr/lib/systemd/system/ldconfig.service.d/60-tuxos-live-cache.conf"
 # The same signed compressed filesystem goes on the ISO, installed disk and OTA.
 # XZ with an x86 filter reduces media size without removing packages, firmware
