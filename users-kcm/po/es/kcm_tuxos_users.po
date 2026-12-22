@@ -95,3 +95,6 @@ msgstr "Nombre de usuario"
 
 msgid "Users"
 msgstr "Usuarios"
+
+msgid "Picture saved, but the login screen could not be updated."
+msgstr "Se guardó la imagen, pero no se pudo actualizar la pantalla de inicio de sesión."

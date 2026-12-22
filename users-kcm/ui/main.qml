@@ -11,6 +11,7 @@ KCM.SimpleKCM {
     implicitWidth: 760
     implicitHeight: 560
     property int selected: 0
+    readonly property bool currentAdmin: kcm.users.some(function(u) { return u.own && u.administrator })
     readonly property var account: kcm.users.length && selected < kcm.users.length ? kcm.users[selected] : null
     function tr(message) { return i18nd("kcm_tuxos_users", message) }
     function errorText(code) {
@@ -20,6 +21,7 @@ KCM.SimpleKCM {
         case "denied": return tr("Authorization was denied.")
         case "active": return tr("Sign out of this account before removing it.")
         case "image": return tr("Choose a supported image.")
+        case "avatarSync": return tr("Picture saved, but the login screen could not be updated.")
         case "invalid": return tr("Check the entered information.")
         case "connection": return tr("The user management service is unavailable.")
         default: return tr("The operation could not be completed.")
@@ -156,7 +158,7 @@ KCM.SimpleKCM {
                     QQC.Button {
                         text: root.tr("Remove user")
                         icon.name: "edit-delete"
-                        enabled: !kcm.busy && !!root.account && !root.account.own && root.account.inactive
+                        enabled: !kcm.busy && !!root.account && root.currentAdmin && !root.account.own && root.account.inactive
                         onClicked: { deleteDialog.targetName=root.account.name; deleteDialog.open() }
                     }
                 }

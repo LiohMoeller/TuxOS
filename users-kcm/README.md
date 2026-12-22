@@ -19,7 +19,7 @@ KDE Kiosk restriction through a vendor XDG config directory under immutable
   Avatar blobs are public by design; the rest of the home stays encrypted.
 - Scope: homed accounts only; no automatic login, migration of classic accounts,
   or fingerprint management. Changing roles after creation is not implemented.
-  The greeter's use of the homed avatar cache must be verified in the guest.
+  AccountsService is synchronized via its existing policy-controlled D-Bus API when available; failure is surfaced without losing the homed avatar. The greeter must be verified in the guest.
 
 The build adds no developer libraries to the OS image. The replacement is
 release-gated on compiling and loading in Sid, the kiosk restriction, and

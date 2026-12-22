@@ -4,6 +4,7 @@
 #include <QFutureWatcher>
 #include <QtConcurrentRun>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
@@ -154,17 +155,20 @@ QString remove(const QString &name) {
     if (!validName(name)) return QStringLiteral("invalid");
     const auto homes=list();
     if (!homes.error.isEmpty()) return homes.error;
-    bool permitted=false, targetAdmin=false;
+    bool permitted=false, targetAdmin=false, currentAdmin=false;
     int administrators=0;
     for (auto entry:homes.users) {
         const auto u=entry.toMap();
-        if (u.value(QStringLiteral("administrator")).toBool()) ++administrators;
+        if (u.value(QStringLiteral("administrator")).toBool()) {
+            ++administrators;
+            if (u.value(QStringLiteral("own")).toBool()) currentAdmin=true;
+        }
         if (u.value(QStringLiteral("name")).toString()==name) {
             targetAdmin=u.value(QStringLiteral("administrator")).toBool();
             permitted=!u.value(QStringLiteral("own")).toBool() && u.value(QStringLiteral("inactive")).toBool();
         }
     }
-    if (targetAdmin && administrators<=1) return QStringLiteral("denied");
+    if (!currentAdmin || (targetAdmin && administrators<=1)) return QStringLiteral("denied");
     if (!permitted) return QStringLiteral("active");
     auto b=bus(); auto m=request(b.get(),"RemoveHome",true);
     return !m || sd_bus_message_append(m.get(),"s",name.toUtf8().constData())<0 ?
@@ -213,7 +217,31 @@ QString setAvatar(const QString &name,const QUrl &url,const QString &password) {
     proc.write(input); proc.closeWriteChannel();
     explicit_bzero(input.data(),input.size());
     if (!proc.waitForFinished(180000)) {proc.kill();proc.waitForFinished();return QStringLiteral("operation");}
-    return proc.exitStatus()==QProcess::NormalExit && proc.exitCode()==0 ? QString():QStringLiteral("operation");
+    if (proc.exitStatus()!=QProcess::NormalExit || proc.exitCode()!=0) return QStringLiteral("operation");
+    // The portable homed blob remains the source of truth. Plasma Login
+    // Manager may use AccountsService's public avatar cache instead.
+    const auto avatarPath=QStringLiteral("/var/cache/systemd/home/")+name+QStringLiteral("/avatar");
+    if (!QFileInfo::exists(avatarPath)) return QStringLiteral("avatarSync");
+    sd_bus_message *findRaw=nullptr;
+    if (sd_bus_message_new_method_call(b.get(),&findRaw,"org.freedesktop.Accounts","/org/freedesktop/Accounts",
+                                       "org.freedesktop.Accounts","FindUserByName")<0)
+        return QStringLiteral("avatarSync");
+    Message find(findRaw,sd_bus_message_unref);
+    if (sd_bus_message_append(find.get(),"s",name.toUtf8().constData())<0) return QStringLiteral("avatarSync");
+    sd_bus_message *userRaw=nullptr;
+    if (!call(b.get(),find.get(),&userRaw).isEmpty()) return QStringLiteral("avatarSync");
+    Message user(userRaw,sd_bus_message_unref);
+    const char *userPath=nullptr;
+    if (sd_bus_message_read(user.get(),"o",&userPath)<0) return QStringLiteral("avatarSync");
+    sd_bus_message *setRaw=nullptr;
+    if (sd_bus_message_new_method_call(b.get(),&setRaw,"org.freedesktop.Accounts",userPath,
+                                       "org.freedesktop.Accounts.User","SetIconFile")<0)
+        return QStringLiteral("avatarSync");
+    Message set(setRaw,sd_bus_message_unref);
+    if (sd_bus_message_set_allow_interactive_authorization(set.get(),true)<0 ||
+        sd_bus_message_append(set.get(),"s",avatarPath.toUtf8().constData())<0 ||
+        !call(b.get(),set.get()).isEmpty()) return QStringLiteral("avatarSync");
+    return {};
 }
 }
 
@@ -227,7 +255,7 @@ public:
     Users(QObject *parent,const KPluginMetaData &data):KQuickConfigModule(parent,data) {
         setButtons({});
         connect(&watcher,&QFutureWatcher<Result>::finished,this,[this] {
-            auto result=watcher.result(); m_error=result.error; if(m_error.isEmpty())m_users=result.users;
+            auto result=watcher.result(); m_error=result.error; if(m_error.isEmpty()||m_error==QStringLiteral("avatarSync"))m_users=result.users;
             m_busy=false; Q_EMIT changed();
         });
         refresh();
@@ -238,8 +266,9 @@ public:
     QVariantList avatars() const {
         QVariantList result;
         for (auto dir : {QStringLiteral("/usr/share/plasma/avatars"),QStringLiteral("/usr/share/pixmaps/faces"),QStringLiteral("/usr/share/sddm/faces")}) {
-            for (auto file:QDir(dir).entryInfoList({QStringLiteral("*.png"),QStringLiteral("*.jpg"),QStringLiteral("*.jpeg"),QStringLiteral("*.webp")},QDir::Files|QDir::Readable))
-                result.append(QUrl::fromLocalFile(file.absoluteFilePath()));
+            QDirIterator it(dir,{QStringLiteral("*.png"),QStringLiteral("*.jpg"),QStringLiteral("*.jpeg"),QStringLiteral("*.webp")},
+                           QDir::Files|QDir::Readable,QDirIterator::Subdirectories);
+            while (it.hasNext()) result.append(QUrl::fromLocalFile(it.next()));
         }
         return result;
     }
@@ -257,7 +286,12 @@ private:
         watcher.setFuture(QtConcurrent::run(std::move(fn)));
     }
     void change(std::function<QString()> fn) {
-        start([fn=std::move(fn)] {auto error=fn(); return error.isEmpty()?list():Result{error,{}};});
+        start([fn=std::move(fn)] {
+            auto error=fn();
+            if (error.isEmpty()) return list();
+            if (error==QStringLiteral("avatarSync")) { auto result=list(); if(result.error.isEmpty())result.error=error; return result; }
+            return Result{error,{}};
+        });
     }
     QFutureWatcher<Result> watcher;
     QVariantList m_users;
