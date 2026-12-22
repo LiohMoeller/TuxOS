@@ -24,6 +24,9 @@ with tempfile.TemporaryDirectory() as tmp:
     if disk_bus == "usb":
         # Two equally large writable candidates. The guest must explicitly pick
         # the USB disk and never write to the internal disk, even temporarily.
+        # Pre-existing filesystem on the disposable USB target for the live user's UDisks test.
+        subprocess.run(["mkfs.ext4", "-q", "-F", "-L", "TUXOSUSB", "-b", "4096",
+                        str(disk), "16384"], check=True)
         guard = Path(tmp, "internal.raw")
         with guard.open("xb") as f:
             f.truncate(disk.stat().st_size)
@@ -159,6 +162,11 @@ with tempfile.TemporaryDirectory() as tmp:
             wait_for(marker)
             qmp("screendump",filename=str((out/f"{frame}.ppm").absolute()))
         password="".join(secrets.choice(string.ascii_lowercase+string.digits) for _ in range(24))
+        if disk_bus == "usb":
+            # Exercise the lower limit through installation, LUKS login and rollback.
+            rng = secrets.SystemRandom()
+            password = "".join(c for pair in zip(rng.sample(string.ascii_lowercase, 4),
+                                                  rng.sample(string.digits, 4)) for c in pair)
         for key in password: press(key)
         press("f7")
         wait_for("CONFIRM")

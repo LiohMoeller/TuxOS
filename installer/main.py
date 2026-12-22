@@ -2,7 +2,7 @@ import sys, os, json, subprocess, zoneinfo
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from model import CATALOG_COLUMNS, LANGUAGES, REGIONS, LAYOUTS, validate
+from model import CATALOG_COLUMNS, LANGUAGES, REGIONS, LAYOUTS, validate, account_errors
 from PyQt6.QtCore import QMetaObject, Q_ARG, Qt, QObject, pyqtSlot, pyqtSignal, QLocale, QProcess, QUrl, QTimer
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
@@ -10,11 +10,16 @@ from PyQt6.QtQuick import QQuickItem
 from PyQt6.QtQml import QQmlApplicationEngine
 
 class Controller(QObject):
+    unmounted=pyqtSignal(bool)
     confirming=pyqtSignal()
     stage=pyqtSignal(int)
     result=pyqtSignal(bool,str)
     def __init__(self):
         super().__init__()
+        self.unmounter=QProcess(self)
+        self.unmounter.finished.connect(lambda code, status: self.unmounted.emit(
+            status == QProcess.ExitStatus.NormalExit and code == 0))
+        self.unmounter.errorOccurred.connect(self.unmountError)
         self.process=QProcess(self)
         self.process.readyReadStandardOutput.connect(self.read)
         self.process.finished.connect(self.finished)
@@ -28,6 +33,22 @@ class Controller(QObject):
             return json.loads(subprocess.check_output([HERE/"backend","--list"],timeout=8))
         except Exception:
             return dict(disks=[],layout=[],minimum=0)
+
+    def unmountError(self, error):
+        if error == QProcess.ProcessError.FailedToStart:
+            self.unmounted.emit(False)
+
+    @pyqtSlot(str)
+    def unmount(self, identity):
+        if self.unmounter.state() != QProcess.ProcessState.NotRunning:
+            return
+        self.unmounter.start(str(HERE/"backend"), ["--unmount"])
+        self.unmounter.write(json.dumps(identity).encode())
+        self.unmounter.closeWriteChannel()
+
+    @pyqtSlot("QVariantMap", result="QVariantMap")
+    def accountErrors(self, request):
+        return account_errors(request)
 
     @pyqtSlot(str,result=bool)
     def keyboard(self,layout):
@@ -46,7 +67,9 @@ class Controller(QObject):
     @pyqtSlot(str,result=int)
     def strength(self,password):
         import pwquality
-        try: return max(1,pwquality.PWQSettings().check(password,None,None))
+        settings=pwquality.PWQSettings()
+        settings.minlen=8
+        try: return max(1,settings.check(password,None,None))
         except pwquality.PWQError: return 0
 
     @pyqtSlot("QVariantMap",result=bool)
@@ -150,6 +173,48 @@ def launch():
                 QMetaObject.invokeMethod(window,"next",Qt.ConnectionType.DirectConnection)
                 if window.property("pageNo")!=5 or controller.process.state()!=QProcess.ProcessState.NotRunning:
                     raise RuntimeError("Consent bypass")
+                def field(name):
+                    return window.findChild(QQuickItem, name)
+                def set_text(name, text):
+                    field(name).setProperty("text", text)
+                    app.processEvents()
+                def require(condition, message):
+                    if not condition:
+                        raise RuntimeError(message)
+
+                window.setProperty("pageNo", 4)
+                set_text("full", "Example")
+                set_text("host", "TuxOS")
+                require(field("host").property("text") == "tuxos", "host case")
+                for lang in range(len(LANGUAGES)):
+                    window.setProperty("lang", lang)
+                    words = props["catalog"][lang]
+                    set_text("user", "Root")
+                    require(field("userHint").property("text") == words[64], "reserved user")
+                    set_text("user", "Example")
+                    require(field("user").property("text") == "example", "username case")
+                    for sample, reason in [("x7Js!9z", 76), ("abcabcab", 74), ("12345678", 75)]:
+                        set_text("pass", sample)
+                        require(field("passwordHint").property("text") == words[reason], "password rule")
+                    set_text("pass", "x7Js!9zR")
+                    require(not field("passwordHint").property("text"), "valid eight-character password")
+                    set_text("repeatPass", "x7Js!9zr")
+                    require(field("repeatHint").property("text") == words[68], "password mismatch")
+                    set_text("repeatPass", "x7Js!9zR")
+                    require(field("repeatHint").property("text") == words[83], "password match")
+                    for button in ("showPass", "showRepeat"):
+                        require(field(button).property("text") == words[61], "show label")
+                        field(button).setProperty("checked", True)
+                        app.processEvents()
+                        require(not window.property("protectedInputs") and
+                                field(button).property("text") == words[62], "reveal")
+                        window.setProperty("pageNo", 3)
+                        app.processEvents()
+                        require(window.property("protectedInputs"), "mask after page change")
+                        require(not field("nextButton").isEnabled(), "no target selected")
+                        window.setProperty("pageNo", 4)
+                set_text("pass", "")
+                set_text("repeatPass", "")
                 combo=window.findChild(QObject,"layouts")
                 for key in ("ch","ch(fr)"):
                     QMetaObject.invokeMethod(window,"selectLayout",Qt.ConnectionType.DirectConnection,

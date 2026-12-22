@@ -47,6 +47,8 @@ mount --rbind /dev "$root/dev"
 mount --rbind /sys "$root/sys"
 trap 'umount -R "$root/dev"; umount -R "$root/sys"; umount "$root/proc"' EXIT
 chroot "$root" /bin/bash -seu -- "$VERSION" < config/desktop
+test -x "$root/usr/bin/partitionmanager"
+test -x "$root/usr/bin/udisksctl"
 bash scripts/sid-index > "$root/tmp/sid.index"
 cp scripts/audit-packages.py config/package-exceptions "$root/tmp/"
 chroot "$root" python3 /tmp/audit-packages.py /tmp/sid.index /tmp/package-exceptions | tee dist/package-origins.tsv | awk '$NF != "sid-match" || $4 == "systemd"'

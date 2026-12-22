@@ -6,10 +6,10 @@ from zoneinfo import available_timezones
 sys.path.insert(0, "/opt/installer")
 from model import MEDIA, BASE, definitions, eligible, minimum, plan, validate
 try:
-    from storage import inventory_entry
+    from storage import inventory_entry, usb_mounts, desktop_mounts
     from confirmation import confirm
 except ImportError:  # unit-test package import
-    from installer.storage import inventory_entry
+    from installer.storage import inventory_entry, usb_mounts, desktop_mounts
     from installer.confirmation import confirm
 
 def run(*args, data=None):
@@ -36,6 +36,39 @@ def disks(layout, allowed_mounts=(), raw=False):
     for d in lsblk():
         if eligible(d,minimum(layout),busy,allowed_mounts):
             yield dict(d, id=identity(d)) if raw else inventory_entry(d, identity(d))
+        elif not raw:
+            mounts = usb_mounts(d)
+            points = {point for group in mounts.values() for point in group}
+            # Display-only branch. Never expose the boot medium, swap or a system mount.
+            if (points and all(p.startswith(("/media/", "/run/media/", "/mnt/")) for p in points)
+                    and eligible(d, minimum(layout), busy, points)):
+                yield dict(inventory_entry(d, identity(d)), available=False,
+                           canUnmount=desktop_mounts(mounts), mounts=mounts)
+
+
+def unmount_usb(layout, selected_id):
+    """Run as the live user. Re-read diskseq, mount state and medium before each request."""
+    def current():
+        matches = [d for d in disks(layout) if d["id"] == selected_id]
+        if len(matches) != 1:
+            raise ValueError("disk changed")
+        return matches[0]
+
+    drive = current()
+    if not drive.get("canUnmount"):
+        raise ValueError("busy")
+    pending = drive["mounts"].copy()
+    while pending:
+        drive = current()
+        if not drive.get("canUnmount") or drive["mounts"] != pending:
+            raise ValueError("disk changed")
+        path = next(iter(pending))
+        subprocess.run(["/usr/bin/udisksctl", "unmount", "--block-device", path,
+                        "--no-user-interaction"], check=True, timeout=30,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        del pending[path]
+    if not current()["available"]:
+        raise ValueError("busy")
 
 def selected_disk(layout, selected_id, allowed_mounts=()):
     matches = [disk for disk in disks(layout, allowed_mounts, raw=True) if disk["id"] == selected_id]
@@ -420,7 +453,10 @@ def install(r,layout,version,work):
 def main():
     args=sys.argv[1:]
     caller=os.environ.get("PKEXEC_UID")
-    if args!=["--list"] and os.getuid()!=0:
+    if args == ["--unmount"]:
+        if os.getuid() == 0 or os.getuid() != pwd.getpwnam("live").pw_uid:
+            raise PermissionError()
+    elif args!=["--list"] and os.getuid()!=0:
         raise PermissionError()
     if caller is not None and (args or caller!=str(pwd.getpwnam("live").pw_uid)):
         raise PermissionError()
@@ -448,6 +484,9 @@ def main():
     version=(MEDIA/"version").read_text().strip()
     image=MEDIA/"live/filesystem.squashfs"
     layout=plan(image.stat().st_size,Path(str(image)+".verity").stat().st_size,version)
+    if args == ["--unmount"]:
+        unmount_usb(layout, json.load(sys.stdin))
+        return
     if sys.argv[1:]==["--list"]:
         print(json.dumps(dict(disks=list(disks(layout)),layout=layout,minimum=minimum(layout))))
         return

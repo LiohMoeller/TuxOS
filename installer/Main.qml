@@ -57,6 +57,25 @@ K.ApplicationWindow {
     property int stageNo: 0
     readonly property bool protectedInputs: pass.echoMode===TextInput.Password && repeatPass.echoMode===TextInput.Password
     property string issue: ""
+    property bool unmounting: false
+    property int diskNotice: -1
+    readonly property bool diskReady: !!chosen && chosen.available === true && !unmounting
+    readonly property var problems: bridge.accountErrors(request)
+    readonly property var messages: ({user:63, reserved:64, name:65, host:66, long:67,
+        required:73, distinct:74, short:76, control:77})
+    readonly property bool validForm: bridge.valid(request)
+    readonly property bool accountReady: diskReady && validForm && quality.value > 0
+                                         && pass.text === repeatPass.text
+    function fieldHint(field, reason) {
+        if (!reason || (reason === "required" && !field.touched && !pass.text.length))
+            return ""
+        return words[messages[reason]]
+    }
+    function maskPasswords() {
+        showPass.checked = false
+        showRepeat.checked = false
+    }
+    onActiveChanged: if (!active) maskPasswords()
     property var chosen: drives.currentIndex < 0 ? null : inventory.disks[drives.currentIndex]
     readonly property string selectedDiskId: chosen ? chosen.id : ""
     property var request: ({user:user.text, name:full.text, host:host.text, password:pass.text,
@@ -84,19 +103,30 @@ K.ApplicationWindow {
         if (!Qt.application.arguments.includes("--smoke")) keyboardOK=bridge.keyboard(keys.currentText)
     }
     function scan() {
+        diskNotice = -1
         const result = bridge.scan()
         for (const drive of result.disks) {
+            drive.label = drive.baseLabel || drive.label
+            if (!drive.available)
+                drive.label += " · " + words[79]
             if (drive.transport === "USB")
                 drive.label = words[59] + " · " + drive.path + " · " + drive.label
         }
         inventory = result
         drives.currentIndex = -1
     }
+    function unmountSelected() {
+        if (!chosen || !chosen.canUnmount || unmounting || pageNo !== 3) return
+        unmounting = true
+        diskNotice = -1
+        bridge.unmount(selectedDiskId)
+    }
     function next() {
         if (pageNo === 1 && !(keyboardOK = bridge.keyboard(keys.currentText))) return
         if (pageNo === 2) scan()
+        if (pageNo === 3 && !diskReady) return
+        if ((pageNo === 4 || pageNo === 5) && !accountReady) return
         if (pageNo === 5) {
-            if (!bridge.valid(request)) return
             pageNo = 6
             bridge.submit(request)
             pass.clear()
@@ -106,6 +136,11 @@ K.ApplicationWindow {
     }
     Connections {
         target: bridge
+        function onUnmounted(ok) {
+            win.scan()
+            win.unmounting = false
+            win.diskNotice = ok ? 72 : 71
+        }
         function onStage(n) { stageNo = n }
         function onResult(ok,detail) {
             if (ok) pageNo=7
@@ -119,11 +154,36 @@ K.ApplicationWindow {
         Layout.fillWidth: true
         Accessible.name: placeholderText
         selectByMouse: true
+        property bool touched: false
+        onEditingFinished: touched = true
     }
     component Note: C.Label {
         Layout.fillWidth: true
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
+    }
+    component Hint: Note {
+        visible: text.length > 0
+        color: K.Theme.negativeTextColor
+    }
+    component LowerField: Field {
+        onTextChanged: {
+            const lower = text.toLowerCase()
+            if (lower !== text) {
+                const position = cursorPosition
+                text = lower
+                cursorPosition = position
+            }
+        }
+    }
+    component Eye: C.ToolButton {
+        checkable: true
+        icon.name: checked ? "visibility-off" : "visibility"
+        text: checked ? win.words[62] : win.words[61]
+        display: C.AbstractButton.IconOnly
+        Accessible.name: text
+        C.ToolTip.visible: hovered || activeFocus
+        C.ToolTip.text: text
     }
     component SummaryRow: RowLayout {
         id: entry
@@ -164,7 +224,10 @@ K.ApplicationWindow {
         Layout.fillWidth: true
         implicitContentWidthPolicy: C.ComboBox.ContentItemImplicitWidth
     }
-    onPageNoChanged: if (pageNo===1 && !Qt.application.arguments.includes("--smoke")) keyboardOK=bridge.keyboard(keys.currentText)
+    onPageNoChanged: {
+        if (pageNo !== 4) maskPasswords()
+        if (pageNo===1 && !Qt.application.arguments.includes("--smoke")) keyboardOK=bridge.keyboard(keys.currentText)
+    }
     pageStack.globalToolBar.style: K.ApplicationHeaderStyle.None
     pageStack.initialPage: K.Page {
         padding: 0
@@ -376,25 +439,98 @@ K.ApplicationWindow {
                 Layout.fillWidth: true
                 Note { text: words[49] }
                 Note { text: words[14]; font.bold:true }
-                Choice { id:drives; objectName:"drives"; model:inventory.disks; textRole:"label"; currentIndex:-1 }
+                Choice {
+                    id: drives
+                    objectName: "drives"
+                    model: inventory.disks
+                    textRole: "label"
+                    currentIndex: -1
+                    enabled: !unmounting
+                    onActivated: win.diskNotice = -1
+                }
                 Note { visible: !!chosen; text: chosen ? chosen.label : "" }
-                Note { visible: !!chosen; text: chosen ? chosen.mount_status : "" }
-                Note { visible: !!chosen && chosen.partitions.length>0; text: chosen ? chosen.partitions.join("\\n") : "" }
+                Note { visible: !!chosen; text: chosen ? words[chosen.available ? 78 : 79] : "" }
+                Note {
+                    visible: !!chosen && chosen.partitions.length > 0
+                    text: chosen ? chosen.partitionDetails.map(part =>
+                        part.label + (part.mounted ? " · " + words[79] : "")).join("\n") : ""
+                }
                 Note { text: words[37]+"   "+Math.ceil(inventory.minimum/1073741824)+" GiB" }
-                C.Button { text: words[15]; icon.name:"view-refresh"; onClicked: scan() }
+                Note {
+                    visible: !!chosen && !chosen.available
+                    text: chosen && chosen.canUnmount ? words[69] : words[81]
+                }
+                C.Button {
+                    objectName: "unmount"
+                    visible: !!chosen && !!chosen.canUnmount
+                    enabled: !unmounting
+                    text: words[unmounting ? 80 : 70]
+                    icon.name: "media-eject"
+                    onClicked: win.unmountSelected()
+                }
+                Note {
+                    visible: diskNotice >= 0
+                    text: diskNotice >= 0 ? words[diskNotice] : ""
+                    color: diskNotice === 71 ? K.Theme.negativeTextColor : K.Theme.positiveTextColor
+                }
+                C.Button { text: words[15]; enabled: !unmounting; icon.name:"view-refresh"; onClicked: scan() }
             }
             ColumnLayout {
                 visible: pageNo===4
                 Layout.fillWidth: true
+                spacing: K.Units.smallSpacing
                 Note { text: words[50] }
+                Note { text: words[16]; font.bold: true }
                 Field { id:full; objectName:"full"; placeholderText:words[16] }
-                Field { id:user; objectName:"user"; placeholderText:words[17] }
+                Hint { text: fieldHint(full, problems.name) }
+                Note { text: words[17]; font.bold: true }
+                LowerField { id:user; objectName:"user"; placeholderText:words[17] }
+                Hint { objectName: "userHint"; text: fieldHint(user, problems.user) }
                 Note { text: words[18]; font.bold:true }
-                Field { id:host; placeholderText:words[18]; text:"tuxos" }
-                Field { id:pass; objectName:"pass"; placeholderText:words[19]; echoMode:TextInput.Password }
-                C.ProgressBar { id:quality; Layout.fillWidth:true; to:100; value:pass.text.length ? bridge.strength(pass.text) : 0 }
-                Field { id:repeatPass; objectName:"repeatPass"; placeholderText:words[20]; echoMode:TextInput.Password }
+                LowerField { id:host; objectName:"host"; placeholderText:words[18]; text:"tuxos" }
+                Hint { text: fieldHint(host, problems.host) }
                 Note { text: words[21] }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Field {
+                        id: pass
+                        objectName: "pass"
+                        placeholderText: words[19]
+                        echoMode: showPass.checked ? TextInput.Normal : TextInput.Password
+                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                    }
+                    Eye { id: showPass; objectName: "showPass" }
+                }
+                C.ProgressBar {
+                    id: quality
+                    Layout.fillWidth: true
+                    Accessible.name: words[82]
+                    to: 100
+                    value: problems.password ? 0 : bridge.strength(pass.text)
+                }
+                Hint {
+                    objectName: "passwordHint"
+                    text: problems.password ? fieldHint(pass, problems.password) : quality.value > 0 ? "" : words[75]
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Field {
+                        id: repeatPass
+                        objectName: "repeatPass"
+                        placeholderText: words[20]
+                        echoMode: showRepeat.checked ? TextInput.Normal : TextInput.Password
+                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                    }
+                    Eye { id: showRepeat; objectName: "showRepeat" }
+                }
+                Note {
+                    objectName: "repeatHint"
+                    visible: repeatPass.text.length > 0 || repeatPass.touched || pass.text.length > 0
+                    text: !repeatPass.text.length ? words[20] : pass.text === repeatPass.text ? words[83] : words[68]
+                    color: !repeatPass.text.length ? K.Theme.textColor :
+                           pass.text === repeatPass.text ? K.Theme.positiveTextColor : K.Theme.negativeTextColor
+                }
+                Hint { text: !diskReady || (!validForm && !Object.keys(problems).length) ? words[84] : "" }
             }
             ColumnLayout {
                 visible: pageNo===5
@@ -461,15 +597,15 @@ K.ApplicationWindow {
                 anchors.margins: K.Units.smallSpacing
                 C.Button { visible:pageNo!==6 || !!issue; text:words[pageNo>=6?28:39]; onClicked:win.close() }
                 Item { Layout.fillWidth:true }
-                C.Button { visible:pageNo>0 && pageNo<6; text:words[23]; icon.name:"go-previous"; onClicked:pageNo-- }
+                C.Button { enabled: !unmounting; visible:pageNo>0 && pageNo<6; text:words[23]; icon.name:"go-previous"; onClicked:pageNo-- }
                 C.Button {
                     highlighted:true
                     visible:pageNo!==6
                     text:words[pageNo===7?27:pageNo===5?25:24]
                     icon.name:pageNo===7?"system-reboot":"go-next"
-                    enabled:pageNo===3 ? !!chosen : pageNo===4 ?
-                        quality.value>0 && pass.text===repeatPass.text && bridge.valid(request) :
-                        pageNo===5 ? !!chosen && bridge.valid(request) : pageNo===2 ? keyboardOK : true
+                    objectName: "nextButton"
+                    enabled: pageNo === 3 ? diskReady : (pageNo === 4 || pageNo === 5) ?
+                             accountReady : pageNo === 2 ? keyboardOK : true
                     onClicked:next()
                 }
             }
