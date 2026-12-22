@@ -161,14 +161,25 @@ def promote(media, ota, keyring, version, tmp):
         for name in PAIR:
             require(check(live, name, digest(ota/name)) == staged[name], "Manifest changed")
             require(check(live, f"{previous}-{name}", digest(old/name)) == before[name], "Archive changed")
-        for _ in range(12):
+        # A cached redirect for either stable URL can still resolve to the
+        # previously signed asset. Only give those exact old bytes extra time.
+        # Never declare success using a different URL from the installed clients.
+        for attempt in range(61):
+            stale = []
             for n in PAIR:
                 fetch(n, tmp/n)
-            if all(digest(tmp/n) == digest(ota/n) for n in PAIR):
+                observed = digest(tmp/n)
+                if observed != digest(ota/n):
+                    require(observed == digest(old/n), "Unexpected public bytes: " + n)
+                    stale.append(n)
+            if not stale:
                 verify_pair(tmp, keyring)
                 require(current_version(tmp, live) == version, "Unexpected public version")
+                require(api("branches/main")["commit"]["sha"] == commit, "main has moved")
                 return
-            time.sleep(5)
+            print("Older signed feed assets still served:", *stale, flush=True)
+            if attempt < 60:
+                time.sleep(10)
         raise RuntimeError("Public manifests did not converge")
 
     switch(before, staged, previous, version, verify_live)

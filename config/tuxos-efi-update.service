@@ -1,0 +1,14 @@
+[Unit]
+Description=Check and maintain the TuxOS Secure Boot loaders
+ConditionKernelCommandLine=tuxos.slot
+ConditionPathIsMountPoint=/efi
+RequiresMountsFor=/efi /var/lib/tuxos
+Requires=boot-complete.target
+After=boot-complete.target systemd-bless-boot.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/lib/tuxos/efi_update.py
+RemainAfterExit=yes
+UMask=0077
+TimeoutStartSec=3min

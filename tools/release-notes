@@ -33,7 +33,15 @@ def notes(image, tag, commit, run):
 
 **Bei einer Neuinstallation löscht der Installer das gesamte gewählte Ziellaufwerk.** Prüfe Modell und Grösse vor der Bestätigung.
 
-### Was hat sich geändert?
+### Aktualisierung der Startdateien
+
+TuxOS kann künftig auch die beiden Startprogramme Shim und systemd-boot über Tuxupdate aktualisieren. Wenn du den aktuellen Updatekanal nutzt, brauchst du dafür keine Neuinstallation. Beim ersten bestätigten Start legt TuxOS eine Reservekopie an. Sind die Startdateien bereits aktuell, bleiben sie unverändert.
+
+Auf unterstützten internen Laufwerken testet TuxOS eine geänderte Version beim nächsten Neustart. Erst nach einem erfolgreichen Start übernimmt es die Änderung. Auf einer externen USB-SSD bleibt die Startreihenfolge des Rechners unverändert. Lass die SSD angeschlossen, bis der Rechner vollständig heruntergefahren ist.
+
+Wenn TuxOS die Startdateien nicht sicher zuordnen kann oder eine Sperrliste den Rückweg gefährdet, hält es die Aktualisierung an. Prüfe dann vor einem Firmware-Update den [Hinweis zur Wiederherstellung]({repo}/blob/{commit}/docs/efi-updates.md). Eine gesperrte Startdatei kann den Start beider Systemversionen verhindern.
+
+### Hinweise zur Installation
 
 **Konto einrichten.** Wenn «Weiter» grau bleibt, zeigt der Installer direkt am betroffenen Feld, was fehlt. Grossbuchstaben im Benutzer- und Computernamen werden automatisch in Kleinbuchstaben umgewandelt. Deinen vollständigen Namen kannst du wie gewohnt schreiben.
 
@@ -57,7 +65,15 @@ Secure Boot prüft den Bootloader und den Linux-Kernel. Das separate Startabbild
 
 **A fresh installation erases the entire target drive.** Check the model and capacity before confirming.
 
-### What changed?
+### Boot file updates
+
+TuxOS can now maintain both boot programs, shim and systemd-boot, through Tuxupdate. If you use the current update channel, you can keep your installation. TuxOS saves a recovery copy after a successful start and leaves up-to-date boot files in place.
+
+On supported internal drives, TuxOS tries a changed loader at the next restart and adopts it after a successful boot. External USB SSDs keep the computer’s boot order unchanged. Leave the drive connected until the computer shuts down completely.
+
+If TuxOS cannot identify the boot files or a revocation would block recovery, it pauses boot file maintenance. Check the system log before updating firmware. A revoked boot program can prevent both system versions from starting.
+
+### Installation tips
 
 **Account setup.** If Next stays disabled, the installer explains the problem next to the field. It converts uppercase letters in your username and computer name to lowercase. You can still enter your full name with its usual spelling.
 

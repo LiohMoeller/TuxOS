@@ -111,6 +111,30 @@ class Promotion(TestCase):
         for n in p.PAIR:
             self.assertEqual(self.live[n], self.original[n])
 
+    def test_delayed_public_redirect(self):
+        def delayed(name, dest=None):
+            self.fetch(name, dest)
+            if self.n == 4 and name == p.PAIR[0] and sleep.call_count < 35:
+                dest.write_bytes(self.data[self.original[name]["id"]])
+        with mock.patch.object(p.time, "sleep") as sleep, mock.patch.object(p, "fetch", delayed):
+            self.publish()
+        self.assertEqual(sleep.call_count, 35)
+        self.assertEqual(self.verify.call_count, 2)
+
+    def test_stale_forever_or_unknown_bytes_restore_feed(self):
+        for unexpected in (False, True):
+            def stale(name, dest=None):
+                self.fetch(name, dest)
+                if self.n == 4 and name == p.PAIR[1]:
+                    dest.write_bytes(b"foreign" if unexpected else self.data[self.original[name]["id"]])
+            self.n = 0
+            with mock.patch.object(p.time, "sleep") as sleep, mock.patch.object(p, "fetch", stale):
+                with self.assertRaisesRegex(RuntimeError, "Unexpected public|did not converge"):
+                    self.publish()
+            self.assertEqual(sleep.call_count, 0 if unexpected else 60)
+            for name in p.PAIR:
+                self.assertEqual(self.live[name], self.original[name])
+
     def test_incomplete_old_release(self):
         del self.live[f"tuxos_{self.old}.linux"]
         with self.assertRaises(KeyError):

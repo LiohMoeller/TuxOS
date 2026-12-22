@@ -104,12 +104,6 @@ jobs:
         run: |
           TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/secure-optical python3 tests/boot.py
           TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_SMOKE_USB=1 TUXOS_EVIDENCE=evidence/secure-usb python3 tests/boot.py
-      - name: Install with Secure Boot and verify signed OTA and both rollback paths
-        run: |
-          TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
-      - name: Enable Secure Boot after installation on SATA and exercise rollback
-        run: |
-          TUXOS_SECURE_AFTER_INSTALL=1 TUXOS_QEMU_DISK=sata TUXOS_EVIDENCE=evidence/secure-after-install python3 tests/boot.py
       - name: Verify updates on USB, VirtIO, SATA and NVMe without Secure Boot
         run: |
           for disk in usb virtio sata nvme; do
@@ -120,6 +114,14 @@ jobs:
               exit 1
             }
           done
+      - name: Verify portable EFI migration and rollback with Secure Boot
+        run: TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=usb TUXOS_EVIDENCE=evidence/secure-external python3 tests/boot.py
+      - name: Install with Secure Boot and verify signed OTA and both rollback paths
+        run: |
+          TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
+      - name: Enable Secure Boot after installation on SATA and exercise rollback
+        run: |
+          TUXOS_SECURE_AFTER_INSTALL=1 TUXOS_QEMU_DISK=sata TUXOS_EVIDENCE=evidence/secure-after-install python3 tests/boot.py
       - name: Save original QEMU frames as PNG
         if: always() && hashFiles('evidence/**/*.ppm') != ''
         run: |

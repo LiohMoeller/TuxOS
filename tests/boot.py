@@ -200,6 +200,12 @@ with tempfile.TemporaryDirectory() as tmp:
         if disk_bus == "usb":
             # A new OVMF snapshot, a different machine ID and another USB
             # port. No boot entry or bootindex points at the installed ESP.
+            # Secure OVMF uses a writable VARS file, unlike snapshot=on above.
+            # Give the second computer its own pristine factory keys and NVRAM.
+            # Reuse that store across *all* its subsequent updates/reboots.
+            if secure_boot:
+                import shutil
+                shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", Path(tmp, "vars.fd"))
             command[command.index(usb_device + ",port=1")] = usb_device + ",port=2"
             command.extend(["-uuid", "59e6f015-0026-4ef9-96a6-088a8f2dc224"])
         command.extend(["-drive","file=work/test-update.raw,format=raw,if=none,readonly=on,id=update",
@@ -221,7 +227,7 @@ with tempfile.TemporaryDirectory() as tmp:
         stream=sock.makefile("rwb",buffering=0)
         assert "QMP" in json.loads(stream.readline())
         qmp("qmp_capabilities")
-        results = ["STAGED", "UPDATED", "ROLLED_BACK"]
+        results = ["STAGED", "EFI_STAGED", "UPDATED", "ROLLED_BACK"]
         if secure_boot:
             results.append("AUTO_FALLBACK")
         for attempt, result in enumerate(results, 1):
@@ -246,7 +252,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 check_guard(result)
             if attempt == 1:
                 wait_for("LOCKED",110)
-        for marker in ("REJECTED","TUXUPDATE_NAVIGATION","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","UPDATED","ROLLED_BACK"):
+        for marker in ("REJECTED","TUXUPDATE_NAVIGATION","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","EFI_MIGRATED","UPDATED","ROLLED_BACK"):
             if "QA_"+marker not in serial.read_text(errors="replace"):
                 raise RuntimeError("Missing evidence for "+marker)
         for line in serial.read_text(errors="replace").splitlines():

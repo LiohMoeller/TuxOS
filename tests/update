@@ -12,6 +12,25 @@ mount -t squashfs -o ro,nosuid,nodev,noexec "$update_dev" "$inbox"
 expected=$(cat "$inbox/version")
 stamp=/var/lib/tuxos/first-version
 home=/home/astronaut
+efi_state=/var/lib/tuxos/efi-update.json
+efi_check() {
+    # The timer must come from /usr alone. Never start the unit by hand.
+    for tick in $(seq 1 60); do
+        systemctl is-active --quiet tuxos-efi-update.service && break
+        systemctl is-failed --quiet tuxos-efi-update.service && break
+        sleep 1
+    done
+    if ! systemctl is-active --quiet tuxos-efi-update.service; then
+        systemctl status tuxos-efi-update.timer boot-complete.target || :
+        systemctl --failed --no-pager || :
+        lsblk -Jlp -o PATH,TYPE,PKNAME,PARTUUID,PARTTYPE,PARTLABEL,FSTYPE,TRAN,RM,HOTPLUG
+        bootctl status || :
+        journalctl -u tuxos-efi-update.service -b --no-pager
+        exit 1
+    fi
+    python3 -I -c 'import json,sys; assert json.load(open(sys.argv[1]))["phase"] == sys.argv[2]' "$efi_state" "$1"
+    echo "QA_EFI_$1"
+}
 check_order() {
     if test -f /var/lib/tuxos/qa-boot-order; then
         cmp /var/lib/tuxos/qa-boot-order /sys/firmware/efi/efivars/BootOrder-8be4df61-93ca-11d2-aa0d-00e098032b8c
@@ -36,6 +55,25 @@ probe_app() {
 }
 if [ ! -f "$stamp" ]; then
     echo "$IMAGE_VERSION" > "$stamp"
+    # Emulate an existing BLS disk: only the signed fallback pair, no EFI
+    # service state, no enabled unit in /etc and no prior recovery directory.
+    efi_check current
+    test "$(cat /run/tuxos-efi-status)" = current
+    cmp /efi/EFI/BOOT/BOOTX64.EFI /usr/lib/tuxos/efi/BOOTX64.EFI
+    cmp /efi/EFI/BOOT/grubx64.efi /usr/lib/tuxos/efi/grubx64.efi
+    rm "$efi_state"
+    python3 -I - <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, "/usr/lib/tuxos")
+import efi_update as efi
+folder = Path("/efi") / efi.recovery_path(efi.read_pair(efi.SOURCE))
+for name in efi.NAMES:
+    (folder/name).unlink()
+folder.rmdir()
+PY
+    cp "$inbox/previous.efi" /efi/EFI/BOOT/grubx64.efi
+    cmp "$inbox/previous.efi" /efi/EFI/BOOT/grubx64.efi
     runuser -u astronaut -- sh -c 'umask 077; echo TuxOS > "$HOME/keep"; echo Test > "$HOME/.config/qa-settings"'
     test "$IMAGE_VERSION" != "$expected"
     # Test the real ResourceProvider transport. Only the isolated QA VM
@@ -122,6 +160,31 @@ else
     previous=$(cat "$stamp")
     if [ ! -e /var/lib/tuxos/return ]; then
         test "$IMAGE_VERSION" = "$expected"
+        if [ ! -e /var/lib/tuxos/efi-staged ]; then
+            if [ -f /var/lib/tuxos/qa-boot-order ]; then
+                efi_check awaiting-fallback
+                cmp /usr/lib/tuxos/efi/grubx64.efi /efi/EFI/BOOT/grubx64.efi
+            else
+                efi_check trial
+                cmp "$inbox/previous.efi" /efi/EFI/BOOT/grubx64.efi
+            fi
+            touch /var/lib/tuxos/efi-staged
+            check_order
+            sync
+            trap - EXIT
+            echo QA_EFI_STAGED
+            systemctl reboot
+            exit 0
+        fi
+        if [ -f /var/lib/tuxos/qa-boot-order ]; then
+            efi_check current
+        else
+            efi_check awaiting-fallback
+        fi
+        cmp /usr/lib/tuxos/efi/grubx64.efi /efi/EFI/BOOT/grubx64.efi
+        cmp /usr/lib/tuxos/efi/BOOTX64.EFI /efi/EFI/BOOT/BOOTX64.EFI
+        test "$(find /efi/EFI/TuxOS -name grubx64.efi | wc -l)" = 2
+        echo QA_EFI_MIGRATED
         check_order
         echo QA_UPDATED
         test -f "/efi/loader/entries/tuxos_$expected.conf"
@@ -132,6 +195,8 @@ else
         systemctl reboot
     else
         test "$IMAGE_VERSION" = "$previous"
+        efi_check current
+        cmp /usr/lib/tuxos/efi/grubx64.efi /efi/EFI/BOOT/grubx64.efi
         check_order
         entries=/efi/loader/entries
         if test -e /var/lib/tuxos/qa-fallback; then

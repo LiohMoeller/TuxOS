@@ -20,6 +20,33 @@ for binary in work/iso/{shimx64,bootx64}.efi work/esp/EFI/BOOT/grubx64.efi; do
     objdump -s -j .sbat "$binary"
 done
 base=work/iso/live/filesystem.squashfs
+# The same read-only /usr reaches existing BLS clients and new installations.
+efi="$root/usr/lib/tuxos/efi"
+units="$root/usr/lib/systemd/system"
+install -d "$efi" "$units/timers.target.wants"
+install -m644 work/iso/shimx64.efi "$efi/BOOTX64.EFI"
+install -m644 work/iso/bootx64.efi "$efi/grubx64.efi"
+install -m644 config/efi_{policy,update,notice}.py "$root/usr/lib/tuxos/"
+install -m644 config/tuxos-efi-update.{service,timer} "$units/"
+ln -s ../tuxos-efi-update.timer "$units/timers.target.wants/tuxos-efi-update.timer"
+users="$root/usr/lib/systemd/user"
+install -d "$users/graphical-session.target.wants"
+install -m644 config/tuxos-efi-notice.service "$users/"
+ln -s ../tuxos-efi-notice.service "$users/graphical-session.target.wants/tuxos-efi-notice.service"
+bash scripts/efi-history
+python3 -I scripts/efi-metadata.py "$efi/BOOTX64.EFI" "$efi/grubx64.efi" >work/current.json
+python3 -I - "$efi" <<'PY'
+import json, sys
+from pathlib import Path
+history = json.loads(Path("work/history.json").read_text())
+current = json.loads(Path("work/current.json").read_text())
+previous = [history["current"], *history["previous"]]
+if current in previous[1:] and current != previous[0]:
+    raise SystemExit("Refusing an EFI downgrade")
+if current == previous[0]:
+    previous.pop(0)
+(Path(sys.argv[1])/"pairs.json").write_text(json.dumps(dict(current=current, previous=previous)))
+PY
 # The same signed compressed filesystem goes on the ISO, installed disk and OTA.
 # XZ with an x86 filter reduces media size without removing packages, firmware
 # or translations. Retain 1 MiB blocks and verify both live and installed boots.

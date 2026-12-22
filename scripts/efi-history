@@ -1,0 +1,47 @@
+#!/bin/bash
+# Derive the migration history from the public channel. No secret keys required.
+set -euo pipefail
+url=https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64-bls-v1
+tmp=$(mktemp -d work/history.XXXXXXXX)
+trap 'rm -rf -- "$tmp"' EXIT
+fetch() {
+    curl -fsSL --proto '=https' --proto-redir '=https' --max-time 300 --retry 3 "$url/$1" -o "$tmp/$1"
+}
+fetch update-key.gpg
+fetch SHA256SUMS
+fetch SHA256SUMS.gpg
+pin=$(sed -n 's/^GPG_FINGERPRINT=//p' ota/signing.fingerprints)
+[[ $pin =~ ^[0-9A-F]{40}$ ]]
+key_info=$(gpg --batch --no-options --show-keys --with-colons "$tmp/update-key.gpg")
+test "$(awk -F: '$1=="pub"{n++}END{print n+0}' <<<"$key_info")" = 1
+test "$(awk -F: '$1=="fpr"{print $10;exit}' <<<"$key_info")" = "$pin"
+gpgv --keyring "$PWD/$tmp/update-key.gpg" --status-fd=1 "$tmp/SHA256SUMS.gpg" "$tmp/SHA256SUMS" >"$tmp/status"
+test "$(awk '$2=="VALIDSIG"{print $3}' "$tmp/status")" = "$pin"
+# Select the newest authenticated image, even when the feed includes older versions.
+grep -E '^[a-f0-9]{64}  tuxos_[0-9]{14}\.usr\.raw$' "$tmp/SHA256SUMS" | sort -k2 | tail -1 >"$tmp/selected"
+read -r digest image <"$tmp/selected"
+fetch "$image"
+(cd "$tmp" && sha256sum --strict -c selected)
+unsquashfs -no-progress -d "$tmp/root" "$tmp/$image" usr/lib/tuxos
+if [[ -f "$tmp/root/usr/lib/tuxos/efi/pairs.json" ]]; then
+    cp "$tmp/root/usr/lib/tuxos/efi/pairs.json" work/history.json
+else
+    # The pre-migration /usr did not contain the ESP files. Read the original
+    # signed channel ISO. Its versioned assets stay on the channel.
+    rm "$tmp/$image"
+    for file in ISO-SHA256SUMS ISO-SHA256SUMS.sig test.pem; do fetch "$file"; done
+    cert=$(sed -n 's/^IMAGE_CERT_SHA256=//p' ota/signing.fingerprints)
+    [[ $cert =~ ^[0-9a-f]{64}$ ]]
+    openssl x509 -in "$tmp/test.pem" -outform DER -out "$tmp/cert"
+    echo "$cert  $tmp/cert" | sha256sum -c -
+    openssl x509 -inform DER -in "$tmp/cert" -pubkey -noout >"$tmp/pub"
+    openssl dgst -sha256 -verify "$tmp/pub" -signature "$tmp/ISO-SHA256SUMS.sig" "$tmp/ISO-SHA256SUMS"
+    grep -E '^[0-9a-f]{64}  TuxOS-[0-9]{14}\.iso$' "$tmp/ISO-SHA256SUMS" >"$tmp/iso"
+    test "$(wc -l <"$tmp/iso")" = 1
+    read -r digest iso <"$tmp/iso"
+    fetch "$iso"
+    (cd "$tmp" && sha256sum --strict -c iso)
+    xorriso -osirrox on -indev "$tmp/$iso" -extract /shimx64.efi "$tmp/shim" -extract /bootx64.efi "$tmp/loader"
+    python3 -I scripts/efi-metadata.py "$tmp/shim" "$tmp/loader" >"$tmp/first"
+    python3 -I -c 'import json,sys; print(json.dumps(dict(current=json.load(open(sys.argv[1])),previous=[])))' "$tmp/first" >work/history.json
+fi

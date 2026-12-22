@@ -1,0 +1,8 @@
+[Unit]
+Description=Show TuxOS boot maintenance status
+PartOf=graphical-session.target
+ConditionKernelCommandLine=tuxos.slot
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 -I /usr/lib/tuxos/efi_notice.py
