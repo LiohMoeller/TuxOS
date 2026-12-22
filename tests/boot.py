@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
                    if usb_smoke else ["-cdrom", str(iso), "-boot", "once=d"])
     command = ["qemu-system-x86_64","-machine","q35,accel=kvm","-cpu","host",
         "-smbios","type=1,manufacturer=QEMU,product=TUXOS-CI","-m","6144","-smp","2","-display","none","-vga","virtio","-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd","-drive","if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd",
-        "-nic","user,model=virtio-net-pci",*drive,*target_device,
+        "-nic","user,model=virtio-net-pci","-device","virtio-tablet-pci",*drive,*target_device,
         *live_device,"-serial","file:"+str(out/"kernel.txt"),"-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"]
     def use_secure_firmware():
         import shutil
@@ -176,7 +176,18 @@ with tempfile.TemporaryDirectory() as tmp:
         press("f8")
         wait_for("CONSOLE")
         qmp("screendump",filename=str((out/"confirmation.ppm").absolute()))
-        press("f12")
+        # Click the destructive button on the independent graphical VT.
+        # The bottom row has equal-width cancel and install buttons.
+        from PIL import Image
+        with Image.open(out/"confirmation.ppm") as frame:
+            width, height = frame.size
+        qmp("input-send-event", events=[
+            {"type":"abs","data":{"axis":"x","value":int(32767*0.75)}},
+            {"type":"abs","data":{"axis":"y","value":int(32767*(height-48)/height)}}])
+        time.sleep(.25)
+        qmp("input-send-event", events=[{"type":"btn","data":{"button":"left","down":True}}])
+        time.sleep(.14)
+        qmp("input-send-event", events=[{"type":"btn","data":{"button":"left","down":False}}])
         wait_for("STEP",120,occurrence=2)
         qmp("screendump",filename=str((out/"installation.ppm").absolute()))
         wait_for("INSTALLED",600)
@@ -252,9 +263,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 check_guard(result)
             if attempt == 1:
                 wait_for("LOCKED",110)
-        for marker in ("REJECTED","TUXUPDATE_NAVIGATION","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","EFI_MIGRATED","UPDATED","ROLLED_BACK"):
+        for marker in ("REJECTED","TUXUPDATE_NAVIGATION","USER_UPDATE_PERMISSIONS","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","EFI_MIGRATED","UPDATED","ROLLED_BACK"):
             if "QA_"+marker not in serial.read_text(errors="replace"):
                 raise RuntimeError("Missing evidence for "+marker)
+        if disk_bus == "virtio" and "QA_USER_OTA" not in serial.read_text(errors="replace"):
+            raise RuntimeError("Missing unprivileged OTA evidence")
         for line in serial.read_text(errors="replace").splitlines():
             if line.startswith("QA_") or "status:      verified" in line:
                 print(line)

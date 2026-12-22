@@ -1,4 +1,4 @@
-"""Drive the real, unprivileged wizard in the CI guest. Confirmation is a QMP keypress."""
+"""Drive the real, unprivileged wizard in the CI guest. Confirmation uses the independent graphical VT."""
 from pathlib import Path
 import subprocess
 from PyQt6.QtCore import QObject, QTimer, QMetaObject, Qt, Q_ARG

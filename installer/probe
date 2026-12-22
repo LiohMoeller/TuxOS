@@ -28,6 +28,12 @@ for n in $(seq 1 90); do
             udevadm info --query=property --name="/dev/$source_disk" | grep -qx UDISKS_IGNORE=1; then
             echo QA_LIVE_MEDIUM_PROTECTED
         fi
+        echo QA_LIVE_BOOT_TIMING_BEGIN
+        systemd-analyze time || :
+        systemd-analyze critical-chain graphical.target || :
+        systemd-analyze blame | head -35 || :
+        journalctl -b -p warning --no-pager -n 60 | grep -Eiv 'secret|password[=:]|token[=:]|hash|credential|identity:' || :
+        echo QA_LIVE_BOOT_TIMING_END
         echo TUXOS_PLASMA_READY
         break
     fi

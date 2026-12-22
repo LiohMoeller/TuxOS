@@ -5,7 +5,7 @@ Er löscht das ausgewählte Laufwerk vollständig; nutze zuerst einen separaten
 Testrechner und ziehe nicht benötigte Laufwerke ab. Er schliesst das
 Live-Medium, belegte und schreibgeschützte Laufwerke aus, prüft die stabile
 Laufwerksidentität, verlangt eine unabhängige Bestätigung über eine root-eigene
-virtuelle Konsole und reserviert das Ziel gegen konkurrierende UDisks-Zugriffe.
+grafische virtuelle Konsole (direktes Qt/KMS, ohne Verbindung zur Plasma-Sitzung) und reserviert das Ziel gegen konkurrierende UDisks-Zugriffe.
 Diese Massnahmen sind keine Garantie gegen alle Hotplug-Rennen oder Fehler
 auf ungetesteter Hardware. Automatisierte Testinstallationen bleiben auf
 explizit gekennzeichnete, virtuelle QA-Medien beschränkt und sind in der
