@@ -22,10 +22,10 @@ uid = subprocess.check_output(["id", "-u", "astronaut"], text=True).strip()
 user_session = ["runuser", "-u", "astronaut", "--", "env",
                 f"XDG_RUNTIME_DIR=/run/user/{uid}",
                 f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus"]
-print("QA_KCM_CREDENTIAL_CHANNEL", flush=True)
 # The QEMU host uses random disposable credentials sent over a dedicated socket.
 # No credentials are passed as arguments, environment, disk files or log text.
 with port.open("rb", buffering=0) as channel:
+    print("QA_KCM_CREDENTIAL_CHANNEL", flush=True)
     values = [channel.readline(256).rstrip(b"\n") for _ in range(3)]
 assert all(values) and len(values[1]) >= 24 and len(values[2]) >= 24
 assert values[1] != values[2]

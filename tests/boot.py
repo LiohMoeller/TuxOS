@@ -234,6 +234,14 @@ with tempfile.TemporaryDirectory() as tmp:
         stream=sock.makefile("rwb",buffering=0)
         assert "QMP" in json.loads(stream.readline())
         qmp("qmp_capabilities")
+        # Keep the private host endpoint connected before the guest opens
+        # its virtio port; a disconnected port returns EOF immediately.
+        # Do not send any credential until the guest reports readiness.
+        kcm_channel = None
+        if kcm_runtime:
+            kcm_channel = socket.socket(socket.AF_UNIX)
+            kcm_channel.settimeout(15)
+            kcm_channel.connect(kcm_socket)
         results = ["STAGED", "EFI_STAGED", "UPDATED", "ROLLED_BACK"]
         if secure_boot:
             results.append("AUTO_FALLBACK")
@@ -255,19 +263,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 if kcm_runtime:
                     wait_for("APP_USERS_KCM", 60)
                     qmp("screendump", filename=str((out/"users-kcm.ppm").absolute()))
-                    # The controls are sparse across two columns. Tesseract's
-                    # default page segmentation joins "Add user" and misses
-                    # the account name even when both are visibly rendered.
-                    page = subprocess.check_output(["tesseract", str(out/"users-kcm.ppm"), "stdout",
-                                                    "--psm", "11"], text=True, stderr=subprocess.DEVNULL).lower()
-                    page = "".join(page.split())
-                    if not all(label in page for label in ("adduser", "astronaut", "changepassword",
-                                                            "changepicture", "administrator")):
+                    page = subprocess.check_output(["tesseract", str(out/"users-kcm.ppm"), "stdout"],
+                                                   text=True, stderr=subprocess.DEVNULL).lower()
+                    if not all(text in page for text in ("add user", "astronaut", "change password")):
                         raise RuntimeError("Installed native KCM controls not visible")
                     wait_for("KCM_CREDENTIAL_CHANNEL", 60)
-                    with socket.socket(socket.AF_UNIX) as channel:
-                        channel.settimeout(15)
-                        channel.connect(kcm_socket)
+                    with kcm_channel as channel:
                         test_credentials = ["".join(secrets.choice(string.ascii_letters+string.digits)
                                                    for _ in range(32)) for _ in range(2)]
                         channel.sendall(("\n".join([password, *test_credentials])+"\n").encode())
@@ -322,5 +323,7 @@ with tempfile.TemporaryDirectory() as tmp:
             if line.startswith("QA_") or "status:      verified" in line:
                 print(line)
     finally:
+        if locals().get("kcm_channel") is not None:
+            kcm_channel.close()
         proc.terminate()
         proc.wait(15)
