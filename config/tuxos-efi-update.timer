@@ -1,0 +1,7 @@
+[Unit]
+Description=Check the TuxOS EFI partition after startup
+ConditionKernelCommandLine=tuxos.slot
+
+[Timer]
+OnBootSec=20s
+AccuracySec=1s
