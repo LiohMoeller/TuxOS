@@ -4,9 +4,12 @@ from pathlib import Path
 from unittest import TestCase
 
 class UsersKCM(TestCase):
-    def test_kiosk_scope_and_metadata(self):
-        rule = Path("config/tuxos-users-kdeglobals").read_text().splitlines()
-        self.assertEqual(rule, ["[KDE Control Module Restrictions][$i]", "kcm_users=false"])
+    def test_legacy_module_scope_and_metadata(self):
+        rule = Path("scripts/disable-legacy-users-kcm").read_text()
+        self.assertIn("dpkg-divert", rule)
+        self.assertIn("/plasma/kcms/systemsettings/kcm_users.so", rule)
+        self.assertIn("/usr/share/applications/kcm_users.desktop", rule)
+        self.assertNotIn("kcm_tuxos_users", rule)
         metadata = json.loads(Path("users-kcm/kcm_tuxos_users.json").read_text())["KPlugin"]
         for lang in ("de", "es", "fr", "it", "ja", "nl", "pt_BR"):
             self.assertTrue(metadata[f"Name[{lang}]"])

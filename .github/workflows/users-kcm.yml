@@ -1,10 +1,10 @@
 name: Encrypted user management
 on:
   pull_request:
-    paths: ['users-kcm/**', 'config/tuxos-users-*', 'scripts/configure', 'scripts/build', 'tests/test_users_kcm.py', '.github/workflows/users-kcm.yml']
+    paths: ['users-kcm/**', 'scripts/disable-legacy-users-kcm', 'scripts/configure', 'scripts/build', 'tests/test_users_kcm.py', '.github/workflows/users-kcm.yml']
   push:
     branches: [main]
-    paths: ['users-kcm/**', 'config/tuxos-users-*', 'scripts/configure', 'scripts/build', 'tests/test_users_kcm.py', '.github/workflows/users-kcm.yml']
+    paths: ['users-kcm/**', 'scripts/disable-legacy-users-kcm', 'scripts/configure', 'scripts/build', 'tests/test_users_kcm.py', '.github/workflows/users-kcm.yml']
 permissions:
   contents: read
 jobs:
@@ -24,10 +24,10 @@ jobs:
       - run: cmake --build build/users-kcm --parallel 2
       - run: cmake --install build/users-kcm
       - run: python3 -m unittest -v tests.test_users_kcm
-      - name: Check KDE discovery and kiosk configuration
+      - name: Check KDE discovery and legacy module diversion
         run: |
-          install -Dm644 config/tuxos-users-kdeglobals /usr/share/tuxos/xdg/kdeglobals
-          export XDG_CONFIG_DIRS=/etc/xdg:/usr/share/tuxos/xdg QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+          bash scripts/disable-legacy-users-kcm /
+          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
           dbus-run-session -- kcmshell6 --list > /tmp/kcms
           cat /tmp/kcms
           grep -q kcm_tuxos_users /tmp/kcms
