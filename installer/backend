@@ -414,6 +414,11 @@ def install(r,layout,version,work):
         progress(4)
         data,hashes=parts["tuxos-"+version],parts["verity-"+version]
         for src,dst in ((source,data),(tree,hashes)):
+            # Closing a writable block device can trigger asynchronous udev
+            # probing (including a shared flock). Drain queued events before
+            # the next identity/mount check and exclusive nonblocking lock.
+            # Never ignore contention or retry a destructive write.
+            run("udevadm","settle","--timeout=30")
             verify_owned_mounts(parts, root, owned)
             owned_mounts=[str(p) for p in (root,root/"home",root/"efi") if p.is_mount()]
             current=selected_disk(layout, r["disk"], owned_mounts)
@@ -516,6 +521,15 @@ if __name__=="__main__":
             sys.exit(1)
         if (isinstance(e,ValueError) and str(e) in ("disk changed","partition changed","mount source changed","busy")) or (
                 isinstance(e,OSError) and e.errno in (11,16,19)):
+            import syslog, traceback
+            # Keep the localized error unchanged. Record only bounded,
+            # non-sensitive failure metadata for diagnosis on the live root.
+            frame=next((f for f in reversed(traceback.extract_tb(e.__traceback__))
+                        if f.filename==__file__),None)
+            reason=str(e) if isinstance(e,ValueError) else "errno="+str(e.errno)
+            syslog.openlog("tuxos-installer")
+            syslog.syslog(syslog.LOG_WARNING,
+                          f"disk safety abort: {reason}; location={frame.name if frame else '-'}:{frame.lineno if frame else 0}")
             print("error disk",flush=True)
             sys.exit(1)
         import traceback
