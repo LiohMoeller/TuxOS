@@ -117,4 +117,4 @@ Du kannst den Desktop und den grafischen Installer in einer virtuellen Maschine 
 
 Die [Bauanleitung](docs/build.md) erklärt, wie du ein Testimage erstellst und Signaturen sowie SHA-256-Prüfsummen überprüfst. Ein mitgeliefertes Testzertifikat allein belegt keine Herkunft.
 
-Starte die virtuelle Maschine mit der ISO als optischem Laufwerk. Wähle **TuxOS ausprobieren oder installieren**. Änderungen am Live-System gehen beim Ausschalten verloren.
+Starte die virtuelle Maschine mit der ISO als optischem Laufwerk. Wähle **TuxOS Live**. Änderungen am Live-System gehen beim Ausschalten verloren.

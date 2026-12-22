@@ -14,6 +14,8 @@ Talvez você já conheça o [Tuxphone](https://tuxphone.spacefun.ch/), nosso sis
 | --- | --- |
 | PCs Intel e AMD (64 bits, UEFI) | Release |
 
+Se você usa uma versão com UKI, faça um backup antes de reinstalar o TuxOS. Se o firmware confiar no shim do Debian, você poderá usar o Secure Boot sem registrar uma chave do TuxOS. A assinatura do kernel não cobre o initramfs separado nem os parâmetros de inicialização.
+
 **UEFI necessário:** o TuxOS inicializa apenas no modo UEFI. A inicialização pelo BIOS tradicional (Legacy Boot) não é compatível. Ative o UEFI também nas máquinas virtuais, por exemplo, por meio do OVMF no QEMU/KVM.
 
 **[Baixar ISO · Somas de verificação](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Todas as versões](https://github.com/LiohMoeller/TuxOS/releases)
@@ -113,5 +115,4 @@ Projetos relacionados: [Tuxphone](https://tuxphone.spacefun.ch/) · [Tuxupdate](
 
 Nossa VM de referência usa UEFI, dois núcleos de CPU, 6 GiB de RAM e um SSD virtual vazio de 64 GiB. O tamanho mínimo depende da imagem. Siga o [guia de compilação](docs/build.md) para criar uma imagem de teste e verificar as assinaturas e os hashes SHA-256. Um certificado de teste incluído não comprova a autenticidade sozinho.
 
-Inicie a VM com a ISO como unidade óptica e escolha a opção de experimentar ou instalar o TuxOS. As alterações na sessão live desaparecem ao desligar.
-
+Inicie a VM com a ISO como unidade óptica e escolha **TuxOS Live**. As alterações na sessão live desaparecem ao desligar.

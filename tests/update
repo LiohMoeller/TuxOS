@@ -67,12 +67,18 @@ PYTHON
     echo QA_TUXUPDATE_NAVIGATION
     probe_app tuxupdate
     probe_app plasma-discover
+    # Snapshot the active slot before acquire. The installer already verified
+    # the media manifest. Offline installation must preserve those exact bytes.
+    sha256sum "/efi/loader/entries/tuxos_$IMAGE_VERSION.conf" \
+        "/efi/EFI/TuxOS/tuxos_$IMAGE_VERSION.linux" \
+        "/efi/EFI/TuxOS/tuxos_$IMAGE_VERSION.initrd" >/run/qa-active.sha256
     updatectl list
     /usr/lib/systemd/systemd-sysupdate list
     systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
     for entry in /efi/loader/entries/tuxos_"$expected"*.conf; do
         test ! -e "$entry"
     done
+    sha256sum --strict -c /run/qa-active.sha256
     echo QA_PROVIDER_TRANSFER
     systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
     umount /usr/lib/tuxupdate/feed
@@ -88,6 +94,15 @@ PYTHON
     grep -Fxq "linux /EFI/TuxOS/tuxos_$expected.linux" "$entry"
     grep -Fxq "initrd /EFI/TuxOS/tuxos_$expected.initrd" "$entry"
     grep -Fq " tuxos.slot=$expected " "$entry"
+    sha256sum --strict -c /run/qa-active.sha256
+    # Only reconnect the reference disk after the offline installation.
+    mount -t squashfs -o ro,nosuid,nodev,noexec "$update_dev" "$inbox"
+    cmp "$inbox/tuxos_$expected.conf" "$entry"
+    for suffix in linux initrd; do
+        cmp "$inbox/tuxos_$expected.$suffix" "/efi/EFI/TuxOS/tuxos_$expected.$suffix"
+    done
+    umount "$inbox"
+    echo QA_SLOT_BYTES_OK
     grep -qx "IMAGE_VERSION=$IMAGE_VERSION" /usr/lib/os-release
     check_order
     echo QA_STAGED

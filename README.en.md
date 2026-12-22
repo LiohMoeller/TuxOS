@@ -14,6 +14,8 @@ You may already know [Tuxphone](https://tuxphone.spacefun.ch/), our Linux system
 | --- | --- |
 | Intel and AMD PCs (64-bit, UEFI) | Release |
 
+If you are upgrading from a UKI-based release, reinstall TuxOS after backing up your files. With firmware that trusts Debian’s shim, you can use Secure Boot without registering a TuxOS key. The kernel signature does not cover the separate initramfs or boot parameters.
+
 **UEFI required:** TuxOS boots in UEFI mode only. Legacy BIOS boot is not supported. Enable UEFI in virtual machines as well, for example via OVMF in QEMU/KVM.
 
 **[Download ISO · Checksums](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [All versions](https://github.com/LiohMoeller/TuxOS/releases)
@@ -113,5 +115,4 @@ Related projects: [Tuxphone](https://tuxphone.spacefun.ch/) · [Tuxupdate](https
 
 Our reference VM uses UEFI, two CPU cores, 6 GiB of RAM and an empty 64 GiB virtual SSD. The actual minimum disk size depends on the image. Follow the [build guide](docs/build.md) to create a test image and verify its signatures and SHA-256 checksums. A bundled test certificate alone cannot establish authenticity.
 
-Boot the VM with the ISO attached as an optical drive. Choose **Try or install TuxOS**. Changes to the live system disappear when you shut it down.
-
+Boot the VM with the ISO attached as an optical drive. Choose **TuxOS Live**. Changes to the live system disappear when you shut it down.
