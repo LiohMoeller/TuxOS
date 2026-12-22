@@ -43,6 +43,6 @@ slot_files "$dir/tuxos_$v2" "$v2" "$digest"
 sed -i "s/$v2/$VERSION/g" "$root/usr/lib/os-release"
 (cd "$dir" && sha256sum tuxos_* >SHA256SUMS && gpg --batch --detach-sign -o SHA256SUMS.gpg SHA256SUMS)
 printf '%s\n' "$v2" > "$dir/version"
-install -m755 work/users-kcm/tuxos-kcm-lifecycle "$dir/kcm-lifecycle"
+install -m755 work/users-kcm/bin/tuxos-kcm-lifecycle "$dir/kcm-lifecycle"
 install -m644 tests/kcm-guest.py "$dir/kcm-guest.py"
 mksquashfs "$dir" work/test-update.raw -noappend -no-progress -noD -noI
