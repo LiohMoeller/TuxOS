@@ -256,8 +256,32 @@ with tempfile.TemporaryDirectory() as tmp:
             wait_for("GREETER",360 if result == "AUTO_FALLBACK" else 180,attempt)
             if secure_boot:
                 wait_for("SECURE_BOOT_ACTIVE",30,attempt)
-            time.sleep(12)
-            qmp("screendump",filename=str((out/f"greeter-{attempt}.ppm").absolute()))
+            # KWin's process can exist long before the login screen renders.
+            # Wait for the actual account and greeter controls, not a fixed
+            # sleep or an arbitrary nonblack frame. Shift wakes the greeter
+            # without entering any credential. Keep the real PAM login gate.
+            screen = out/f"greeter-{attempt}.ppm"
+            deadline = time.monotonic() + 75
+            stable = 0
+            while time.monotonic() < deadline:
+                if "QA_FAIL" in serial.read_text(errors="replace"):
+                    raise RuntimeError("Guest failed before greeter rendered")
+                qmp("screendump", filename=str(screen.absolute()))
+                rendered = subprocess.check_output(
+                    ["tesseract", str(screen), "stdout", "--psm", "11"],
+                    text=True, stderr=subprocess.DEVNULL).lower()
+                if all(word in rendered for word in
+                       ("astrunaut", "restart", "shut down", "desktop session")):
+                    stable += 1
+                    if stable == 2:
+                        break
+                else:
+                    stable = 0
+                    press("shift")
+                time.sleep(1)
+            else:
+                raise RuntimeError("Installed greeter did not render its account and controls")
+            print("QA_GREETER_RENDERED", attempt, flush=True)
             for key in password: press(key)
             time.sleep(1)
             press("ret")
