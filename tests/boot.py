@@ -191,13 +191,15 @@ with tempfile.TemporaryDirectory() as tmp:
         # lowercase l and the hexadecimal vendor ID 0x1af4 as Oxlaf4.
         # Allow only these OCR confusables, and require the exact device path
         # and vendor metadata on the same rendered confirmation.
-        expected_path = {"usb": "/dev/sda", "sata": "/dev/sda",
-                         "nvme": "/dev/nvme0n1", "virtio": "/dev/vda"}[disk_bus]
+        # The NVMe screenshot also reads the first numeric zero as O.
+        expected_path = {"usb": r"/dev/sda", "sata": r"/dev/sda",
+                         "nvme": r"/dev/nvme[0o]n1", "virtio": r"/dev/vda"}[disk_bus]
         expected_identity = (r"\bvirt[il]o\s+[0o]x[1il]af4\b" if disk_bus == "virtio"
                              else r"\bqemu\b")
         if (not re.search(expected_identity, rendered)
-                or not all(word in rendered for word in
-                           (expected_path, "64.0 gib", "will be erased", "cancel"))):
+                or not re.search(expected_path + r"\s+64\.0 gib", rendered)
+                or not re.search(r"all data on drive " + expected_path + r" will be erased", rendered)
+                or "cancel" not in rendered):
             raise RuntimeError("Independent graphical drive confirmation not visible")
         with Image.open(out/"confirmation.ppm") as frame:
             width, height = frame.size
