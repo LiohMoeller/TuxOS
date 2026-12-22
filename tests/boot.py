@@ -190,6 +190,12 @@ with tempfile.TemporaryDirectory() as tmp:
         if disk_bus == "usb":
             # A new OVMF snapshot, a different machine ID and another USB
             # port. No boot entry or bootindex points at the installed ESP.
+            # Secure OVMF uses a writable VARS file, unlike snapshot=on above.
+            # Give the second computer its own pristine factory keys and NVRAM.
+            # Reuse that store across *all* its subsequent updates/reboots.
+            if secure_boot:
+                import shutil
+                shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", Path(tmp, "vars.fd"))
             command[command.index(usb_device + ",port=1")] = usb_device + ",port=2"
             command.extend(["-uuid", "59e6f015-0026-4ef9-96a6-088a8f2dc224"])
         command.extend(["-drive","file=work/test-update.raw,format=raw,if=none,readonly=on,id=update",
