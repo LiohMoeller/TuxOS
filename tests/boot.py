@@ -255,9 +255,14 @@ with tempfile.TemporaryDirectory() as tmp:
                 if kcm_runtime:
                     wait_for("APP_USERS_KCM", 60)
                     qmp("screendump", filename=str((out/"users-kcm.ppm").absolute()))
-                    page = subprocess.check_output(["tesseract", str(out/"users-kcm.ppm"), "stdout"],
-                                                   text=True, stderr=subprocess.DEVNULL).lower()
-                    if not all(text in page for text in ("add user", "astronaut", "change password")):
+                    # The controls are sparse across two columns. Tesseract's
+                    # default page segmentation joins "Add user" and misses
+                    # the account name even when both are visibly rendered.
+                    page = subprocess.check_output(["tesseract", str(out/"users-kcm.ppm"), "stdout",
+                                                    "--psm", "11"], text=True, stderr=subprocess.DEVNULL).lower()
+                    page = "".join(page.split())
+                    if not all(label in page for label in ("adduser", "astronaut", "changepassword",
+                                                            "changepicture", "administrator")):
                         raise RuntimeError("Installed native KCM controls not visible")
                     wait_for("KCM_CREDENTIAL_CHANNEL", 60)
                     with socket.socket(socket.AF_UNIX) as channel:
