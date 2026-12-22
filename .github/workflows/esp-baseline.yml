@@ -10,10 +10,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Identify the exact loaders shipped on the first BLS channel ISO
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xorriso sbsigntool
+          sudo apt-get install -y xorriso sbsigntool pesign python3-cryptography
           curl -fsSL --retry 3 https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64-bls-v1/TuxOS-20261222010618.iso -o first.iso
           echo '264873a8a6f7f5494506fcf4eceaf210ae9cbd3fbe82d46cf3958a3786a7b69d  first.iso' | sha256sum -c -
           xorriso -osirrox on -indev first.iso -extract /shimx64.efi shim.efi -extract /bootx64.efi loader.efi
@@ -23,3 +26,4 @@ jobs:
             objdump -s -j .sbat "$f"
           done
           objdump -s -j .sbatlevel shim.efi
+          /usr/bin/python3 scripts/efi-metadata.py shim.efi loader.efi
