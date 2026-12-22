@@ -263,9 +263,14 @@ with tempfile.TemporaryDirectory() as tmp:
                 if kcm_runtime:
                     wait_for("APP_USERS_KCM", 60)
                     qmp("screendump", filename=str((out/"users-kcm.ppm").absolute()))
-                    page = subprocess.check_output(["tesseract", str(out/"users-kcm.ppm"), "stdout"],
-                                                   text=True, stderr=subprocess.DEVNULL).lower()
-                    if not all(text in page for text in ("add user", "astronaut", "change password")):
+                    # A desktop has sparse, independently laid-out labels.
+                    # Default paragraph segmentation joined "Add user" and
+                    # misread the account name in a genuine rendered frame.
+                    page = subprocess.check_output(
+                        ["tesseract", str(out/"users-kcm.ppm"), "stdout", "--psm", "11"],
+                        text=True, stderr=subprocess.DEVNULL).lower()
+                    if not all(text in page for text in
+                               ("add user", "astronaut", "change password", "change picture")):
                         raise RuntimeError("Installed native KCM controls not visible")
                     wait_for("KCM_CREDENTIAL_CHANNEL", 60)
                     with kcm_channel as channel:
