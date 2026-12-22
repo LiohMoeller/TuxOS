@@ -165,6 +165,36 @@ def stage(esp, pair):
     return directory.relative_to(esp)
 
 
+def prune(esp, current, previous, policy):
+    """Only after a confirmed fallback boot. Keep one usable earlier pair."""
+    known = {fingerprint(item): item for item in previous}
+    folders = []
+    for folder in (esp / "EFI/TuxOS").glob("boot-*"):
+        if not folder.is_dir() or {f.name for f in folder.iterdir()} != set(NAMES):
+            continue
+        pair = read_pair(folder)
+        key = hashes(pair)
+        if key in known and folder == esp / recovery_path(pair):
+            folders.append((key, folder))
+    keep = None
+    for item in previous:
+        key = fingerprint(item)
+        if not any(found == key for found, _ in folders):
+            continue
+        try:
+            check_policy([item, current], *policy)
+        except ValueError:
+            continue
+        keep = key
+        break
+    for key, folder in folders:
+        if key != keep and key != fingerprint(current) and hashes(read_pair(folder)) == key:
+            for name in NAMES:
+                (folder / name).unlink()
+            folder.rmdir()
+            sync_dir(folder.parent)
+
+
 class Boot:
     def __init__(self, disk, number, uuid, portable):
         self.disk, self.number, self.uuid, self.portable = disk, number, uuid, portable
@@ -277,6 +307,7 @@ def update(esp, source, state, boot, policy, boot_id):
             boot.cleanup(trial, directory)
         if record.get("phase") != "current" or record.get("pair") != list(hashes(target)):
             save("current")
+        prune(esp, current, manifest["previous"], policy)
         return "current"
     if record.get("phase") == "awaiting-fallback":
         require(record["pair"] == list(hashes(before)) and record["boot_id"] != boot_id,

@@ -48,6 +48,9 @@ Referenzprüfsummen.
    NVRAM-Teststart. Die betroffene Datei wird zunächst im selben Verzeichnis
    geschrieben, synchronisiert, geprüft und umbenannt. Der nächste Start
    bestätigt den portablen Pfad.
+6. Erst nach einem bestätigten Start über den Standardpfad entfernt der Dienst
+   veraltete, eindeutig erkannte Reservekopien. Er behält das aktuelle Paar und
+   höchstens einen zulässigen Vorgänger. Fremde Verzeichnisse bleiben erhalten.
 
 Auf FAT gibt es keine atomare Transaktion über zwei Dateien. Pro Start wird
 deshalb höchstens eine der beiden aktiven Dateien ersetzt. Wenn sich beide

@@ -1,4 +1,8 @@
 export DEBIAN_FRONTEND=noninteractive
+# No recommends in the image. Ensure the password checker has a usable dictionary.
+update-cracklib
+test -s /var/cache/cracklib/cracklib_dict.pwd
+python3 -I -c 'import pwquality; pwquality.PWQSettings().check("x7Js!9zR", None, None)'
 dpkg -i /tmp/tuxupdate.deb
 rm /tmp/tuxupdate.deb
 # Use the shared upstream systemd 263 ResourceProvider, not a second updater.

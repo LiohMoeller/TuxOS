@@ -22,6 +22,12 @@ for n in $(seq 1 90); do
     if pgrep -u live -x plasmashell && pgrep -u live -x kwin_wayland &&
         test -S /run/user/$(id -u live)/wayland-0 &&
         ip route show default | grep -q default && systemctl is-active plasmalogin; then
+        origin=$(findmnt -nro SOURCE --mountpoint /run/live/medium)
+        source_disk=$(lsblk -snro NAME,TYPE "$origin" | awk '$2 == "disk" {print $1; exit}')
+        if test -n "$source_disk" && test -e "/run/tuxos-medium-$source_disk" &&
+            udevadm info --query=property --name="/dev/$source_disk" | grep -qx UDISKS_IGNORE=1; then
+            echo QA_LIVE_MEDIUM_PROTECTED
+        fi
         echo TUXOS_PLASMA_READY
         break
     fi

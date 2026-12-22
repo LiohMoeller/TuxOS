@@ -22,7 +22,7 @@ However, this introduces a compiled C++ component, KF6 development/runtime depen
 
 ## Current implementation
 
-The installer currently uses `lsblk --json` and sysfs for the live inventory and stable identity checks. A KPMcore comparison tool is built and tested separately; the runtime remains lightweight and does not acquire an additional KDE partitioning dependency. `systemd-repart` remains the only partition-layout writer and owns the TuxOS-specific ESP, A/B verity system partitions, root and home layout. KPMcore must not become a competing partition writer.
+The installer currently uses `lsblk --json` and sysfs for the live inventory and stable identity checks. The live desktop includes KDE Partition Manager as a standalone utility. The installer uses UDisks as the live user for explicit unmount requests and keeps the KPMcore comparison tool in CI only. `systemd-repart` remains the only partition-layout writer and owns the TuxOS-specific ESP, A/B verity system partitions, root and home layout. KPMcore must not become a competing partition writer.
 
 ## Follow-up acceptance criteria for a KPMcore bridge
 

@@ -4,7 +4,7 @@ import unicodedata
 from pathlib import Path
 
 MIB = 1024**2
-CATALOG_COLUMNS = 61
+CATALOG_COLUMNS = 85
 LANGUAGES = ["Deutsch","English","Français","Italiano","Español","Nederlands","Português (Brasil)","日本語"]
 REGIONS = {
     "de_DE":"de","de_CH":"ch","de_AT":"at","en_US":"us","en_GB":"gb",
@@ -60,21 +60,44 @@ def eligible(disk, limit, busy, allowed_mounts=()):
                and not n.get("children") and n["maj:min"] not in busy
                for n in [dict(disk,children=[]),*disk.get("children",[])])
 
+def account_errors(r):
+    """One reason per field, shared between the live form and the worker."""
+    errors = {}
+    for key in ("name", "user", "host", "password"):
+        value = r.get(key)
+        if not isinstance(value, str) or not value:
+            errors[key] = "required"
+        elif any(unicodedata.category(c) == "Cc" for c in value):
+            errors[key] = "control"
+        elif key == "user":
+            if not re.fullmatch("[a-z][a-z0-9_-]{0,30}", value):
+                errors[key] = "user"
+            elif value in {"root", "live", "plasmalogin", "nobody"}:
+                errors[key] = "reserved"
+        elif key == "host" and not re.fullmatch("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", value):
+            errors[key] = "host"
+        elif key == "name" and (len(value) > 80 or ":" in value or not value.strip()):
+            errors[key] = "name"
+        elif key == "password":
+            if len(value) < 8:
+                errors[key] = "short"
+            elif len(value.encode()) > 255:
+                errors[key] = "long"
+            elif len(set(value)) < 5:
+                errors[key] = "distinct"
+    return errors
+
+
 def validate(r, zones):
     if isinstance(r,dict) and (type(r.get("language",1)) is not int or r.get("language",1) not in range(8)):
         raise ValueError("language")
     if type(r) is not dict or r.get("erase") is not True:
         raise ValueError("erase")
-    for k in ("disk","user","name","host","password","region","layout","zone"):
+    for k in ("disk","region","layout","zone"):
         if type(r.get(k)) is not str or not r[k] or any(unicodedata.category(c)=="Cc" for c in r[k]):
             raise ValueError(k)
     if r["region"] not in REGIONS or r["layout"] not in LAYOUTS or r["zone"] not in zones:
         raise ValueError("locale")
-    if not re.fullmatch("[a-z][a-z0-9_-]{0,30}",r["user"]) or r["user"] in {"root","live","plasmalogin","nobody"}:
-        raise ValueError("user")
-    if not re.fullmatch("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?",r["host"]):
-        raise ValueError("host")
-    if len(r["name"])>80 or ":" in r["name"] or not r["name"].strip():
-        raise ValueError("name")
-    if len(r["password"]) < 12 or len(r["password"].encode())>255 or len(set(r["password"]))<5:
-        raise ValueError("password")
+    errors = account_errors(r)
+    if errors:
+        raise ValueError(next(iter(errors)))

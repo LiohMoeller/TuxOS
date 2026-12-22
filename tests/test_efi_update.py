@@ -375,3 +375,27 @@ class Migration(unittest.TestCase):
         self.assertIn("timers.target.wants/tuxos-efi-update.timer", pack)
         self.assertLess(pack.index("bash scripts/efi-history"), pack.index('pack_system "$base"'))
         self.assertIn("gpgv --keyring", Path("scripts/efi-history").read_text())
+
+    def test_retire_only_known_obsolete_pairs_after_confirmation(self):
+        older = (b"shim", b"earlier loader")
+        unknown = (b"unrelated", b"loader")
+        self.history["previous"].append(info(older))
+        self.write_history()
+        obsolete = self.esp / efi.stage(self.esp, older)
+        foreign = self.esp / efi.stage(self.esp, unknown)
+        self.boot.portable = True
+        self.run_update()
+        self.assertTrue(obsolete.exists())
+        self.run_update(2)
+        self.assertFalse(obsolete.exists())
+        self.assertEqual(efi.read_pair(foreign), unknown)
+        for pair in (self.old, self.new):
+            self.assertEqual(efi.read_pair(self.esp/efi.recovery_path(pair)), pair)
+
+    def test_revoke_reserve_only_after_new_boot(self):
+        self.boot.portable = True
+        self.run_update()
+        self.policy[1] = esl(policy.SHA256, efi.sha256(b"authold").digest())
+        self.assertEqual(self.run_update(2), "current")
+        self.assertFalse((self.esp/efi.recovery_path(self.old)).exists())
+        self.assertEqual(efi.read_pair(self.fallback), self.new)
