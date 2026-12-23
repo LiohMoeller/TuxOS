@@ -297,18 +297,20 @@ K.ApplicationWindow {
     }
     component WelcomeAction: C.Button {
         id: actionCard
+        required property string titleText
+        text: ""
         required property string detail
         required property string symbol
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 118
-        Accessible.name: text
+        Accessible.name: titleText
         Accessible.description: detail
         padding: K.Units.largeSpacing
         contentItem: ColumnLayout {
             spacing: K.Units.smallSpacing
             K.Icon { source: actionCard.symbol; Layout.preferredWidth: 42; Layout.preferredHeight: 42; Layout.alignment: Qt.AlignHCenter }
-            C.Label { text: actionCard.text; font.bold: true; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
+            C.Label { objectName: actionCard.objectName + "Title"; text: actionCard.titleText; font.bold: true; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
             C.Label { text: actionCard.detail; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.8 }
         }
     }
@@ -452,6 +454,26 @@ K.ApplicationWindow {
             anchors.leftMargin: K.Units.largeSpacing
             anchors.rightMargin: K.Units.largeSpacing
             spacing: K.Units.largeSpacing
+            // The first interactive control is the language picker. Every
+            // choice is named in its own language, even before localization.
+            RowLayout {
+                visible: pageNo===0
+                Layout.fillWidth: true
+                spacing: K.Units.largeSpacing
+                K.Icon {
+                    source: "preferences-desktop-locale"
+                    Layout.preferredWidth: K.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: K.Units.iconSizes.smallMedium
+                }
+                Note { text: words[9]; font.bold: true; Layout.fillWidth: false }
+                Choice {
+                    objectName: "languages"
+                    model: regions.map(code => win.names[code])
+                    currentIndex: win.languageIndex
+                    Accessible.name: words[9]
+                    onActivated: index => selectVariant(index)
+                }
+            }
             K.Heading { text: heading; level: 1; Layout.fillWidth:true; wrapMode:Text.Wrap }
             ColumnLayout {
                 visible: pageNo===0
@@ -462,7 +484,7 @@ K.ApplicationWindow {
                     objectName: "welcomeFeatures"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    Layout.topMargin: Math.min(2 * K.Units.gridUnit, Math.max(K.Units.largeSpacing, win.height * 0.045))
+                    Layout.topMargin: K.Units.largeSpacing
                     spacing: K.Units.largeSpacing
                     Repeater {
                         model: [
@@ -501,13 +523,6 @@ K.ApplicationWindow {
             ColumnLayout {
                 visible: pageNo===1
                 Layout.fillWidth: true
-                Note { text: words[9]; font.bold: true }
-                Choice {
-                    objectName: "languages"
-                    model: regions.map(code => win.names[code])
-                    currentIndex: win.languageIndex
-                    onActivated: index => selectVariant(index)
-                }
                 Note { text: words[47] }
                 Note { text: words[10]; font.bold:true }
                 Choice {
@@ -540,12 +555,12 @@ K.ApplicationWindow {
                     rowSpacing: K.Units.largeSpacing
                     WelcomeAction {
                         objectName: "tryTuxOS"
-                        text: words[87]; detail: words[88]; symbol: "computer"
+                        titleText: words[87]; detail: words[88]; symbol: "computer"
                         onClicked: chooseTry()
                     }
                     WelcomeAction {
                         objectName: "installTuxOS"
-                        text: words[25]; detail: words[89]; symbol: "system-software-install"
+                        titleText: words[25]; detail: words[89]; symbol: "system-software-install"
                         onClicked: chooseInstall()
                     }
                 }

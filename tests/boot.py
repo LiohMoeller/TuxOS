@@ -160,12 +160,12 @@ with tempfile.TemporaryDirectory() as tmp:
         qmp("screendump",filename=str((out/"welcome.ppm").absolute()))
         if welcome_only:
             # Start in English; choose German through the actual welcome controls.
-            press("f6")
-            wait_for("KEYBOARD")
-            qmp("screendump",filename=str((out/"language-keyboard-en.ppm").absolute()))
             for index in (2,3,4,5,6,7,0):
                 press("f9")
                 wait_for("LANG"+str(index),12)
+            qmp("screendump",filename=str((out/"welcome-de.ppm").absolute()))
+            press("f6")
+            wait_for("KEYBOARD")
             press("y")
             press("f10")
             wait_for("KEYMAP_OK")

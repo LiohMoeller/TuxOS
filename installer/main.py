@@ -224,21 +224,31 @@ def launch():
                         if page == 0:
                             features=window.findChild(QQuickItem,"welcomeFeatures")
                             greetings=window.findChild(QQuickItem,"greetings")
-                            if not features or not greetings or not greetings.isVisible() or greetings.height() <= 0 or features.height() <= 0:
+                            selector=window.findChild(QQuickItem,"languages")
+                            if not features or not greetings or not greetings.isVisible() or greetings.height() <= 0 or features.height() <= 0 or not selector or not selector.isVisible() or selector.height() <= 0:
                                 print("Welcome layout missing",width,height,language,file=sys.stderr)
                                 app.exit(5)
                                 return
                         if page == 1:
                             selector=window.findChild(QQuickItem,"languages")
-                            if not selector or not selector.isVisible():
-                                print("Language selector missing",file=sys.stderr); app.exit(6); return
+                            keyboard=window.findChild(QQuickItem,"layouts")
+                            if not selector or selector.isVisible() or not keyboard or not keyboard.isVisible():
+                                print("Keyboard step should contain only the keyboard chooser",file=sys.stderr); app.exit(6); return
                         if page == 8:
                             for name, word in (("tryTuxOS",87),("installTuxOS",25),("liveShutdown",85),("liveRestart",27)):
                                 button=window.findChild(QQuickItem,name)
-                                if not button or not button.isVisible() or button.property("text") != props["catalog"][language][word]:
+                                card = name in ("tryTuxOS", "installTuxOS")
+                                prop = "titleText" if card else "text"
+                                if not button or not button.isVisible() or button.property(prop) != props["catalog"][language][word]:
                                     print("Live welcome action missing",width,height,language,name,file=sys.stderr)
                                     app.exit(6)
                                     return
+                                if card:
+                                    label = button.findChild(QQuickItem, name + "Title")
+                                    if button.property("text") or not label or not label.isVisible() or label.property("text") != button.property("titleText") or label.height() <= 0:
+                                        print("Welcome card title missing or duplicated",width,height,language,name,file=sys.stderr)
+                                        app.exit(6)
+                                        return
                         if window.property("heading")!=props["catalog"][language][86 if page==8 else page]:
                             app.exit(2)
                             return
@@ -300,6 +310,14 @@ def launch():
                 set_text("pass", "")
                 set_text("repeatPass", "")
                 combo=window.findChild(QObject,"layouts")
+                window.setProperty("pageNo",0)
+                window.setProperty("manual",False)
+                for regionIndex, layout in enumerate(REGIONS.values()):
+                    QMetaObject.invokeMethod(window,"selectVariant",Qt.ConnectionType.DirectConnection,
+                                             Q_ARG("QVariant",regionIndex))
+                    app.processEvents()
+                    if combo.property("currentText") != layout or window.property("pageNo") != 0 or window.property("applyingLanguage"):
+                        raise RuntimeError("first-page language selection did not suggest the correct keyboard")
                 for key in ("ch","ch(fr)"):
                     QMetaObject.invokeMethod(window,"selectLayout",Qt.ConnectionType.DirectConnection,
                                              Q_ARG("QVariant",LAYOUTS.index(key)))

@@ -83,6 +83,8 @@ def exercise(window, controller):
             if window.property("pageNo")!=expected:
                 report("NAV_ERROR")
                 return
+            if page == 0:
+                obj("keyboardTest").forceActiveFocus()
             if page == 2:
                 if check_usb_unmount():
                     return
@@ -126,11 +128,18 @@ def exercise(window, controller):
         if window.property("pageNo")==5:
             next_page()
     def language():
-        if window.property("pageNo") in (0,1):
+        if window.property("pageNo") == 0:
             index=(window.property("lang")+1)%8
-            QMetaObject.invokeMethod(window,"selectLanguage",Qt.ConnectionType.DirectConnection,Q_ARG("QVariant",index))
-            if window.property("pageNo")==1:
-                obj("keyboardTest").forceActiveFocus()
+            variant=(0,3,5,7,9,10,11,12)[index]
+            selector=obj("languages")
+            if not selector or not selector.isVisible():
+                report("NAV_ERROR")
+                return
+            # Exercise the callback of the actual visible language ComboBox.
+            QMetaObject.invokeMethod(selector,"activated",Qt.ConnectionType.DirectConnection,Q_ARG("int",variant))
+            if window.property("lang")!=index or window.property("languageIndex")!=variant or window.property("applyingLanguage"):
+                report("NAV_ERROR")
+                return
             QTimer.singleShot(400,lambda:report("LANG"+str(index)))
     def keymap():
         if window.property("pageNo") == 1:
