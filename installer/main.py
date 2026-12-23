@@ -3,7 +3,7 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from model import CATALOG_COLUMNS, LANGUAGES, LANGUAGE_CODES, REGIONS, LAYOUTS, validate, account_errors
-from preferences import clean_preferences, read_state, save_state, matches_session
+from preferences import clean_preferences, read_state, save_state, matches_session, welcome_start_page
 from PyQt6.QtCore import QMetaObject, Q_ARG, Qt, QObject, pyqtSlot, pyqtSignal, QLocale, QProcess, QUrl, QTimer
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
@@ -180,8 +180,8 @@ def launch():
     if auto and stored.get("done") and not stored.get("pending"):
         return 0
     pending=auto and stored.get("pending")
-    resume=bool(pending and matches_session(locale,os.environ.get("LANGUAGE",""),
-                                            stored["region"],stored["language"]))
+    resume_page=0 if "--smoke" in sys.argv else welcome_start_page(stored,auto,locale,os.environ.get("LANGUAGE",""))
+    resume=bool(pending and resume_page == 8)
     if pending:
         # Consume even when the locale did not take effect. Never relogin in a loop.
         save_state(controller.state_path,stored)
@@ -193,7 +193,7 @@ def launch():
         mapping=list(REGIONS.values()),times=zones, initialLanguage=initial,
         initialRegion=stored.get("region",locale), initialLayout=stored.get("layout",""),
         initialZone=stored.get("zone",local if local in zones else "UTC"),
-        autoWelcome=auto and not stored.get("done"), resumePage=8 if resume else 1 if pending else 0,
+        resumePage=resume_page,
         languageResumeFailed=bool(pending and not resume), catalog=[x.split("|") for x in (HERE/"strings").read_text().splitlines()])
     if len(props["catalog"]) != len(LANGUAGES) or any(len(row) != CATALOG_COLUMNS or not all(row) for row in props["catalog"]):
         print("Incomplete installer translation catalog",file=sys.stderr)

@@ -2,7 +2,7 @@
 import tempfile
 from pathlib import Path
 import unittest
-from installer.preferences import clean_preferences, read_state, save_state, matches_session
+from installer.preferences import clean_preferences, read_state, save_state, matches_session, welcome_start_page
 
 class Preferences(unittest.TestCase):
     def setUp(self):
@@ -32,3 +32,13 @@ class Preferences(unittest.TestCase):
         self.assertFalse(matches_session("de_CH","en_US","de_CH",0))
         self.assertFalse(matches_session("de_DE","de","de_CH",0))
         self.assertFalse(matches_session("pt_BR","pt_PT","pt_BR",6))
+
+
+    def test_welcome_resume_and_manual_reopen(self):
+        self.assertEqual(welcome_start_page({}, True, "de_CH", "de"), 0)
+        done = dict(self.prefs, done=True)
+        self.assertEqual(welcome_start_page(done, False, "de_CH", "de"), 8)
+        self.assertEqual(welcome_start_page(done, False, "en_US", ""), 1)
+        pending = dict(self.prefs, pending=True)
+        self.assertEqual(welcome_start_page(pending, True, "de_CH", "de"), 8)
+        self.assertEqual(welcome_start_page(pending, True, "en_US", ""), 1)

@@ -56,7 +56,7 @@ K.ApplicationWindow {
     readonly property int activeStep: pages.indexOf(pageNo)
     property bool applyingLanguage: false
     property bool languageError: languageResumeFailed
-    property bool automaticWelcome: autoWelcome
+    readonly property bool restartConfirmationVisible: restartConfirm.visible
     Component.onCompleted: {
         if (initialLayout !== "") manual=true
         if (resumePage !== 0) pageNo = resumePage
@@ -157,7 +157,7 @@ K.ApplicationWindow {
     }
     function next() {
         if (pageNo === 1) {
-            if (!automaticWelcome && bridge.needsRelogin(regions[languageIndex],lang))
+            if (bridge.needsRelogin(regions[languageIndex],lang))
                 restartConfirm.open()
             else applyWelcomePreferences()
             return
@@ -174,6 +174,12 @@ K.ApplicationWindow {
         } else if (pageNo === 7) bridge.reboot()
         else pageNo++
     }
+    function cancelLanguageRestart() { restartConfirm.close() }
+    function confirmLanguageRestart() {
+        if (!restartConfirmationVisible) return
+        restartConfirm.close()
+        applyWelcomePreferences()
+    }
     C.Dialog {
         id: restartConfirm
         title: words[93]
@@ -184,8 +190,8 @@ K.ApplicationWindow {
             Note { text: words[91]; Layout.fillWidth: true }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
-                C.Button { text: words[39]; onClicked: restartConfirm.close() }
-                C.Button { text: words[93]; highlighted: true; onClicked: { restartConfirm.close(); applyWelcomePreferences() } }
+                C.Button { text: words[23]; onClicked: cancelLanguageRestart() }
+                C.Button { text: words[93]; highlighted: true; onClicked: confirmLanguageRestart() }
             }
         }
     }

@@ -73,6 +73,9 @@ def exercise(window, controller):
                 QMetaObject.invokeMethod(window,"chooseInstall",Qt.ConnectionType.DirectConnection)
             else:
                 next_page()
+            if page == 1 and window.property("restartConfirmationVisible"):
+                report("LANGUAGE_CONFIRM")
+                return
             if page == 1 and window.property("applyingLanguage"):
                 report("SWITCHING")
                 return
@@ -99,6 +102,13 @@ def exercise(window, controller):
             print(type(err).__name__,traceback.extract_tb(err.__traceback__)[-1].lineno,flush=True)
             report("NAV_ERROR")
     def review():
+        if window.property("restartConfirmationVisible"):
+            QMetaObject.invokeMethod(window,"cancelLanguageRestart",Qt.ConnectionType.DirectConnection)
+            if window.property("pageNo") != 1 or window.property("applyingLanguage"):
+                report("NAV_ERROR")
+            else:
+                report("LANGUAGE_CANCEL")
+            return
         if window.property("pageNo")==4:
             secret=obj("pass").property("text")
             if len(secret) not in (8,24): report("INPUT_ERROR"); return
@@ -109,6 +119,10 @@ def exercise(window, controller):
             next_page()
             report("CONFIRM" if window.property("pageNo") == 5 else "INPUT_ERROR")
     def approve():
+        if window.property("restartConfirmationVisible"):
+            QMetaObject.invokeMethod(window,"confirmLanguageRestart",Qt.ConnectionType.DirectConnection)
+            report("SWITCHING" if window.property("applyingLanguage") else "NAV_ERROR")
+            return
         if window.property("pageNo")==5:
             next_page()
     def language():

@@ -51,3 +51,15 @@ def matches_session(locale, language_env, region, language):
     return (locale == region and effective == LANGUAGE_CODES[language].split("_")[0]
             and (LANGUAGE_CODES[language] != "pt_BR" or not language_env
                  or language_env.split(":")[0] == "pt_BR"))
+
+
+def welcome_start_page(stored, auto, locale, language_env):
+    """Resume a confirmed switch or a manually reopened welcome."""
+    if not stored:
+        return 0
+    current = matches_session(locale, language_env, stored["region"], stored["language"])
+    if stored.get("pending"):
+        return 8 if current else 1
+    if not auto and stored.get("done"):
+        return 8 if current else 1
+    return 0
