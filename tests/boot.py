@@ -152,31 +152,39 @@ with tempfile.TemporaryDirectory() as tmp:
             wanted = label.split() if case_sensitive else label.lower().split()
             for _ in range(timeout):
                 qmp("screendump",filename=str(frame.absolute()))
-                # Actual dark Breeze widgets have small light text which OCR
-                # misses at native resolution. Upscale the genuine frame for
-                # recognition only, preserving the unaltered evidence image.
+                # Different text sizes and Breeze button borders need both
+                # sparse and block OCR. In particular sparse OCR at scale 2
+                # drops "files" from the genuine Restore files button.
+                # Always match unique complete rendered text, never guess
+                # screen coordinates or change the unaltered evidence.
                 with Image.open(frame) as im:
                     width,height=im.size
-                    prepared=ImageOps.autocontrast(im.convert("L").resize((2*width,2*height),Image.Resampling.LANCZOS))
-                data=io.BytesIO()
-                prepared.save(data,format="PNG")
-                raw=subprocess.check_output(["tesseract","stdin","stdout","--psm","11","tsv"],
-                                           input=data.getvalue(),stderr=subprocess.DEVNULL).decode()
-                lines={}
-                for word in csv.DictReader(io.StringIO(raw),delimiter="\t"):
-                    if word["text"].strip():
-                        key=tuple(word[k] for k in ("page_num","block_num","par_num","line_num"))
-                        lines.setdefault(key,[]).append(word)
-                matches=[]
-                for line in lines.values():
-                    words=[w["text"] if case_sensitive else w["text"].lower() for w in line]
-                    for i in range(len(words)-len(wanted)+1):
-                        if words[i:i+len(wanted)]==wanted:
-                            matches.append(line[i:i+len(wanted)])
-                if len(matches)==1:
-                    boxes=matches[0]
-                    x=(min(int(w["left"]) for w in boxes)+max(int(w["left"])+int(w["width"]) for w in boxes))/4
-                    y=(min(int(w["top"]) for w in boxes)+max(int(w["top"])+int(w["height"]) for w in boxes))/4
+                    original=im.convert("L")
+                boxes=None
+                for scale,psm in ((2,"11"),(1,"11"),(2,"6")):
+                    prepared=ImageOps.autocontrast(original.resize(
+                        (scale*width,scale*height),Image.Resampling.LANCZOS))
+                    data=io.BytesIO()
+                    prepared.save(data,format="PNG")
+                    raw=subprocess.check_output(["tesseract","stdin","stdout","--psm",psm,"tsv"],
+                                               input=data.getvalue(),stderr=subprocess.DEVNULL).decode()
+                    lines={}
+                    for word in csv.DictReader(io.StringIO(raw),delimiter="\t"):
+                        if word["text"].strip():
+                            key=tuple(word[k] for k in ("page_num","block_num","par_num","line_num"))
+                            lines.setdefault(key,[]).append(word)
+                    matches=[]
+                    for line in lines.values():
+                        words=[w["text"] if case_sensitive else w["text"].lower() for w in line]
+                        for i in range(len(words)-len(wanted)+1):
+                            if words[i:i+len(wanted)]==wanted:
+                                matches.append(line[i:i+len(wanted)])
+                    if len(matches)==1:
+                        boxes=matches[0]
+                        break
+                if boxes:
+                    x=(min(int(w["left"]) for w in boxes)+max(int(w["left"])+int(w["width"]) for w in boxes))/(2*scale)
+                    y=(min(int(w["top"]) for w in boxes)+max(int(w["top"])+int(w["height"]) for w in boxes))/(2*scale)
                     qmp("input-send-event",events=[
                         {"type":"abs","data":{"axis":"x","value":int(x*32767/width)}},
                         {"type":"abs","data":{"axis":"y","value":int(y*32767/height)}}])
