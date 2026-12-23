@@ -4,6 +4,7 @@ set -euo pipefail
 out=${1:?output directory}
 mkdir -p "$out"
 export QT_QUICK_BACKEND=software QT_QPA_PLATFORM=xcb LANG=de_DE.UTF-8 LANGUAGE=de
+export QT_QUICK_CONTROLS_STYLE=org.kde.desktop QT_QPA_PLATFORMTHEME=kde QT_STYLE_OVERRIDE=Breeze XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6
 export XDG_RUNTIME_DIR="$(mktemp -d)"
 chmod 700 "$XDG_RUNTIME_DIR"
 pid=

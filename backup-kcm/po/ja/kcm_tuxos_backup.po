@@ -155,3 +155,9 @@ msgstr "後からいつでもシステム設定でバックアップを開けま
 
 msgid "Your files were restored to a separate folder."
 msgstr "ファイルは別のフォルダーに復元されました。"
+
+msgid "Back"
+msgstr "戻る"
+
+msgid "Nextcloud server"
+msgstr "Nextcloud サーバー"

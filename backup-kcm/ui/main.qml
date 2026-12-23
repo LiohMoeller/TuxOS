@@ -10,6 +10,10 @@ KCM.SimpleKCM {
     id: root
     implicitWidth: 760
     implicitHeight: 620
+    leftPadding: Kirigami.Units.largeSpacing * 2
+    rightPadding: Kirigami.Units.largeSpacing * 2
+    topPadding: Kirigami.Units.largeSpacing * 2
+    bottomPadding: Kirigami.Units.largeSpacing
     property var backupStatus: ({configured:false, schedule:"off", running:false})
     property var snapshots: []
     property var entries: []
@@ -66,12 +70,27 @@ KCM.SimpleKCM {
     Timer { interval: 3000; repeat: true; running: backupStatus.configured; onTriggered: if (!kcm.busy && !choosingBackup) kcm.request("status",{}) }
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
-        Kirigami.Heading { text: root.tr("Back up your files"); level: 2; Layout.fillWidth: true }
-        QQC.Label {
+        RowLayout {
+            visible: !choosingBackup
             Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: root.tr("Keep encrypted versions of your personal files on Nextcloud or an external drive. You can recover individual files or a whole backup.")
+            spacing: Kirigami.Units.largeSpacing
+            Kirigami.Icon {
+                source: "document-save"
+                Layout.alignment: Qt.AlignTop
+                Layout.preferredWidth: Kirigami.Units.iconSizes.large
+                Layout.preferredHeight: Kirigami.Units.iconSizes.large
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                Kirigami.Heading { text: root.tr("Back up your files"); level: 2; Layout.fillWidth: true }
+                QQC.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: root.tr("Keep encrypted versions of your personal files on Nextcloud or an external drive. You can recover individual files or a whole backup.")
+                }
+            }
         }
+        Kirigami.Separator { Layout.fillWidth: true; visible: !choosingBackup }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: root.error !== ""
@@ -81,26 +100,31 @@ KCM.SimpleKCM {
         QQC.BusyIndicator { running: kcm.busy || backupStatus.running; visible: running; Layout.alignment: Qt.AlignHCenter }
         QQC.Label { visible: backupStatus.running; text: root.tr("Backup is running…"); Layout.alignment: Qt.AlignHCenter }
         ColumnLayout {
-            visible: !backupStatus.configured
+            visible: !backupStatus.configured && !choosingBackup
             Layout.fillWidth: true
+            spacing: Kirigami.Units.largeSpacing
             QQC.Button {
                 text: root.tr("Set up a backup")
                 icon.name: "document-save"
                 enabled: !kcm.busy
                 onClicked: setup.openFor("new")
-                Layout.fillWidth: true
+                Layout.preferredWidth: Math.max(implicitWidth, 240)
+                Layout.minimumHeight: Kirigami.Units.gridUnit * 2
             }
             QQC.Button {
                 text: root.tr("Connect an existing backup")
                 icon.name: "document-revert"
                 enabled: !kcm.busy
                 onClicked: setup.openFor("existing")
-                Layout.fillWidth: true
+                Layout.preferredWidth: Math.max(implicitWidth, 240)
+                Layout.minimumHeight: Kirigami.Units.gridUnit * 2
             }
         }
         GridLayout {
-            visible: backupStatus.configured
+            visible: backupStatus.configured && !choosingBackup
             columns: 2
+            columnSpacing: Kirigami.Units.largeSpacing * 2
+            rowSpacing: Kirigami.Units.largeSpacing
             Layout.fillWidth: true
             QQC.Label { text: root.tr("Backup location") }
             QQC.Label {
@@ -117,6 +141,7 @@ KCM.SimpleKCM {
             QQC.ComboBox {
                 id: schedule
                 Layout.fillWidth: true
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 18
                 enabled: !kcm.busy && !backupStatus.running
                 textRole: "label"
                 valueRole: "id"
@@ -127,13 +152,15 @@ KCM.SimpleKCM {
         }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
-            visible: backupStatus.configured && !!backupStatus.lastError
+            visible: backupStatus.configured && !choosingBackup && !!backupStatus.lastError
             type: Kirigami.MessageType.Warning
             text: root.message(backupStatus.lastError)
         }
+        Kirigami.Separator { Layout.fillWidth: true; visible: backupStatus.configured && !choosingBackup }
         RowLayout {
-            visible: backupStatus.configured
+            visible: backupStatus.configured && !choosingBackup
             Layout.fillWidth: true
+            spacing: Kirigami.Units.largeSpacing
             QQC.Button {
                 text: root.tr("Back up now")
                 icon.name: "document-save"
@@ -147,11 +174,9 @@ KCM.SimpleKCM {
                 onClicked: root.loadSnapshots()
             }
             Item { Layout.fillWidth: true }
-            QQC.ToolButton {
+            QQC.Button {
                 icon.name: "settings-configure"
-                Accessible.name: root.tr("Change backup location")
-                QQC.ToolTip.visible: hovered
-                QQC.ToolTip.text: Accessible.name
+                text: root.tr("Change backup location")
                 enabled: !kcm.busy && !backupStatus.running
                 onClicked: setup.openFor("existing")
             }
@@ -170,9 +195,9 @@ KCM.SimpleKCM {
             RowLayout {
                 Layout.fillWidth: true
                 Kirigami.Heading { text: root.tr("Restore files"); level: 3; Layout.fillWidth: true }
-                QQC.ToolButton {
-                    icon.name: "window-close"
-                    Accessible.name: root.tr("Cancel")
+                QQC.Button {
+                    icon.name: "go-previous"
+                    text: root.tr("Back")
                     enabled: !kcm.busy
                     onClicked: choosingBackup=false
                 }
@@ -199,7 +224,7 @@ KCM.SimpleKCM {
             }
             QQC.Button {
                 visible: snapshots.length > 0
-                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignLeft
                 text: root.tr("Restore complete backup")
                 enabled: !kcm.busy && !backupStatus.running
                 onClicked: root.startRestore("/", versions.currentValue)
@@ -224,22 +249,28 @@ KCM.SimpleKCM {
             QQC.ScrollView {
                 visible: snapshot !== ""
                 Layout.fillWidth: true
-                Layout.preferredHeight: 200
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 15
+                Layout.fillHeight: true
                 ListView {
                     id: fileList
                     clip: true
                     model: entries
                     delegate: QQC.ItemDelegate {
                         required property var modelData
+                        required property int index
                         width: fileList.width
+                        highlighted: index === fileList.currentIndex
                         enabled: !kcm.busy && !backupStatus.running
-                        onClicked: modelData.directory ? root.browse(snapshot,modelData.path) : root.startRestore(modelData.path)
+                        onClicked: {
+                            fileList.currentIndex=index
+                            if (modelData.directory) root.browse(snapshot,modelData.path)
+                        }
                         contentItem: RowLayout {
                             Kirigami.Icon { source: modelData.directory ? "folder" : "text-x-generic"; Layout.preferredWidth: 24; Layout.preferredHeight: 24 }
                             QQC.Label { text: modelData.name; elide: Text.ElideRight; Layout.fillWidth: true }
-                            QQC.ToolButton {
+                            QQC.Button {
                                 icon.name: "document-revert"
-                                Accessible.name: root.tr("Restore")
+                                text: root.tr("Restore")
                                 onClicked: root.startRestore(modelData.path)
                             }
                         }
@@ -263,6 +294,8 @@ KCM.SimpleKCM {
         property string mode: "new"
         property string localFolder: ""
         property string setupError: ""
+        padding: Kirigami.Units.largeSpacing * 2
+        width: Math.min(root.width - Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 36)
         standardButtons: QQC.Dialog.NoButton
         function openFor(which) {
             setupError=""; mode=which; target.currentIndex=0; server.text=backupStatus.server || ""; username.text=backupStatus.username || ""; repoFolder.text=backupStatus.folder || "TuxOS-Backup"; localFolder=backupStatus.local || ""; open()
@@ -275,49 +308,68 @@ KCM.SimpleKCM {
                 type: Kirigami.MessageType.Error
                 text: setup.setupError
             }
-            QQC.Label { text: root.tr("Backup location"); font.bold: true }
-            QQC.ComboBox {
-                id: target
+            Kirigami.FormLayout {
                 Layout.fillWidth: true
-                model: [root.tr("Nextcloud"),root.tr("Local or external drive")]
-                Accessible.name: root.tr("Backup location")
-            }
-            QQC.Label { visible: target.currentIndex===0; text: root.tr("Nextcloud server, e.g. https://cloud.example.org"); wrapMode: Text.Wrap; Layout.fillWidth: true }
-            QQC.TextField { id: server; visible: target.currentIndex===0; Layout.fillWidth: true; placeholderText: root.tr("Nextcloud server, e.g. https://cloud.example.org"); Accessible.name: placeholderText }
-            QQC.Label { visible: target.currentIndex===0; text: root.tr("Nextcloud username") }
-            QQC.TextField { id: username; visible: target.currentIndex===0; Layout.fillWidth: true; placeholderText: root.tr("Nextcloud username"); Accessible.name: placeholderText }
-            QQC.Label { visible: target.currentIndex===0; text: root.tr("Nextcloud app password") }
-            QQC.TextField {
-                id: token
-                visible: target.currentIndex===0
-                Layout.fillWidth: true
-                placeholderText: root.tr("Nextcloud app password")
-                Accessible.name: placeholderText
-                echoMode: TextInput.Password
-                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-            }
-            QQC.Label {
-                visible: target.currentIndex===0
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: root.tr("Create an app password in Nextcloud under Personal settings → Security.")
-            }
-            QQC.Label { visible: target.currentIndex===0; text: root.tr("Backup folder") }
-            QQC.TextField { id: repoFolder; visible: target.currentIndex===0; Layout.fillWidth: true; placeholderText: root.tr("Backup folder"); Accessible.name: placeholderText }
-            QQC.Button {
-                visible: target.currentIndex===1
-                Layout.fillWidth: true
-                text: setup.localFolder || root.tr("Choose a folder on an external drive")
-                onClicked: folderDialog.open()
-            }
-            QQC.Label { text: root.tr("Backup password (at least 8 characters)"); Layout.fillWidth: true; wrapMode: Text.Wrap }
-            QQC.TextField {
-                id: password
-                Layout.fillWidth: true
-                placeholderText: root.tr("Backup password (at least 8 characters)")
-                Accessible.name: placeholderText
-                echoMode: TextInput.Password
-                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                QQC.ComboBox {
+                    id: target
+                    Kirigami.FormData.label: root.tr("Backup location")
+                    model: [root.tr("Nextcloud"),root.tr("Local or external drive")]
+                    Accessible.name: root.tr("Backup location")
+                    Layout.fillWidth: true
+                }
+                QQC.TextField {
+                    id: server
+                    visible: target.currentIndex===0
+                    Kirigami.FormData.label: root.tr("Nextcloud server")
+                    Layout.fillWidth: true
+                    placeholderText: "https://cloud.example.org"
+                    Accessible.name: root.tr("Nextcloud server")
+                }
+                QQC.TextField {
+                    id: username
+                    visible: target.currentIndex===0
+                    Kirigami.FormData.label: root.tr("Nextcloud username")
+                    Layout.fillWidth: true
+                    Accessible.name: root.tr("Nextcloud username")
+                }
+                QQC.TextField {
+                    id: token
+                    visible: target.currentIndex===0
+                    Kirigami.FormData.label: root.tr("Nextcloud app password")
+                    Layout.fillWidth: true
+                    Accessible.name: root.tr("Nextcloud app password")
+                    echoMode: TextInput.Password
+                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                }
+                QQC.Label {
+                    visible: target.currentIndex===0
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    opacity: 0.8
+                    text: root.tr("Create an app password in Nextcloud under Personal settings → Security.")
+                }
+                QQC.TextField {
+                    id: repoFolder
+                    visible: target.currentIndex===0
+                    Kirigami.FormData.label: root.tr("Backup folder")
+                    Layout.fillWidth: true
+                    Accessible.name: root.tr("Backup folder")
+                }
+                QQC.Button {
+                    visible: target.currentIndex===1
+                    Kirigami.FormData.label: root.tr("Backup folder")
+                    Layout.fillWidth: true
+                    text: setup.localFolder || root.tr("Choose a folder on an external drive")
+                    onClicked: folderDialog.open()
+                }
+                QQC.TextField {
+                    id: password
+                    Kirigami.FormData.label: root.tr("Backup password (at least 8 characters)")
+                    Layout.fillWidth: true
+                    Accessible.name: root.tr("Backup password (at least 8 characters)")
+                    echoMode: TextInput.Password
+                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                }
             }
             QQC.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: root.tr("Keep this password safe. It is required to recover your files.") }
             RowLayout {
