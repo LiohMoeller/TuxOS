@@ -55,6 +55,21 @@ probe_app() {
 }
 if [ ! -f "$stamp" ]; then
     echo "$IMAGE_VERSION" > "$stamp"
+    # New installations offer recovery once. The host clicks the real Later
+    # button; the rest of the installed-system QA waits for the dialog to close.
+    for n in $(seq 1 80); do
+        if test -s "$home/.config/tuxos-backup/restore-offered.json" && pgrep -u astronaut -x kdialog >/dev/null; then break; fi
+        sleep 1
+    done
+    test -s "$home/.config/tuxos-backup/restore-offered.json"
+    pgrep -u astronaut -x kdialog >/dev/null
+    echo QA_BACKUP_OFFER
+    for n in $(seq 1 90); do
+        if ! pgrep -u astronaut -x kdialog >/dev/null; then break; fi
+        sleep 1
+    done
+    ! pgrep -u astronaut -x kdialog >/dev/null
+    echo QA_BACKUP_LATER
     # Emulate an existing BLS disk: only the signed fallback pair, no EFI
     # service state, no enabled unit in /etc and no prior recovery directory.
     efi_check current
@@ -113,6 +128,24 @@ PYTHON
     fi
     echo QA_USERS_KCM_DISCOVERY
     if test -e /dev/virtio-ports/org.tuxos.kcm-qa; then
+        # Actual encrypted home, actual KDE session and genuine Restic snapshot.
+        # This disposable QA account and directory are never a real user's data.
+        repo=$(mktemp -d /var/lib/tuxos/qa-backup-XXXXXX)
+        chown astronaut: "$repo"
+        user_session mkdir -p "$home/Documents"
+        user_session sh -c 'printf "Sample document\n" > "$HOME/Documents/Welcome.txt"'
+        printf '{"action":"configure","mode":"new","kind":"local","local":"%s","password":"disposable-kcm-qa-only"}\n' "$repo" | user_session /usr/bin/python3 -I /usr/lib/tuxos/backupctl.py
+        printf '{"action":"backup"}\n' | user_session /usr/bin/python3 -I /usr/lib/tuxos/backupctl.py
+        user_session systemd-run --user --unit=qa-backup-page --property=Type=exec kcmshell6 kcm_tuxos_backup
+        sleep 8
+        user_session systemctl --user is-active qa-backup-page.service
+        echo QA_APP_BACKUP_KCM
+        for n in $(seq 1 90); do
+            if ! user_session systemctl --user is-active --quiet qa-backup-page.service; then break; fi
+            sleep 1
+        done
+        ! user_session systemctl --user is-active --quiet qa-backup-page.service
+        echo QA_BACKUP_REVIEWED
         user_session systemd-run --user --unit=qa-kcm-page --property=Type=exec kcmshell6 kcm_tuxos_users
         sleep 8
         user_session systemctl --user is-active qa-kcm-page.service

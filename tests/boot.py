@@ -146,6 +146,41 @@ with tempfile.TemporaryDirectory() as tmp:
         def press(key):
             qmp("send-key",keys=[{"type":"qcode","data":key}],**{"hold-time":60})
             time.sleep(.14)
+        def click_label(frame, label, timeout=30, case_sensitive=False):
+            import csv, io
+            from PIL import Image
+            wanted = label.split() if case_sensitive else label.lower().split()
+            for _ in range(timeout):
+                qmp("screendump",filename=str(frame.absolute()))
+                raw=subprocess.check_output(["tesseract",str(frame),"stdout","--psm","11","tsv"],
+                                            text=True,stderr=subprocess.DEVNULL)
+                lines={}
+                for word in csv.DictReader(io.StringIO(raw),delimiter="\t"):
+                    if word["text"].strip():
+                        key=tuple(word[k] for k in ("page_num","block_num","par_num","line_num"))
+                        lines.setdefault(key,[]).append(word)
+                matches=[]
+                for line in lines.values():
+                    words=[w["text"] if case_sensitive else w["text"].lower() for w in line]
+                    for i in range(len(words)-len(wanted)+1):
+                        if words[i:i+len(wanted)]==wanted:
+                            matches.append(line[i:i+len(wanted)])
+                if len(matches)==1:
+                    boxes=matches[0]
+                    x=(min(int(w["left"]) for w in boxes)+max(int(w["left"])+int(w["width"]) for w in boxes))/2
+                    y=(min(int(w["top"]) for w in boxes)+max(int(w["top"])+int(w["height"]) for w in boxes))/2
+                    with Image.open(frame) as im: width,height=im.size
+                    qmp("input-send-event",events=[
+                        {"type":"abs","data":{"axis":"x","value":int(x*32767/width)}},
+                        {"type":"abs","data":{"axis":"y","value":int(y*32767/height)}}])
+                    time.sleep(.25)
+                    qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":True}}])
+                    time.sleep(.14)
+                    qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":False}}])
+                    return
+                time.sleep(.5)
+            raise RuntimeError("Could not locate native UI button "+label)
+
         def wait_for(marker, timeout=60, occurrence=1):
             for _ in range(timeout):
                 output=serial.read_text(errors="replace")
@@ -314,10 +349,25 @@ with tempfile.TemporaryDirectory() as tmp:
             wait_for("UNLOCKED",160,attempt)
             qmp("screendump",filename=str((out/f"installed-{attempt}.ppm").absolute()))
             if attempt == 1:
+                wait_for("BACKUP_OFFER",120)
+                click_label(out/"backup-first-login.ppm","Later",case_sensitive=True)
+                wait_for("BACKUP_LATER",45)
                 for app in ("tuxupdate", "plasma-discover"):
                     wait_for("APP_"+app,90)
                     qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
                 if kcm_runtime:
+                    wait_for("APP_BACKUP_KCM",120)
+                    click_label(out/"backup-kcm.ppm","Restore files")
+                    click_label(out/"backup-kcm-restore.ppm","Browse backup")
+                    time.sleep(3)
+                    qmp("screendump",filename=str((out/"backup-kcm-browse.ppm").absolute()))
+                    # Verify real files from the snapshot appear in the live module.
+                    text=subprocess.check_output(["tesseract",str(out/"backup-kcm-browse.ppm"),"stdout","--psm","11"],
+                                                 text=True,stderr=subprocess.DEVNULL).lower()
+                    if not all(word in text for word in ("documents","restore")):
+                        raise RuntimeError("Actual backup snapshot browser did not render")
+                    qmp("send-key",keys=[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f4"}],**{"hold-time":60})
+                    wait_for("BACKUP_REVIEWED",30)
                     wait_for("APP_USERS_KCM", 60)
                     qmp("screendump", filename=str((out/"users-kcm.ppm").absolute()))
                     # A desktop has sparse, independently laid-out labels.

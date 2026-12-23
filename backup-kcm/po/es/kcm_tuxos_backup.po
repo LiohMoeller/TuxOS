@@ -161,3 +161,30 @@ msgstr "Atrás"
 
 msgid "Nextcloud server"
 msgstr "Servidor Nextcloud"
+
+msgid "The backup server is not reachable. Check your connection."
+msgstr "No se puede acceder al servidor de copias. Comprueba la conexión."
+
+msgid "Waiting for an unmetered connection."
+msgstr "Esperando una conexión sin límite de datos."
+
+msgid "Do not back up Downloads"
+msgstr "No guardar Descargas"
+
+msgid "Only back up over unmetered connections"
+msgstr "Hacer copias solo con conexiones sin límite de datos"
+
+msgid "The automatic backup will resume when the connection is available."
+msgstr "La copia automática se reanudará cuando la conexión esté disponible."
+
+msgid "Also reinstall my apps"
+msgstr "Volver a instalar también mis aplicaciones"
+
+msgid "Installed apps:"
+msgstr "Aplicaciones instaladas:"
+
+msgid "Already installed:"
+msgstr "Ya instaladas:"
+
+msgid "Could not install:"
+msgstr "No instaladas:"

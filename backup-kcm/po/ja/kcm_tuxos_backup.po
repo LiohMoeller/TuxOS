@@ -161,3 +161,30 @@ msgstr "戻る"
 
 msgid "Nextcloud server"
 msgstr "Nextcloud サーバー"
+
+msgid "The backup server is not reachable. Check your connection."
+msgstr "バックアップサーバーに接続できません。接続を確認してください。"
+
+msgid "Waiting for an unmetered connection."
+msgstr "従量制でない接続を待機しています。"
+
+msgid "Do not back up Downloads"
+msgstr "ダウンロードをバックアップしない"
+
+msgid "Only back up over unmetered connections"
+msgstr "従量制でない接続でのみバックアップ"
+
+msgid "The automatic backup will resume when the connection is available."
+msgstr "接続が利用可能になると自動バックアップが再開されます。"
+
+msgid "Also reinstall my apps"
+msgstr "アプリも再インストールする"
+
+msgid "Installed apps:"
+msgstr "インストールしたアプリ："
+
+msgid "Already installed:"
+msgstr "インストール済み："
+
+msgid "Could not install:"
+msgstr "インストールできなかったアプリ："

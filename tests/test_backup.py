@@ -63,8 +63,22 @@ class Backend(unittest.TestCase):
         restic=os.environ.get("TEST_RESTIC") or shutil.which(b.RESTIC)
         if not restic: self.skipTest("restic not installed")
         with patch.object(b,"RESTIC",restic),patch.object(b,"set_schedule"):
-            data={"kind":"local","mode":"new","local":str(self.repo),"password":"disposable-test-only"}
+            data={"kind":"local","mode":"new","local":str(self.repo),"password":"disposable-test-only","excludeDownloads":True}
             b.configure(data)
+            downloaded=self.home/"Downloads/large.iso"
+            downloaded.parent.mkdir()
+            downloaded.write_text("excluded download")
+            binary=self.home/".local/share/flatpak/app/org.example.App/binary"
+            binary.parent.mkdir(parents=True)
+            binary.write_text("excluded program")
+            appdata=self.home/".var/app/org.example.App/data/settings"
+            appdata.parent.mkdir(parents=True)
+            appdata.write_text("personal app data")
+            sample={"ref":"app/org.example.App/"+__import__("platform").machine()+"/stable","remote":"flathub","url":"https://dl.flathub.org/repo"}
+            manifest=patch.object(b,"flatpak_inventory",return_value=[sample])
+            manifest.start(); self.addCleanup(manifest.stop)
+            dl=patch.object(b,"download_folder",return_value=downloaded.parent)
+            dl.start(); self.addCleanup(dl.stop)
             f=self.home/"Documents/example [*?].txt"
             f.parent.mkdir()
             f.write_text("first version")
@@ -85,6 +99,16 @@ class Backend(unittest.TestCase):
             self.assertEqual((whole/str(f).lstrip("/")).read_text(),"first version")
             self.assertFalse((whole/str(b.ROOT).lstrip("/")).exists())
             self.assertFalse((whole/str(self.home/".cache").lstrip("/")).exists())
+            self.assertFalse((whole/str(downloaded).lstrip("/")).exists())
+            self.assertFalse((whole/str(binary).lstrip("/")).exists())
+            self.assertEqual((whole/str(appdata).lstrip("/")).read_text(),"personal app data")
+            self.assertEqual(b.snapshot_apps(b.require_config(),original),[sample])
+            with patch.object(b,"reinstall_apps",return_value={"appsInstalled":1}) as reinstall:
+                out=b.restore({"id":original,"path":"/","installApps":True})
+                self.assertEqual(out["appsInstalled"],1)
+                reinstall.assert_called_once_with([sample])
+            with self.assertRaisesRegex(b.Error,"invalid"):
+                b.restore({"id":original,"path":str(f),"installApps":True})
             self.assertNotEqual(whole,Path(result["target"]))
             b.configure(dict(data,mode="existing"))
             self.assertEqual(len(b.snapshots()["snapshots"]),2)
@@ -128,7 +152,7 @@ class Backend(unittest.TestCase):
                 raise
             except OSError: time.sleep(.1)
         else: self.fail("Disposable TLS WebDAV server did not start")
-        with patch.object(b,"RESTIC",restic),patch.dict(os.environ,{"SSL_CERT_FILE":str(cert),"NO_PROXY":"127.0.0.1,localhost","no_proxy":"127.0.0.1,localhost","PATH":str(Path(b.RCLONE).parent)+":"+os.environ["PATH"]}):
+        with patch.object(b,"RESTIC",restic),patch.object(b,"unmetered",return_value=True),patch.dict(os.environ,{"SSL_CERT_FILE":str(cert),"CURL_CA_BUNDLE":str(cert),"NO_PROXY":"127.0.0.1,localhost","no_proxy":"127.0.0.1,localhost","PATH":str(Path(b.RCLONE).parent)+":"+os.environ["PATH"]}):
             data={"kind":"nextcloud","server":url,"username":"test","token":"disposable-webdav-token",
                   "folder":"TuxOS-Backup","password":"disposable-test-only","mode":"new"}
             try:
@@ -144,6 +168,25 @@ class Backend(unittest.TestCase):
             snapshot=b.snapshots()["snapshots"][0]["id"]
             restored=Path(b.restore({"id":snapshot,"path":str(file)})["target"])/str(file).lstrip("/")
             self.assertEqual(restored.read_text(),"encrypted remote backup")
+
+    def test_unmetered_pending_and_app_sources(self):
+        b.write("config.json",{"kind":"nextcloud","unmeteredOnly":True})
+        with patch.object(b,"unmetered",return_value=False),patch.object(b,"restic") as restic:
+            with self.assertRaisesRegex(b.Error,"metered"): b.save_backup(defer=True)
+            restic.assert_not_called()
+            self.assertEqual(b.read("pending.json")["waiting"],"metered")
+        import platform
+        good={"ref":"app/org.example.App/"+platform.machine()+"/stable","remote":"flathub","url":"https://flathub.org/repo"}
+        changed={"ref":"app/org.example.Other/"+platform.machine()+"/stable","remote":"flathub","url":"https://other.example.org"}
+        with patch.object(b,"flatpak_remotes",return_value={"flathub":good["url"]}),patch.object(b,"flatpak_inventory",return_value=[]),patch.object(b,"check_https"),patch.object(b,"execute") as run:
+            result=b.reinstall_apps([good,changed])
+            self.assertEqual(result["appsInstalled"],1)
+            self.assertEqual(result["appsMissing"],[changed["ref"]])
+            run.assert_called_once_with([b.FLATPAK,"install","--user","--noninteractive","--assumeyes","--","flathub",good["ref"]],timeout=1800)
+        with patch.object(b,"execute",return_value="u 3"):
+            self.assertFalse(b.unmetered())
+        with patch.object(b,"execute",return_value="u 4"):
+            self.assertTrue(b.unmetered())
 
 if __name__ == "__main__":
     unittest.main()

@@ -161,3 +161,30 @@ msgstr "Terug"
 
 msgid "Nextcloud server"
 msgstr "Nextcloud-server"
+
+msgid "The backup server is not reachable. Check your connection."
+msgstr "De back-upserver is niet bereikbaar. Controleer je verbinding."
+
+msgid "Waiting for an unmetered connection."
+msgstr "Wachten op een verbinding zonder datalimiet."
+
+msgid "Do not back up Downloads"
+msgstr "Downloads niet back-uppen"
+
+msgid "Only back up over unmetered connections"
+msgstr "Alleen back-uppen via verbindingen zonder datalimiet"
+
+msgid "The automatic backup will resume when the connection is available."
+msgstr "De automatische back-up wordt hervat zodra de verbinding beschikbaar is."
+
+msgid "Also reinstall my apps"
+msgstr "Mijn apps ook opnieuw installeren"
+
+msgid "Installed apps:"
+msgstr "Geïnstalleerde apps:"
+
+msgid "Already installed:"
+msgstr "Al geïnstalleerd:"
+
+msgid "Could not install:"
+msgstr "Niet geïnstalleerd:"

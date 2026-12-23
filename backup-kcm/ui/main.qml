@@ -23,6 +23,8 @@ KCM.SimpleKCM {
     property string recovered: ""
     property string error: ""
     property bool choosingBackup: false
+    property int appCount: 0
+    property var appRestoreResult: ({})
     function tr(message) { return i18nd("kcm_tuxos_backup", message) }
     function message(code) {
         switch (code) {
@@ -32,17 +34,29 @@ KCM.SimpleKCM {
         case "storage": return tr("The backup location is unavailable. Check the drive or connection.")
         case "incomplete": return tr("Some files could not be backed up. Run another backup.")
         case "busy": return tr("A backup or restore is already running.")
+        case "network": return tr("The backup server is not reachable. Check your connection.")
+        case "metered": return tr("Waiting for an unmetered connection.")
         default: return tr("The operation failed. Check the connection and try again.")
         }
     }
-    function loadSnapshots() { choosingBackup=true; snapshot=""; entries=[]; snapshots=[]; kcm.request("snapshots", {}) }
+    function loadSnapshots() { choosingBackup=true; snapshot=""; entries=[]; snapshots=[]; appCount=0; reinstall.checked=false; kcm.request("snapshots", {}) }
+    function loadApps(id) {
+        appCount=0; reinstall.checked=false
+        if (id) kcm.request("apps", {id:id})
+    }
+    function selectBackup(id) {
+        snapshot=""; entries=[]; loadApps(id)
+    }
     function browse(id, path) { snapshot=id; kcm.request("list", {id:id,path:path}) }
     function browseSnapshot(id) {
         const chosen = snapshots.find(item => item.id === id)
         const start = chosen && chosen.paths.length === 1 ? chosen.paths[0] : "/"
         browse(id, start)
     }
-    function startRestore(path, id) { recovered=""; kcm.request("restore", {id:id || snapshot,path:path}) }
+    function startRestore(path, id, apps) {
+        recovered=""; appRestoreResult=({})
+        kcm.request("restore", {id:id || snapshot,path:path,installApps:!!apps})
+    }
     Component.onCompleted: kcm.request("status", {})
     Connections {
         target: kcm
@@ -54,7 +68,7 @@ KCM.SimpleKCM {
                 return
             }
             error=""
-            if (["status","configure","schedule","start"].includes(kcm.action)) {
+            if (["status","configure","schedule","options","start"].includes(kcm.action)) {
                 backupStatus=result
                 if (kcm.action==="configure") {
                     setup.close()
@@ -62,9 +76,15 @@ KCM.SimpleKCM {
                 }
             } else if (kcm.action==="snapshots") {
                 snapshots=result.snapshots
+                if (snapshots.length) Qt.callLater(function() { root.loadApps(versions.currentValue) })
+            } else if (kcm.action==="apps") {
+                appCount=result.appCount
             } else if (kcm.action==="list") {
                 entries=result.entries; folder=result.path; parentFolder=result.parent
-            } else if (kcm.action==="restore") recovered=result.target
+            } else if (kcm.action==="restore") {
+                recovered=result.target
+                appRestoreResult=result
+            }
         }
     }
     Timer { interval: 3000; repeat: true; running: backupStatus.configured; onTriggered: if (!kcm.busy && !choosingBackup) kcm.request("status",{}) }
@@ -150,6 +170,29 @@ KCM.SimpleKCM {
                 onActivated: kcm.request("schedule",{schedule:currentValue})
             }
         }
+        ColumnLayout {
+            visible: backupStatus.configured && !choosingBackup
+            Layout.fillWidth: true
+            QQC.CheckBox {
+                text: root.tr("Do not back up Downloads")
+                checked: !!backupStatus.excludeDownloads
+                enabled: !kcm.busy && !backupStatus.running
+                onToggled: kcm.request("options",{excludeDownloads:checked,unmeteredOnly:backupStatus.unmeteredOnly !== false})
+            }
+            QQC.CheckBox {
+                visible: backupStatus.kind==="nextcloud"
+                text: root.tr("Only back up over unmetered connections")
+                checked: backupStatus.unmeteredOnly !== false
+                enabled: !kcm.busy && !backupStatus.running
+                onToggled: kcm.request("options",{unmeteredOnly:checked,excludeDownloads:!!backupStatus.excludeDownloads})
+            }
+        }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: backupStatus.pending && !choosingBackup
+            type: Kirigami.MessageType.Information
+            text: root.tr("The automatic backup will resume when the connection is available.")
+        }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: backupStatus.configured && !choosingBackup && !!backupStatus.lastError
@@ -188,6 +231,15 @@ KCM.SimpleKCM {
             text: root.tr("Your files were restored to a separate folder.")
             actions: [Kirigami.Action { text: root.tr("Open folder"); icon.name: "folder-open"; onTriggered: kcm.openRecovery(recovered) }]
         }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: recovered !== "" && appRestoreResult.appsInstalled !== undefined
+            type: appRestoreResult.appsMissing && appRestoreResult.appsMissing.length ? Kirigami.MessageType.Warning : Kirigami.MessageType.Positive
+            text: root.tr("Installed apps:") + " " + (appRestoreResult.appsInstalled || 0) + " · " +
+                  root.tr("Already installed:") + " " + (appRestoreResult.appsPresent || 0) + " · " +
+                  root.tr("Could not install:") + " " + ((appRestoreResult.appsMissing || []).length) +
+                  ((appRestoreResult.appsMissing || []).length ? "\n" + appRestoreResult.appsMissing.join("\n") : "")
+        }
         ColumnLayout {
             visible: choosingBackup
             Layout.fillWidth: true
@@ -213,7 +265,7 @@ KCM.SimpleKCM {
                 enabled: !kcm.busy && snapshots.length > 0
                 model: snapshots.map(s => ({id:s.id, label:Qt.formatDateTime(new Date(s.time), Qt.locale().dateTimeFormat(Locale.ShortFormat))+" · "+s.host}))
                 textRole: "label"; valueRole: "id"
-                onActivated: root.browseSnapshot(currentValue)
+                onActivated: root.selectBackup(currentValue)
             }
             QQC.Label { visible: !snapshots.length; text: root.tr("No backups found.") }
             QQC.Button {
@@ -222,12 +274,19 @@ KCM.SimpleKCM {
                 text: root.tr("Browse backup")
                 onClicked: root.browseSnapshot(versions.currentValue)
             }
+            QQC.CheckBox {
+                id: reinstall
+                visible: root.appCount > 0
+                enabled: !kcm.busy && !backupStatus.running
+                text: root.tr("Also reinstall my apps") + " (" + root.appCount + ")"
+                checked: false
+            }
             QQC.Button {
                 visible: snapshots.length > 0
                 Layout.alignment: Qt.AlignLeft
                 text: root.tr("Restore complete backup")
                 enabled: !kcm.busy && !backupStatus.running
-                onClicked: root.startRestore("/", versions.currentValue)
+                onClicked: root.startRestore("/", versions.currentValue, reinstall.visible && reinstall.checked)
             }
             RowLayout {
                 visible: snapshot !== ""
@@ -386,7 +445,7 @@ KCM.SimpleKCM {
                         (target.currentIndex===0 ? server.text.length>0 && username.text.length>0 && token.text.length>0 && repoFolder.text.length>0 : setup.localFolder.length>0)
                     onClicked: {
                         setup.setupError=""
-                        kcm.request("configure", {mode:setup.mode,kind:target.currentIndex===0?"nextcloud":"local",server:server.text,username:username.text,token:token.text,folder:repoFolder.text,local:setup.localFolder,password:password.text})
+                        kcm.request("configure", {mode:setup.mode,kind:target.currentIndex===0?"nextcloud":"local",server:server.text,username:username.text,token:token.text,folder:repoFolder.text,local:setup.localFolder,password:password.text,excludeDownloads:!!backupStatus.excludeDownloads,unmeteredOnly:backupStatus.unmeteredOnly !== false})
                     }
                 }
                 QQC.BusyIndicator { running: kcm.busy; visible: running }

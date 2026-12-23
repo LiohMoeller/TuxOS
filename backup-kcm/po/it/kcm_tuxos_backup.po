@@ -161,3 +161,30 @@ msgstr "Indietro"
 
 msgid "Nextcloud server"
 msgstr "Server Nextcloud"
+
+msgid "The backup server is not reachable. Check your connection."
+msgstr "Il server di backup non è raggiungibile. Controlla la connessione."
+
+msgid "Waiting for an unmetered connection."
+msgstr "In attesa di una connessione non a consumo."
+
+msgid "Do not back up Downloads"
+msgstr "Non salvare i download"
+
+msgid "Only back up over unmetered connections"
+msgstr "Esegui backup solo su connessioni non a consumo"
+
+msgid "The automatic backup will resume when the connection is available."
+msgstr "Il backup automatico riprenderà quando la connessione sarà disponibile."
+
+msgid "Also reinstall my apps"
+msgstr "Reinstalla anche le mie app"
+
+msgid "Installed apps:"
+msgstr "App installate:"
+
+msgid "Already installed:"
+msgstr "Già installate:"
+
+msgid "Could not install:"
+msgstr "Non installate:"

@@ -115,7 +115,7 @@ jobs:
           /usr/bin/python3 - <<'PYTHON'
           from PIL import Image
           from pathlib import Path
-          for frame in Path("evidence/secure-installed").glob("users-kcm*.ppm"):
+          for frame in list(Path("evidence/secure-installed").glob("users-kcm*.ppm")) + list(Path("evidence/secure-installed").glob("backup-*.ppm")):
               with Image.open(frame) as picture:
                   picture.save(frame.with_suffix(".png"))
           PYTHON
@@ -123,7 +123,9 @@ jobs:
         if: always() && hashFiles('evidence/secure-installed/users-kcm*.png') != ''
         with:
           name: kcm-review-screenshots
-          path: evidence/secure-installed/users-kcm*.png
+          path: |
+            evidence/secure-installed/users-kcm*.png
+            evidence/secure-installed/backup-*.png
           if-no-files-found: error
           retention-days: 7
       - name: Verify updates on USB, VirtIO, SATA and NVMe without Secure Boot

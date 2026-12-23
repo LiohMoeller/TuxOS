@@ -5,6 +5,7 @@ import fcntl
 import gettext
 import json
 import os
+import platform
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
@@ -15,6 +16,14 @@ from urllib.parse import quote, urlsplit, urlunsplit
 RESTIC = "/usr/bin/restic"
 RCLONE = "/usr/bin/rclone"
 SYSTEMCTL = "/usr/bin/systemctl"
+FLATPAK = "/usr/bin/flatpak"
+CURL = "/usr/bin/curl"
+BUSCTL = "/usr/bin/busctl"
+XDG_USER_DIR = "/usr/bin/xdg-user-dir"
+RETRY_TIMER = "tuxos-backup-retry.timer"
+MANIFEST = Path(".local/state/tuxos-backup/flatpaks.json")
+APP_REF = re.compile(r"app/[A-Za-z0-9][A-Za-z0-9._-]{2,254}/[A-Za-z0-9_]+/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+REMOTE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 HOME = Path.home()
 ROOT = HOME / ".config/tuxos-backup"
 RECOVERY = HOME / "TuxOS-Recovered"
@@ -115,7 +124,18 @@ def dav_url(server, user):
     return urlunsplit(("https", parts.netloc, path, "", ""))
 
 
+def options(data):
+    result = {}
+    for key, default in (("excludeDownloads", False), ("unmeteredOnly", True)):
+        value = data.get(key, default)
+        if not isinstance(value, bool):
+            raise Error("invalid")
+        result[key] = value
+    return result
+
+
 def configure_data(data):
+    preferences = options(data)
     password = field(data.get("password"), minimum=8)
     if data.get("kind") == "local":
         path = Path(field(data.get("local"))).expanduser()
@@ -124,7 +144,7 @@ def configure_data(data):
         path = path.resolve()
         if path == Path("/") or path.is_relative_to(HOME) or HOME.is_relative_to(path):
             raise Error("storage")
-        return {"kind": "local", "local": str(path), "password": password}
+        return {"kind": "local", "local": str(path), "password": password, **preferences}
     if data.get("kind") != "nextcloud":
         raise Error("invalid")
     user = field(data.get("username"), maximum=256)
@@ -138,7 +158,7 @@ def configure_data(data):
     if not obscured:
         raise Error("operation")
     return {"kind": "nextcloud", "server": server, "url": url, "username": user,
-            "folder": folder, "token": obscured, "password": password}
+            "folder": folder, "token": obscured, "password": password, **preferences}
 
 
 def repo_environment(config):
@@ -161,7 +181,32 @@ def repo_environment(config):
     return "rclone:tuxos:" + config["folder"], env
 
 
+def check_https(url):
+    # Test the actual configured server, not a public connectivity probe.
+    # A 401/403/405 still proves a TLS connection; Restic authenticates afterward.
+    try:
+        execute([CURL, "--head", "--silent", "--output", "/dev/null",
+                 "--proto", "=https", "--connect-timeout", "5", "--max-time", "12",
+                 "--", url], timeout=15)
+    except Error:
+        raise Error("network") from None
+
+
+def unmetered():
+    # NetworkManager's global Metered property: NO=2, GUESS_NO=4.
+    # Unknown is not treated as unmetered, and local backups never call this.
+    try:
+        value = execute([BUSCTL, "--system", "get-property", "org.freedesktop.NetworkManager",
+                         "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager",
+                         "Metered"], timeout=5).strip()
+        return value in ("u 2", "u 4")
+    except Error:
+        return False
+
+
 def restic(config, *args, timeout=None):
+    if config["kind"] == "nextcloud":
+        check_https(config["url"])
     repo, env = repo_environment(config)
     return execute([RESTIC, "--repo", repo, *args], env=env, timeout=timeout)
 
@@ -170,17 +215,20 @@ def public_status():
     config = read("config.json")
     status = read("status.json", {})
     result = {"configured": bool(config), "schedule": "off", "running": False,
-              "lastBackup": status.get("lastBackup", ""), "lastError": status.get("lastError", "")}
+              "lastBackup": status.get("lastBackup", ""), "lastError": status.get("lastError", ""),
+              "pending": bool(read("pending.json")), "excludeDownloads": False, "unmeteredOnly": True}
     if config:
-        result.update({k: config[k] for k in ("kind", "server", "username", "folder", "local") if k in config})
+        result.update({k: config[k] for k in ("kind", "server", "username", "folder", "local",
+                                               "excludeDownloads", "unmeteredOnly") if k in config})
         for schedule, unit in TIMERS.items():
             r = subprocess.run([SYSTEMCTL, "--user", "is-enabled", unit],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
             if r.returncode == 0:
                 result["schedule"] = schedule
-        r = subprocess.run([SYSTEMCTL, "--user", "show", "-p", "ActiveState", "--value", "tuxos-backup.service"],
+        r = subprocess.run([SYSTEMCTL, "--user", "show", "-p", "ActiveState", "--value", "tuxos-backup.service", "tuxos-backup-manual.service",
+                            "tuxos-backup-retry.service"],
                            text=True, capture_output=True, timeout=10)
-        result["running"] = r.returncode == 0 and r.stdout.strip() in ("active", "activating", "reloading")
+        result["running"] = r.returncode == 0 and any(state in ("active", "activating", "reloading") for state in r.stdout.splitlines())
     return result
 
 
@@ -217,7 +265,17 @@ def set_schedule(schedule):
         if name != schedule:
             execute([SYSTEMCTL, "--user", "disable", "--now", unit], timeout=30)
     if schedule in TIMERS:
-        execute([SYSTEMCTL, "--user", "enable", "--now", TIMERS[schedule]], timeout=30)
+        execute([SYSTEMCTL, "--user", "enable", "--now", TIMERS[schedule], RETRY_TIMER], timeout=30)
+    else:
+        execute([SYSTEMCTL, "--user", "disable", "--now", RETRY_TIMER], timeout=30)
+        (ROOT / "pending.json").unlink(missing_ok=True)
+    return public_status()
+
+
+def set_options(data):
+    config = require_config()
+    config.update(options(data))
+    write("config.json", config)
     return public_status()
 
 
@@ -227,18 +285,120 @@ def pattern(path):
     return re.sub(r"([\\*?\[\]])", r"\\\1", str(path))
 
 
-def save_backup():
+def inside_home(path):
+    if not path.is_absolute() or not path.is_relative_to(HOME) or path == HOME:
+        return False
+    return ".." not in path.parts
+
+
+def download_folder():
+    try:
+        path = Path(execute([XDG_USER_DIR, "DOWNLOAD"], timeout=5).strip())
+    except Error:
+        path = HOME / "Downloads"
+    return path if inside_home(path) else None
+
+
+def excluded(config):
+    paths = [ROOT, RECOVERY, HOME / ".identity", HOME / ".identity-blob",
+             HOME / ".cache", HOME / ".local/share/Trash"]
+    # Exclude installed app binaries/runtimes and their content-addressed store,
+    # not the user's Flatpak application data (~/.var/app) or permissions.
+    for data_home in {HOME / ".local/share", Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")}:
+        if inside_home(data_home):
+            paths.extend(data_home / "flatpak" / name for name in
+                         ("app", "runtime", "repo", "exports", "appstream", ".removed", "oci"))
+    if config.get("excludeDownloads", False):
+        folder = download_folder()
+        if folder is not None:
+            paths.append(folder)
+    return paths
+
+
+def safe_remote_url(url):
+    try:
+        u = urlsplit(url)
+        if u.scheme == "https" and u.hostname and not (u.username or u.password or u.query or u.fragment):
+            return url.rstrip("/")
+    except (ValueError, TypeError):
+        pass
+    return ""
+
+
+def flatpak_remotes():
+    records = execute([FLATPAK, "remotes", "--user", "--columns=name:f,url:f,options:f"], timeout=30)
+    remotes = {}
+    for line in records.splitlines():
+        fields = line.split("\t")
+        if len(fields) != 3:
+            continue
+        name, url, flags = fields
+        if REMOTE_NAME.fullmatch(name) and "no-gpg-verify" not in flags and safe_remote_url(url):
+            remotes[name] = safe_remote_url(url)
+    return remotes
+
+
+def flatpak_inventory():
+    if not Path(FLATPAK).is_file():
+        return []
+    remotes = flatpak_remotes()
+    listing = execute([FLATPAK, "list", "--user", "--app",
+                       "--columns=application:f,arch:f,branch:f,origin:f"], timeout=30)
+    result = []
+    for line in listing.splitlines():
+        fields = line.split("\t")
+        if len(fields) != 4:
+            continue
+        app, arch, branch, origin = fields
+        ref = f"app/{app}/{arch}/{branch}"
+        if APP_REF.fullmatch(ref) and REMOTE_NAME.fullmatch(origin):
+            result.append({"ref":ref, "remote":origin, "url":remotes.get(origin, "")})
+    return result[:1000]
+
+
+def record_apps():
+    target = HOME / MANIFEST
+    target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    if target.parent.resolve() != target.parent or target.parent.stat().st_uid != os.getuid():
+        raise Error("storage")
+    try:
+        apps = flatpak_inventory()
+        complete = True
+    except Error:
+        apps, complete = [], False
+    with tempfile.NamedTemporaryFile(dir=target.parent, mode="w", encoding="utf-8", delete=False) as f:
+        path = Path(f.name)
+        try:
+            os.fchmod(f.fileno(), 0o600)
+            json.dump({"version":1, "complete":complete, "apps":apps}, f)
+            f.flush()
+            os.fsync(f.fileno())
+            path.replace(target)
+        finally:
+            path.unlink(missing_ok=True)
+
+
+def save_backup(defer=False):
     config = require_config()
     previous = read("status.json", {})
-    exclude = (ROOT, RECOVERY, HOME / ".identity", HOME / ".identity-blob",
-               HOME / ".cache", HOME / ".local/share/Trash")
-    flags = [f"--exclude={pattern(p)}" for p in exclude]
+    flags = [f"--exclude={pattern(p)}" for p in excluded(config)]
     try:
+        if config["kind"] == "nextcloud" and config.get("unmeteredOnly", True) and not unmetered():
+            raise Error("metered")
+        try:
+            record_apps()
+        except (OSError, Error):
+            # Never let unavailable optional app inventory prevent data backup,
+            # or include a stale inventory from a previous successful backup.
+            flags.append(f"--exclude={pattern(HOME / MANIFEST)}")
         restic(config, "backup", "--quiet", "--one-file-system", "--exclude-caches",
                "--tag", "tuxos-home", *flags, str(HOME))
     except Error as exc:
         write("status.json", dict(previous, lastError=str(exc), lastAttempt=now()))
+        if defer and str(exc) in ("network", "metered"):
+            write("pending.json", {"waiting":str(exc)})
         raise
+    (ROOT / "pending.json").unlink(missing_ok=True)
     write("status.json", {"lastBackup": now(), "lastAttempt": now(), "lastError": ""})
 
 
@@ -285,10 +445,85 @@ def listing(data):
             "path": folder, "parent": str(PurePosixPath(folder).parent)}
 
 
+def snapshot_apps(config, selected):
+    # Old backups do not have a manifest. Do not use restored files as code,
+    # and never allow an untrusted snapshot to provide a remote or flags.
+    records = json.loads(restic(config, "snapshots", "--json", selected, timeout=180))
+    item = next((i for i in records if i.get("id") == selected), None)
+    if not item or len(item.get("paths", [])) != 1:
+        return []
+    root = snapshot_path(item["paths"][0])
+    try:
+        raw = restic(config, "dump", selected, str(PurePosixPath(root) / MANIFEST), timeout=60)
+    except Error:
+        return []
+    if len(raw) > 1024 * 1024:
+        return []
+    try:
+        manifest = json.loads(raw)
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(manifest, dict) or manifest.get("version") != 1 or not manifest.get("complete"):
+        return []
+    apps = manifest.get("apps", [])
+    if not isinstance(apps, list):
+        return []
+    result = []
+    for app in apps[:1000]:
+        if not isinstance(app, dict):
+            continue
+        ref, remote, url = (app.get(key, "") for key in ("ref", "remote", "url"))
+        if (isinstance(ref, str) and isinstance(remote, str) and isinstance(url, str)
+                and APP_REF.fullmatch(ref) and REMOTE_NAME.fullmatch(remote)):
+            result.append({"ref":ref, "remote":remote, "url":safe_remote_url(url)})
+    return result
+
+
+def reinstall_apps(apps):
+    installed, failed, present = 0, [], 0
+    try:
+        remotes = flatpak_remotes()
+        current = {app["ref"] for app in flatpak_inventory()}
+    except Error:
+        return {"appsInstalled":0, "appsPresent":0, "appsMissing":[app["ref"] for app in apps]}
+    availability = {}
+    for app in apps:
+        ref = app["ref"]
+        if ref in current:
+            present += 1
+            continue
+        if (ref.split("/")[2] != platform.machine()
+                or not app["url"] or remotes.get(app["remote"]) != app["url"]):
+            failed.append(ref)
+            continue
+        url=app["url"]
+        if url not in availability:
+            try:
+                check_https(url)
+                availability[url]=True
+            except Error:
+                availability[url]=False
+        if not availability[url]:
+            failed.append(ref)
+            continue
+        try:
+            execute([FLATPAK, "install", "--user", "--noninteractive", "--assumeyes",
+                     "--", app["remote"], ref], timeout=1800)
+            installed += 1
+            current.add(ref)
+        except Error:
+            failed.append(ref)
+    return {"appsInstalled":installed, "appsPresent":present, "appsMissing":failed}
+
+
 def restore(data):
     selected = snapshot_id(data.get("id"))
     path = snapshot_path(data.get("path", "/"))
     config = require_config()
+    install_apps = data.get("installApps", False)
+    if not isinstance(install_apps, bool) or (install_apps and path != "/"):
+        raise Error("invalid")
+    apps = snapshot_apps(config, selected) if install_apps else []
     RECOVERY.mkdir(mode=0o700, exist_ok=True)
     if RECOVERY.is_symlink() or RECOVERY.resolve() != RECOVERY or RECOVERY.stat().st_uid != os.getuid():
         raise Error("storage")
@@ -299,7 +534,10 @@ def restore(data):
     if path != "/":
         args += ["--include=" + pattern(path)]
     restic(config, *args)
-    return {"target": str(target)}
+    result = {"target": str(target)}
+    if install_apps:
+        result.update(reinstall_apps(apps))
+    return result
 
 
 def request(data):
@@ -308,13 +546,17 @@ def request(data):
         return public_status()
     if action == "start":
         require_config()
-        execute([SYSTEMCTL, "--user", "start", "--no-block", "tuxos-backup.service"], timeout=30)
+        execute([SYSTEMCTL, "--user", "start", "--no-block", "tuxos-backup-manual.service"], timeout=30)
         return dict(public_status(), running=True)
     with lock():
         if action == "configure":
             return configure(data)
         if action == "schedule":
             return set_schedule(data.get("schedule"))
+        if action == "options":
+            return set_options(data)
+        if action == "apps":
+            return {"appCount": len(snapshot_apps(require_config(),snapshot_id(data.get("id"))))}
         if action == "snapshots":
             return snapshots()
         if action == "list":
@@ -322,7 +564,7 @@ def request(data):
         if action == "restore":
             return restore(data)
         if action == "backup":
-            save_backup()
+            save_backup(data.get("defer") is True)
             return public_status()
     raise Error("invalid")
 
@@ -332,12 +574,21 @@ def main():
     if os.getuid() == 0:
         return 1
     try:
-        data = {"action": "backup"} if sys.argv[1:] == ["--automatic"] else json.loads(sys.stdin.buffer.readline(65536))
+        mode = sys.argv[1:]
+        if mode == ["--retry"] and not read("pending.json"):
+            return 0
+        data = ({"action": "backup", "defer": mode in (["--automatic"], ["--retry"])}
+                if mode in (["--automatic"], ["--retry"], ["--manual"])
+                else json.loads(sys.stdin.buffer.readline(65536)))
         result = request(data)
         print(json.dumps(dict(ok=True, **result), ensure_ascii=False))
         return 0
     except Error as exc:
-        if sys.argv[1:] == ["--automatic"]:
+        if sys.argv[1:] in (["--automatic"], ["--retry"]) and str(exc) in ("metered", "network", "busy"):
+            # A scheduled job waits without repeated notifications, and retries
+            # only when explicitly enabled by the user's schedule.
+            return 0
+        if sys.argv[1:] in (["--automatic"], ["--retry"]):
             try:
                 tr = gettext.translation("kcm_tuxos_backup", fallback=True).gettext
                 subprocess.run(["/usr/bin/notify-send", "TuxOS", tr("Automatic backup failed. Open Backup in System Settings for details.")],
