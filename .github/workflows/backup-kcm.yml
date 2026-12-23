@@ -19,13 +19,14 @@ jobs:
       - name: Install Debian Sid development and backup packages
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make pkgconf qt6-declarative-dev libkf6coreaddons-dev libkf6kcmutils-dev libkf6i18n-dev gettext python3 systemsettings plasma-workspace libkf6kcmutils-bin qml6-module-org-kde-kcmutils dbus-x11 qt6-qpa-plugins qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-dialogs qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtqml-workerscript qml6-module-qtquick-window qml6-module-qtquick-templates restic rclone openssl curl flatpak xdg-user-dirs kdialog libnotify-bin xvfb xauth xdotool imagemagick locales tesseract-ocr tesseract-ocr-deu breeze breeze-icon-theme plasma-integration plasma-desktop plasma-desktoptheme
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make pkgconf qt6-declarative-dev libkf6coreaddons-dev libkf6kcmutils-dev libkf6i18n-dev gettext python3 nodejs systemsettings plasma-workspace libkf6kcmutils-bin qml6-module-org-kde-kcmutils dbus-x11 qt6-qpa-plugins qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-dialogs qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtqml-workerscript qml6-module-qtquick-window qml6-module-qtquick-templates restic rclone openssl curl flatpak xdg-user-dirs kdialog libnotify-bin xvfb xauth xdotool imagemagick locales tesseract-ocr tesseract-ocr-deu breeze breeze-icon-theme plasma-integration plasma-desktop plasma-desktoptheme
       - name: Build and install the native module and translations
         run: |
           cmake -S backup-kcm -B build/backup-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build/backup-kcm --parallel 2
           cmake --install build/backup-kcm
           install -Dm644 backup-kcm/backupctl.py /usr/lib/tuxos/backupctl.py
+          install -Dm644 branding/icons/128x128/tuxos.png /usr/share/icons/hicolor/128x128/apps/tuxos.png
           install -Dm644 backup-kcm/backup-first-run.py /usr/lib/tuxos/backup-first-run.py
           for p in backup-kcm/po/*/*.po; do msgfmt --check -o /tmp/backup-translation.mo "$p"; done
       - name: Verify native KDE discovery and Kirigami loading

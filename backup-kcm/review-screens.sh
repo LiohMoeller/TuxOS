@@ -89,8 +89,11 @@ if cmp -s "$out/03-backup-ready.png" "$out/04-restore-snapshot.png"; then
     capture 04-restore-snapshot
 fi
 ! cmp -s "$out/03-backup-ready.png" "$out/04-restore-snapshot.png"
-click_text "$out/04-restore-snapshot.png" "Sicherung durchsuchen"
+# The backup date now opens the personal checkbox tree directly.
+# Expand the genuine test folder using its rendered label.
+click_text "$out/04-restore-snapshot.png" "Dokumente"
 sleep 3
 capture 05-restore-browse
 ! cmp -s "$out/04-restore-snapshot.png" "$out/05-restore-browse.png"
+tesseract "$out/05-restore-browse.png" stdout -l deu --psm 11 2>/dev/null | grep -Fi "Willkommen"
 stop
