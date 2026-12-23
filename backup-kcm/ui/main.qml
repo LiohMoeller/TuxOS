@@ -386,13 +386,22 @@ KCM.SimpleKCM {
                 visible: snapshot !== ""
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
-                QQC.CheckBox {
-                    text: "TuxOS"
-                    tristate: true
-                    checkState: root.stateFor(root.backupRoot)
-                    enabled: !kcm.interactiveBusy && !backupStatus.running
-                    nextCheckState: function() { return checkState===Qt.Checked ? Qt.Unchecked : Qt.Checked }
-                    onClicked: root.setSelection(root.backupRoot,checkState===Qt.Checked)
+                RowLayout {
+                    Layout.fillWidth: true
+                    QQC.CheckBox {
+                        Accessible.name: "TuxOS"
+                        tristate: true
+                        checkState: root.stateFor(root.backupRoot)
+                        enabled: !kcm.interactiveBusy && !backupStatus.running
+                        nextCheckState: function() { return checkState===Qt.Checked ? Qt.Unchecked : Qt.Checked }
+                        onClicked: root.setSelection(root.backupRoot,checkState===Qt.Checked)
+                    }
+                    Kirigami.Icon {
+                        source: "tuxos"
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                    }
+                    QQC.Label { text: "TuxOS"; font.bold: true; Layout.fillWidth: true }
                 }
                 QQC.CheckBox {
                     text: root.tr("Show hidden files")
