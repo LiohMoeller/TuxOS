@@ -148,12 +148,20 @@ with tempfile.TemporaryDirectory() as tmp:
             time.sleep(.14)
         def click_label(frame, label, timeout=30, case_sensitive=False):
             import csv, io
-            from PIL import Image
+            from PIL import Image, ImageOps
             wanted = label.split() if case_sensitive else label.lower().split()
             for _ in range(timeout):
                 qmp("screendump",filename=str(frame.absolute()))
-                raw=subprocess.check_output(["tesseract",str(frame),"stdout","--psm","11","tsv"],
-                                            text=True,stderr=subprocess.DEVNULL)
+                # Actual dark Breeze widgets have small light text which OCR
+                # misses at native resolution. Upscale the genuine frame for
+                # recognition only, preserving the unaltered evidence image.
+                with Image.open(frame) as im:
+                    width,height=im.size
+                    prepared=ImageOps.autocontrast(im.convert("L").resize((2*width,2*height),Image.Resampling.LANCZOS))
+                data=io.BytesIO()
+                prepared.save(data,format="PNG")
+                raw=subprocess.check_output(["tesseract","stdin","stdout","--psm","11","tsv"],
+                                           input=data.getvalue(),stderr=subprocess.DEVNULL).decode()
                 lines={}
                 for word in csv.DictReader(io.StringIO(raw),delimiter="\t"):
                     if word["text"].strip():
@@ -167,9 +175,8 @@ with tempfile.TemporaryDirectory() as tmp:
                             matches.append(line[i:i+len(wanted)])
                 if len(matches)==1:
                     boxes=matches[0]
-                    x=(min(int(w["left"]) for w in boxes)+max(int(w["left"])+int(w["width"]) for w in boxes))/2
-                    y=(min(int(w["top"]) for w in boxes)+max(int(w["top"])+int(w["height"]) for w in boxes))/2
-                    with Image.open(frame) as im: width,height=im.size
+                    x=(min(int(w["left"]) for w in boxes)+max(int(w["left"])+int(w["width"]) for w in boxes))/4
+                    y=(min(int(w["top"]) for w in boxes)+max(int(w["top"])+int(w["height"]) for w in boxes))/4
                     qmp("input-send-event",events=[
                         {"type":"abs","data":{"axis":"x","value":int(x*32767/width)}},
                         {"type":"abs","data":{"axis":"y","value":int(y*32767/height)}}])
