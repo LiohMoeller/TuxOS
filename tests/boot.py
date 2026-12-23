@@ -329,6 +329,50 @@ with tempfile.TemporaryDirectory() as tmp:
                     if not all(text in page for text in
                                ("add user", "astronaut", "change password", "change picture")):
                         raise RuntimeError("Installed native KCM controls not visible")
+                    # Capture the real, empty Add user dialog before the
+                    # private QA credential channel is opened. Locate the
+                    # rendered button by OCR instead of a fixed pixel position.
+                    import csv
+                    import io
+                    words = subprocess.check_output(
+                        ["tesseract", str(out/"users-kcm.ppm"), "stdout", "--psm", "11", "tsv"],
+                        text=True, stderr=subprocess.DEVNULL)
+                    lines = {}
+                    for word in csv.DictReader(io.StringIO(words), delimiter="\t"):
+                        if word["text"].strip():
+                            key = tuple(word[k] for k in ("page_num", "block_num", "par_num", "line_num"))
+                            lines.setdefault(key, []).append(word)
+                    add_buttons = []
+                    for line in lines.values():
+                        for i in range(len(line)-1):
+                            if [w["text"].lower().strip("+") for w in line[i:i+2]] == ["add", "user"]:
+                                add_buttons.append(line[i:i+2])
+                    if len(add_buttons) != 1:
+                        raise RuntimeError("Add user button not unambiguously rendered")
+                    left, right = add_buttons[0]
+                    x = (int(left["left"]) + int(right["left"]) + int(right["width"])) / 2
+                    y = int(left["top"]) + int(left["height"]) / 2
+                    with Image.open(out/"users-kcm.ppm") as picture:
+                        width, height = picture.size
+                    qmp("input-send-event", events=[
+                        {"type": "abs", "data": {"axis": "x", "value": int(x*32767/width)}},
+                        {"type": "abs", "data": {"axis": "y", "value": int(y*32767/height)}}])
+                    time.sleep(.25)
+                    qmp("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": True}}])
+                    time.sleep(.14)
+                    qmp("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": False}}])
+                    dialog = out/"users-kcm-add.ppm"
+                    for _ in range(20):
+                        qmp("screendump", filename=str(dialog.absolute()))
+                        text = subprocess.check_output(["tesseract", str(dialog), "stdout", "--psm", "11"],
+                                                       text=True, stderr=subprocess.DEVNULL).lower()
+                        if all(label in text for label in ("full name", "username", "repeat password", "account type", "cancel")):
+                            break
+                        time.sleep(.5)
+                    else:
+                        raise RuntimeError("Native Add user dialog not rendered")
+                    print("QA_KCM_ADD_DIALOG_RENDERED", flush=True)
+                    press("esc")
                     wait_for("KCM_CREDENTIAL_CHANNEL", 60)
                     with kcm_channel as channel:
                         test_credentials = ["".join(secrets.choice(string.ascii_letters+string.digits)

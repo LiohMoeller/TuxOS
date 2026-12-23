@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <vector>
 #include <QImage>
+#include <QDebug>
 
 namespace {
 constexpr auto service = "org.freedesktop.home1";
@@ -72,6 +73,12 @@ QString call(sd_bus *b, sd_bus_message *m, sd_bus_message **reply=nullptr) {
     QString name=QString::fromUtf8(error.name ? error.name : "");
     sd_bus_error_free(&error);
     if (r>=0) return {};
+    // Only the validated D-Bus error name and errno, never a raw daemon
+    // message or account record, are safe to use in diagnostics.
+    if (QRegularExpression(QStringLiteral("^[A-Za-z0-9_.]{1,160}$")).match(name).hasMatch())
+        qWarning().noquote() << "TuxOS home1" << sd_bus_message_get_member(m) << "failed:" << name << "errno" << -r;
+    else
+        qWarning() << "TuxOS home1 call failed; errno" << -r;
     if (name.contains(QStringLiteral("LowPasswordQuality"))) return QStringLiteral("quality");
     if (name.contains(QStringLiteral("BadPassword"))) return QStringLiteral("password");
     if (name.contains(QStringLiteral("AccessDenied")) || name.contains(QStringLiteral("InteractiveAuthorizationRequired")))

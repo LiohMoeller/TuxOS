@@ -78,7 +78,6 @@ KCM.SimpleKCM {
         }
         RowLayout {
             Layout.fillWidth: true
-            Kirigami.Heading { level: 2; text: root.tr("Users") }
             Item { Layout.fillWidth: true }
             QQC.Button {
                 text: root.tr("Add user")
@@ -103,6 +102,7 @@ KCM.SimpleKCM {
                 Layout.fillHeight: true
                 ListView {
                     id: accountList
+                    Accessible.name: root.tr("Users")
                     model: kcm.users
                     currentIndex: root.selected
                     clip: true
@@ -128,34 +128,81 @@ KCM.SimpleKCM {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 visible: !!root.account
-                RowLayout {
-                    UserAvatar { source: root.account ? root.account.avatar : "" }
+                GridLayout {
+                    id: accountDetails
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    columns: 2
+                    columnSpacing: Kirigami.Units.largeSpacing
+                    rowSpacing: Kirigami.Units.smallSpacing
+                    readonly property real actionWidth: Math.max(pictureButton.implicitWidth,
+                                                                 passwordButton.implicitWidth,
+                                                                 removeButton.implicitWidth)
+
+                    UserAvatar {
+                        source: root.account ? root.account.avatar : ""
+                        Layout.rowSpan: 2
+                        Layout.alignment: Qt.AlignLeft | Qt.AlignTop
+                    }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Kirigami.Heading { level: 2; text: root.account ? root.account.realName || root.account.name : ""; wrapMode: Text.Wrap }
-                        QQC.Label { text: root.account ? root.account.name : "" }
-                        QQC.Button {
-                            text: root.tr("Change picture")
-                            icon.name: "document-edit"
-                            enabled: !kcm.busy && !!root.account && root.account.own
-                            onClicked: pictureDialog.open()
+                        spacing: Kirigami.Units.smallSpacing
+                        Kirigami.Heading {
+                            level: 2
+                            Layout.fillWidth: true
+                            text: root.account ? root.account.realName || root.account.name : ""
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                        }
+                        QQC.Label {
+                            Layout.fillWidth: true
+                            text: root.account ? root.account.name : ""
+                            opacity: 0.75
+                            elide: Text.ElideRight
                         }
                     }
-                }
-                Kirigami.FormLayout {
-                    Layout.fillWidth: true
+                    QQC.Button {
+                        id: pictureButton
+                        Layout.preferredWidth: accountDetails.actionWidth
+                        Layout.alignment: Qt.AlignLeft
+                        text: root.tr("Change picture")
+                        icon.name: "document-edit"
+                        enabled: !kcm.busy && !!root.account && root.account.own
+                        onClicked: pictureDialog.open()
+                    }
+                    Kirigami.Separator {
+                        Layout.columnSpan: 2
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        Layout.bottomMargin: Kirigami.Units.smallSpacing
+                    }
                     QQC.Label {
-                        Kirigami.FormData.label: root.tr("Account type")
+                        text: root.tr("Account type")
+                        Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
+                    }
+                    QQC.Label {
                         text: root.account && root.account.administrator ? root.tr("Administrator") : root.tr("Standard user")
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                    }
+                    QQC.Label {
+                        text: root.tr("Password")
+                        Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
                     }
                     QQC.Button {
-                        Kirigami.FormData.label: root.tr("Password")
+                        id: passwordButton
+                        Layout.preferredWidth: accountDetails.actionWidth
+                        Layout.alignment: Qt.AlignLeft
                         text: root.tr("Change password")
                         icon.name: "dialog-password"
                         enabled: !kcm.busy && !!root.account
                         onClicked: { passwordDialog.targetName=root.account.name; passwordDialog.open() }
                     }
+                    Item {}
                     QQC.Button {
+                        id: removeButton
+                        Layout.preferredWidth: accountDetails.actionWidth
+                        Layout.alignment: Qt.AlignLeft
                         text: root.tr("Remove user")
                         icon.name: "edit-delete"
                         enabled: !kcm.busy && !!root.account && root.currentAdmin && !root.account.own && root.account.inactive
@@ -181,11 +228,11 @@ KCM.SimpleKCM {
                     newPassword.text.length >= 8 && newPassword.text === repeatPassword.text
         })
         contentItem: Kirigami.FormLayout {
-            QQC.TextField { id: realName; Kirigami.FormData.label: root.tr("Full name"); maximumLength: 80 }
-            QQC.TextField { id: username; Kirigami.FormData.label: root.tr("Username"); maximumLength: 31 }
-            QQC.ComboBox { id: type; Kirigami.FormData.label: root.tr("Account type"); model: [root.tr("Standard user"),root.tr("Administrator")] }
-            PasswordInput { id: newPassword; Kirigami.FormData.label: root.tr("Password") }
-            PasswordInput { id: repeatPassword; Kirigami.FormData.label: root.tr("Repeat password") }
+            QQC.TextField { id: realName; Layout.fillWidth: true; Kirigami.FormData.label: root.tr("Full name"); maximumLength: 80 }
+            QQC.TextField { id: username; Layout.fillWidth: true; Kirigami.FormData.label: root.tr("Username"); maximumLength: 31 }
+            QQC.ComboBox { id: type; Layout.fillWidth: true; Kirigami.FormData.label: root.tr("Account type"); model: [root.tr("Standard user"),root.tr("Administrator")] }
+            PasswordInput { id: newPassword; Layout.fillWidth: true; Kirigami.FormData.label: root.tr("Password") }
+            PasswordInput { id: repeatPassword; Layout.fillWidth: true; Kirigami.FormData.label: root.tr("Repeat password") }
             QQC.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: root.tr("New home folders are encrypted with LUKS2.") }
         }
     }

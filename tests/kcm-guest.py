@@ -48,6 +48,19 @@ def probe_run(label, args, data=None):
         subprocess.run(user_session + ["test", "-x", str(probe)], check=False)
         subprocess.run(["journalctl", "-b", "_SYSTEMD_USER_UNIT=" + unit + ".service",
                         "--no-pager", "-n", "20"], check=False)
+        # The daemon's operation errors are essential to diagnose a failed
+        # lifecycle. Keep them confined to this disposable guest; omit records
+        # and redact every test credential before emitting bounded messages.
+        journal = subprocess.run(["journalctl", "-b", "-u", "systemd-homed.service",
+                                  "--no-pager", "-o", "cat", "-n", "60"],
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
+        for line in journal.stdout.splitlines():
+            if any(key in line.lower() for key in (b"secret", b"hashedpassword", b'password":', b'{"')):
+                continue
+            for value in values:
+                if value:
+                    line = line.replace(value, b"[redacted]")
+            print("QA_HOMED_DIAGNOSTIC", line[:400].decode("utf-8", errors="replace"), flush=True)
         raise
 
 def secret(value):

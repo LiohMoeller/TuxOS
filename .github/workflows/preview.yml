@@ -105,6 +105,26 @@ jobs:
         run: |
           TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/secure-optical python3 tests/boot.py
           TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_SMOKE_USB=1 TUXOS_EVIDENCE=evidence/secure-usb python3 tests/boot.py
+      - name: Install with Secure Boot and verify signed OTA and both rollback paths
+        run: |
+          TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
+      - name: Save KCM review screenshots
+        if: always() && hashFiles('evidence/secure-installed/users-kcm*.ppm') != ''
+        run: |
+          /usr/bin/python3 - <<'PYTHON'
+          from PIL import Image
+          from pathlib import Path
+          for frame in Path("evidence/secure-installed").glob("users-kcm*.ppm"):
+              with Image.open(frame) as picture:
+                  picture.save(frame.with_suffix(".png"))
+          PYTHON
+      - uses: actions/upload-artifact@v6
+        if: always() && hashFiles('evidence/secure-installed/users-kcm*.png') != ''
+        with:
+          name: kcm-review-screenshots
+          path: evidence/secure-installed/users-kcm*.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify updates on USB, VirtIO, SATA and NVMe without Secure Boot
         run: |
           for disk in usb virtio sata nvme; do
@@ -117,9 +137,6 @@ jobs:
           done
       - name: Verify portable EFI migration and rollback with Secure Boot
         run: TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=usb TUXOS_EVIDENCE=evidence/secure-external python3 tests/boot.py
-      - name: Install with Secure Boot and verify signed OTA and both rollback paths
-        run: |
-          TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
       - name: Enable Secure Boot after installation on SATA and exercise rollback
         run: |
           TUXOS_SECURE_AFTER_INSTALL=1 TUXOS_QEMU_DISK=sata TUXOS_EVIDENCE=evidence/secure-after-install python3 tests/boot.py

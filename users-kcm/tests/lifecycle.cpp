@@ -31,9 +31,9 @@ static void waitFor(QObject *module, const char *stage, bool success = true) {
     }
     require(!module->property("busy").toBool(), stage);
     const auto error = module->property("error").toString();
-    if (success && !error.isEmpty()) {
+    if (!error.isEmpty()) {
         // The KCM exposes only bounded error codes, never daemon messages.
-        std::fprintf(stderr, "KCM stage %s failed (%s)\n", stage, qPrintable(error));
+        std::fprintf(stderr, "KCM stage %s returned (%s)\n", stage, qPrintable(error));
     }
     require(error.isEmpty() == success, stage);
 }
@@ -74,6 +74,7 @@ int main(int argc, char **argv) {
         Q_ARG(QString, QStringLiteral("KCM QA user")), Q_ARG(QString, oldPassword),
         Q_ARG(bool, false)), "INVOKE_CREATE");
     waitFor(module, "CREATE");
+    std::fprintf(stderr, "QA_KCM_CREATE_OK\n");
     auto created = account(module, name);
     require(!created.isEmpty() && !created.value(QStringLiteral("administrator")).toBool() &&
             !created.value(QStringLiteral("own")).toBool() &&
@@ -81,9 +82,12 @@ int main(int argc, char **argv) {
     require(QMetaObject::invokeMethod(module, "password", Q_ARG(QString, name),
         Q_ARG(QString, QStringLiteral("invalid-current-password")), Q_ARG(QString, newPassword)), "INVOKE_BAD_PASSWORD");
     waitFor(module, "BAD_PASSWORD", false);
+    require(module->property("error").toString() == QStringLiteral("password"), "BAD_PASSWORD_REASON");
+    std::fprintf(stderr, "QA_KCM_BAD_PASSWORD_REJECTED\n");
     require(QMetaObject::invokeMethod(module, "password", Q_ARG(QString, name),
         Q_ARG(QString, oldPassword), Q_ARG(QString, newPassword)), "INVOKE_PASSWORD");
     waitFor(module, "PASSWORD");
+    std::fprintf(stderr, "QA_KCM_PASSWORD_OK\n");
     const auto avatars = module->property("avatars").toList();
     require(!avatars.isEmpty(), "PLASMA_AVATARS");
     require(QMetaObject::invokeMethod(module, "avatar", Q_ARG(QString, QStringLiteral("astronaut")),
