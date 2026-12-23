@@ -19,6 +19,7 @@ on:
       - 'branding/**'
       - 'installer/**'
       - 'users-kcm/**'
+      - 'backup-kcm/**'
       - 'tests/**'
       - 'ota/**'
       - '.github/workflows/preview.yml'

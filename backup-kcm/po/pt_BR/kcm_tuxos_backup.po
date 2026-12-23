@@ -1,0 +1,157 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Backup\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "A backup or restore is already running."
+msgstr "Já há um backup ou restauração em andamento."
+
+msgid "Automatic backup failed. Open Backup in System Settings for details."
+msgstr "O backup automático falhou. Abra Backup nas Configurações do Sistema para ver os detalhes."
+
+msgid "Automatic backups"
+msgstr "Backups automáticos"
+
+msgid "Back up now"
+msgstr "Fazer backup agora"
+
+msgid "Back up your files"
+msgstr "Faça backup dos seus arquivos"
+
+msgid "Backup"
+msgstr "Backup"
+
+msgid "Backup folder"
+msgstr "Pasta de backup"
+
+msgid "Backup is running…"
+msgstr "Backup em andamento…"
+
+msgid "Backup location"
+msgstr "Local do backup"
+
+msgid "Backup password (at least 8 characters)"
+msgstr "Senha do backup (pelo menos 8 caracteres)"
+
+msgid "Backups are kept until you remove them. Keep your backup password somewhere safe, separately from your computer."
+msgstr "Os backups são mantidos até você removê-los. Guarde a senha do backup em um local seguro, separado do computador."
+
+msgid "Browse backup"
+msgstr "Explorar backup"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Change backup location"
+msgstr "Alterar local do backup"
+
+msgid "Check the entered information."
+msgstr "Confira os dados inseridos."
+
+msgid "Choose a folder on an external drive"
+msgstr "Escolha uma pasta em uma unidade externa"
+
+msgid "Connect"
+msgstr "Conectar"
+
+msgid "Connect an existing backup"
+msgstr "Conectar um backup existente"
+
+msgid "Create an app password in Nextcloud under Personal settings → Security."
+msgstr "Crie uma senha de aplicativo no Nextcloud em Configurações pessoais → Segurança."
+
+msgid "Create backup"
+msgstr "Criar backup"
+
+msgid "Daily"
+msgstr "Diários"
+
+msgid "Enter the HTTPS address of your Nextcloud server."
+msgstr "Informe o endereço HTTPS do seu servidor Nextcloud."
+
+msgid "Keep encrypted versions of your personal files on Nextcloud or an external drive. You can recover individual files or a whole backup."
+msgstr "Guarde versões criptografadas dos seus arquivos pessoais no Nextcloud ou em uma unidade externa. Você pode recuperar arquivos individuais ou um backup completo."
+
+msgid "Keep this password safe. It is required to recover your files."
+msgstr "Guarde esta senha em segurança. Ela é necessária para recuperar seus arquivos."
+
+msgid "Last successful backup"
+msgstr "Último backup bem-sucedido"
+
+msgid "Later"
+msgstr "Mais tarde"
+
+msgid "Local or external drive"
+msgstr "Unidade local ou externa"
+
+msgid "Nextcloud"
+msgstr "Nextcloud"
+
+msgid "Nextcloud app password"
+msgstr "Senha de aplicativo do Nextcloud"
+
+msgid "Nextcloud server, e.g. https://cloud.example.org"
+msgstr "Servidor Nextcloud, ex. https://cloud.example.org"
+
+msgid "Nextcloud username"
+msgstr "Nome de usuário do Nextcloud"
+
+msgid "No backups found."
+msgstr "Nenhum backup encontrado."
+
+msgid "Not yet backed up"
+msgstr "Nenhum backup ainda"
+
+msgid "Off"
+msgstr "Desativados"
+
+msgid "Open folder"
+msgstr "Abrir pasta"
+
+msgid "Parent folder"
+msgstr "Pasta superior"
+
+msgid "Restore"
+msgstr "Restaurar"
+
+msgid "Restore complete backup"
+msgstr "Restaurar backup completo"
+
+msgid "Restore files"
+msgstr "Restaurar arquivos"
+
+msgid "Restore this folder"
+msgstr "Restaurar esta pasta"
+
+msgid "Select a backup date. Restored files go to a new folder; your current files will not be overwritten."
+msgstr "Selecione uma data de backup. Os arquivos restaurados ficam em uma nova pasta; os arquivos atuais não serão sobrescritos."
+
+msgid "Set up a backup"
+msgstr "Configurar um backup"
+
+msgid "Some files could not be backed up. Run another backup."
+msgstr "Não foi possível salvar alguns arquivos. Execute outro backup."
+
+msgid "The backup location is unavailable. Check the drive or connection."
+msgstr "O local do backup não está disponível. Confira a unidade ou conexão."
+
+msgid "The backup password is incorrect."
+msgstr "A senha do backup está incorreta."
+
+msgid "The operation failed. Check the connection and try again."
+msgstr "A operação falhou. Confira a conexão e tente novamente."
+
+msgid "Weekly"
+msgstr "Semanais"
+
+msgid "Would you like to restore your data from a backup?"
+msgstr "Você quer restaurar seus dados a partir de um backup?"
+
+msgid "You can open Backup later at any time in System Settings."
+msgstr "Você pode abrir Backup a qualquer momento nas Configurações do Sistema."
+
+msgid "Your files were restored to a separate folder."
+msgstr "Seus arquivos foram restaurados em uma pasta separada."

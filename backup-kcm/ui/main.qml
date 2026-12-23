@@ -1,0 +1,305 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import QtQuick
+import QtQuick.Controls as QQC
+import QtQuick.Layouts
+import QtQuick.Dialogs
+import org.kde.kirigami as Kirigami
+import org.kde.kcmutils as KCM
+
+KCM.SimpleKCM {
+    id: root
+    implicitWidth: 760
+    implicitHeight: 620
+    property var backupStatus: ({configured:false, schedule:"off", running:false})
+    property var snapshots: []
+    property var entries: []
+    property string snapshot: ""
+    property string folder: "/"
+    property string parentFolder: "/"
+    property string recovered: ""
+    property string error: ""
+    property bool choosingBackup: false
+    function tr(message) { return i18nd("kcm_tuxos_backup", message) }
+    function message(code) {
+        switch (code) {
+        case "invalid": return tr("Check the entered information.")
+        case "nextcloud_url": return tr("Enter the HTTPS address of your Nextcloud server.")
+        case "password": return tr("The backup password is incorrect.")
+        case "storage": return tr("The backup location is unavailable. Check the drive or connection.")
+        case "incomplete": return tr("Some files could not be backed up. Run another backup.")
+        case "busy": return tr("A backup or restore is already running.")
+        default: return tr("The operation failed. Check the connection and try again.")
+        }
+    }
+    function loadSnapshots() { choosingBackup=true; snapshot=""; entries=[]; snapshots=[]; kcm.request("snapshots", {}) }
+    function browse(id, path) { snapshot=id; kcm.request("list", {id:id,path:path}) }
+    function startRestore(path) { recovered=""; kcm.request("restore", {id:snapshot,path:path}) }
+    Component.onCompleted: kcm.request("status", {})
+    Connections {
+        target: kcm
+        function onCompleted() {
+            const result=kcm.result
+            if (!result.ok) { error=root.message(result.error); return }
+            error=""
+            if (["status","configure","schedule","start"].includes(kcm.action)) {
+                backupStatus=result
+                if (kcm.action==="configure" && setup.mode==="existing") Qt.callLater(root.loadSnapshots)
+            } else if (kcm.action==="snapshots") {
+                snapshots=result.snapshots
+            } else if (kcm.action==="list") {
+                entries=result.entries; folder=result.path; parentFolder=result.parent
+            } else if (kcm.action==="restore") recovered=result.target
+        }
+    }
+    Timer { interval: 3000; repeat: true; running: backupStatus.configured; onTriggered: if (!kcm.busy && !choosingBackup) kcm.request("status",{}) }
+    ColumnLayout {
+        spacing: Kirigami.Units.largeSpacing
+        Kirigami.Heading { text: root.tr("Back up your files"); level: 2; Layout.fillWidth: true }
+        QQC.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: root.tr("Keep encrypted versions of your personal files on Nextcloud or an external drive. You can recover individual files or a whole backup.")
+        }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: root.error !== ""
+            type: Kirigami.MessageType.Error
+            text: root.error
+        }
+        QQC.BusyIndicator { running: kcm.busy || backupStatus.running; visible: running; Layout.alignment: Qt.AlignHCenter }
+        QQC.Label { visible: backupStatus.running; text: root.tr("Backup is running…"); Layout.alignment: Qt.AlignHCenter }
+        ColumnLayout {
+            visible: !backupStatus.configured
+            Layout.fillWidth: true
+            QQC.Button {
+                text: root.tr("Set up a backup")
+                icon.name: "document-save"
+                enabled: !kcm.busy
+                onClicked: setup.openFor("new")
+                Layout.fillWidth: true
+            }
+            QQC.Button {
+                text: root.tr("Connect an existing backup")
+                icon.name: "document-revert"
+                enabled: !kcm.busy
+                onClicked: setup.openFor("existing")
+                Layout.fillWidth: true
+            }
+        }
+        GridLayout {
+            visible: backupStatus.configured
+            columns: 2
+            Layout.fillWidth: true
+            QQC.Label { text: root.tr("Backup location") }
+            QQC.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: backupStatus.kind==="nextcloud" ? (backupStatus.server || "")+" · "+(backupStatus.folder || "") : (backupStatus.local || "")
+            }
+            QQC.Label { text: root.tr("Last successful backup") }
+            QQC.Label {
+                Layout.fillWidth: true
+                text: backupStatus.lastBackup ? Qt.formatDateTime(new Date(backupStatus.lastBackup), Qt.locale().dateTimeFormat(Locale.ShortFormat)) : root.tr("Not yet backed up")
+            }
+            QQC.Label { text: root.tr("Automatic backups") }
+            QQC.ComboBox {
+                id: schedule
+                Layout.fillWidth: true
+                enabled: !kcm.busy && !backupStatus.running
+                textRole: "label"
+                valueRole: "id"
+                model: [{id:"off",label:root.tr("Off")},{id:"daily",label:root.tr("Daily")},{id:"weekly",label:root.tr("Weekly")}]
+                currentIndex: backupStatus.schedule==="daily" ? 1 : backupStatus.schedule==="weekly" ? 2 : 0
+                onActivated: kcm.request("schedule",{schedule:currentValue})
+            }
+        }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: backupStatus.configured && !!backupStatus.lastError
+            type: Kirigami.MessageType.Warning
+            text: root.message(backupStatus.lastError)
+        }
+        RowLayout {
+            visible: backupStatus.configured
+            Layout.fillWidth: true
+            QQC.Button {
+                text: root.tr("Back up now")
+                icon.name: "document-save"
+                enabled: !kcm.busy && !backupStatus.running
+                onClicked: kcm.request("start",{})
+            }
+            QQC.Button {
+                text: root.tr("Restore files")
+                icon.name: "document-revert"
+                enabled: !kcm.busy && !backupStatus.running
+                onClicked: root.loadSnapshots()
+            }
+            Item { Layout.fillWidth: true }
+            QQC.ToolButton {
+                icon.name: "settings-configure"
+                Accessible.name: root.tr("Change backup location")
+                QQC.ToolTip.visible: hovered
+                QQC.ToolTip.text: Accessible.name
+                enabled: !kcm.busy && !backupStatus.running
+                onClicked: setup.openFor("existing")
+            }
+        }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: recovered !== ""
+            type: Kirigami.MessageType.Positive
+            text: root.tr("Your files were restored to a separate folder.")
+            actions: [Kirigami.Action { text: root.tr("Open folder"); icon.name: "folder-open"; onTriggered: kcm.openRecovery(recovered) }]
+        }
+        ColumnLayout {
+            visible: choosingBackup
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Kirigami.Heading { text: root.tr("Restore files"); level: 3 }
+            QQC.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: root.tr("Select a backup date. Restored files go to a new folder; your current files will not be overwritten.")
+            }
+            QQC.ComboBox {
+                id: versions
+                Layout.fillWidth: true
+                enabled: !kcm.busy && snapshots.length > 0
+                model: snapshots.map(s => ({id:s.id, label:Qt.formatDateTime(new Date(s.time), Qt.locale().dateTimeFormat(Locale.ShortFormat))+" · "+s.host}))
+                textRole: "label"; valueRole: "id"
+                onActivated: root.browse(currentValue,"/")
+            }
+            QQC.Label { visible: !snapshots.length; text: root.tr("No backups found.") }
+            QQC.Button {
+                visible: snapshots.length > 0 && snapshot === ""
+                enabled: !kcm.busy
+                text: root.tr("Browse backup")
+                onClicked: root.browse(versions.currentValue,"/")
+            }
+            RowLayout {
+                visible: snapshot !== ""
+                Layout.fillWidth: true
+                QQC.ToolButton {
+                    icon.name: "go-up"
+                    Accessible.name: root.tr("Parent folder")
+                    enabled: !kcm.busy && folder !== "/"
+                    onClicked: root.browse(snapshot,parentFolder)
+                }
+                QQC.Label { Layout.fillWidth: true; text: folder; elide: Text.ElideMiddle }
+                QQC.Button {
+                    text: folder === "/" ? root.tr("Restore complete backup") : root.tr("Restore this folder")
+                    enabled: !kcm.busy && !backupStatus.running
+                    onClicked: root.startRestore(folder)
+                }
+            }
+            QQC.ScrollView {
+                visible: snapshot !== ""
+                Layout.fillWidth: true
+                Layout.preferredHeight: 200
+                ListView {
+                    id: fileList
+                    clip: true
+                    model: entries
+                    delegate: QQC.ItemDelegate {
+                        required property var modelData
+                        width: fileList.width
+                        enabled: !kcm.busy && !backupStatus.running
+                        onClicked: modelData.directory ? root.browse(snapshot,modelData.path) : root.startRestore(modelData.path)
+                        contentItem: RowLayout {
+                            Kirigami.Icon { source: modelData.directory ? "folder" : "text-x-generic"; Layout.preferredWidth: 24; Layout.preferredHeight: 24 }
+                            QQC.Label { text: modelData.name; elide: Text.ElideRight; Layout.fillWidth: true }
+                            QQC.ToolButton {
+                                icon.name: "document-revert"
+                                Accessible.name: root.tr("Restore")
+                                onClicked: root.startRestore(modelData.path)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        QQC.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            visible: backupStatus.configured
+            opacity: 0.8
+            text: root.tr("Backups are kept until you remove them. Keep your backup password somewhere safe, separately from your computer.")
+        }
+    }
+
+    Kirigami.Dialog {
+        id: setup
+        title: mode==="new" ? root.tr("Set up a backup") : root.tr("Connect an existing backup")
+        property string mode: "new"
+        property string localFolder: ""
+        standardButtons: QQC.Dialog.NoButton
+        function openFor(which) {
+            mode=which; target.currentIndex=0; server.text=backupStatus.server || ""; username.text=backupStatus.username || ""; repoFolder.text=backupStatus.folder || "TuxOS-Backup"; localFolder=backupStatus.local || ""; open()
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            QQC.ComboBox {
+                id: target
+                Layout.fillWidth: true
+                model: [root.tr("Nextcloud"),root.tr("Local or external drive")]
+                Accessible.name: root.tr("Backup location")
+            }
+            QQC.TextField { id: server; visible: target.currentIndex===0; Layout.fillWidth: true; placeholderText: root.tr("Nextcloud server, e.g. https://cloud.example.org"); Accessible.name: placeholderText }
+            QQC.TextField { id: username; visible: target.currentIndex===0; Layout.fillWidth: true; placeholderText: root.tr("Nextcloud username"); Accessible.name: placeholderText }
+            QQC.TextField {
+                id: token
+                visible: target.currentIndex===0
+                Layout.fillWidth: true
+                placeholderText: root.tr("Nextcloud app password")
+                Accessible.name: placeholderText
+                echoMode: TextInput.Password
+                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+            }
+            QQC.Label {
+                visible: target.currentIndex===0
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: root.tr("Create an app password in Nextcloud under Personal settings → Security.")
+            }
+            QQC.TextField { id: repoFolder; visible: target.currentIndex===0; Layout.fillWidth: true; placeholderText: root.tr("Backup folder"); Accessible.name: placeholderText }
+            QQC.Button {
+                visible: target.currentIndex===1
+                Layout.fillWidth: true
+                text: setup.localFolder || root.tr("Choose a folder on an external drive")
+                onClicked: folderDialog.open()
+            }
+            QQC.TextField {
+                id: password
+                Layout.fillWidth: true
+                placeholderText: root.tr("Backup password (at least 8 characters)")
+                Accessible.name: placeholderText
+                echoMode: TextInput.Password
+                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+            }
+            QQC.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: root.tr("Keep this password safe. It is required to recover your files.") }
+            RowLayout {
+                Layout.fillWidth: true
+                QQC.Button {
+                    text: root.tr("Cancel")
+                    onClicked: setup.close()
+                }
+                Item { Layout.fillWidth: true }
+                QQC.Button {
+                    text: setup.mode==="new" ? root.tr("Create backup") : root.tr("Connect")
+                    enabled: !kcm.busy && password.text.length>=8 &&
+                        (target.currentIndex===0 ? server.text.length>0 && username.text.length>0 && token.text.length>0 && repoFolder.text.length>0 : setup.localFolder.length>0)
+                    onClicked: {
+                        kcm.request("configure", {mode:setup.mode,kind:target.currentIndex===0?"nextcloud":"local",server:server.text,username:username.text,token:token.text,folder:repoFolder.text,local:setup.localFolder,password:password.text})
+                        setup.close()
+                    }
+                }
+            }
+        }
+        onClosed: { token.clear(); password.clear() }
+    }
+    FolderDialog {
+        id: folderDialog
+        title: root.tr("Choose a folder on an external drive")
+        onAccepted: setup.localFolder=kcm.localPath(selectedFolder)
+    }
+}

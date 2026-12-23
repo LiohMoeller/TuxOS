@@ -302,6 +302,8 @@ def settings(root,r):
     (etc/"locale.conf").write_text("LANG="+r["region"]+".UTF-8\n")
     (etc/"default/locale").symlink_to("../locale.conf")
     (etc/"hostname").write_text(r["host"]+"\n")
+    # Offer recovery once to the fresh installation account, never to existing OTA users.
+    (etc/"tuxos-restore-user").write_text(r["user"]+"\n")
     (etc/"hosts").write_text("127.0.0.1 localhost\n::1 localhost\n127.0.1.1 "+r["host"]+"\n")
     (etc/"localtime").unlink(missing_ok=True)
     (etc/"localtime").symlink_to("/usr/share/zoneinfo/"+r["zone"])

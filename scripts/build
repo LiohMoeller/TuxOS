@@ -47,6 +47,8 @@ PYTHON
 openssl x509 -in dist/test.pem -pubkey -noout > work/public.pem
 cmake -S users-kcm -B work/users-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DTUXOS_KCM_QA="${TUXOS_VM_TEST:-0}"
 cmake --build work/users-kcm --parallel 2
+cmake -S backup-kcm -B work/backup-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build work/backup-kcm --parallel 2
 # Fail before image assembly if ECM did not generate the VM-only test binary.
 if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then
     test -x work/users-kcm/bin/tuxos-kcm-lifecycle

@@ -1,0 +1,43 @@
+# Personal data backup / Datensicherung
+
+TuxOS system image rollback restores the operating system, not personal files.
+The optional **Backup** module in System Settings uses the Debian packages
+Restic and rclone. It runs as the signed-in user without root privileges.
+
+## Create or connect a backup
+
+Choose a Nextcloud server (HTTPS, username, an app password created under
+Personal settings → Security, and a new backup folder), or select an existing
+directory on an external drive. Choose a separate backup encryption password.
+Keep this password somewhere safe outside the computer; it cannot be recovered
+by TuxOS. On a new installation, the first login offers to connect an existing
+backup. Choosing Later closes the offer and you can open Backup in System
+Settings at any time.
+
+You can start a backup manually or opt in to daily or weekly automatic backups.
+Missed calendar timer runs are caught up when the user session starts again.
+The backup contains the personal home, excluding the cache, trash, active
+homed identity metadata, recovered copies and backup credentials. It keeps
+versions; there is no automatic deletion or pruning in this release.
+
+## Restore
+
+Connect the existing repository with its original encryption password (and,
+for Nextcloud, the correct server/account/app-password and folder). Select a
+snapshot date, browse its folders, or select the complete backup. Restic
+verifies the restored files and writes each restoration to a **new** directory
+under `~/TuxOS-Recovered/`. Nothing in the active home is overwritten.
+You can review and copy the restored files using Dolphin.
+
+The local access credentials are stored in a private 0600 configuration file in
+the user's encrypted home so unattended user-session backups can run. They are
+excluded from the backup. The remote repository uses Restic encryption; the
+Nextcloud app password is independently revocable. Always retain a separate
+copy of the encryption password.
+
+## Validation
+
+The automated backend tests create disposable local and TLS WebDAV repositories,
+write multiple versions, browse snapshots, recover exact files and verify that
+the current home is unchanged. The TLS WebDAV server is a test double, not a
+live Nextcloud instance.
