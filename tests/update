@@ -105,6 +105,22 @@ PYTHON
     echo QA_TUXUPDATE_NAVIGATION
     probe_app tuxupdate
     probe_app plasma-discover
+    user_session systemd-run --user --wait --pipe --collect --unit=qa-users-kcm-list kcmshell6 --list >/run/qa-kcms
+    grep -q kcm_tuxos_users /run/qa-kcms
+    if grep -Eq '^[[:space:]]*kcm_users[[:space:]]' /run/qa-kcms; then
+        echo "Original users KCM still visible"
+        exit 1
+    fi
+    echo QA_USERS_KCM_DISCOVERY
+    if test -e /dev/virtio-ports/org.tuxos.kcm-qa; then
+        user_session systemd-run --user --unit=qa-kcm-page --property=Type=exec kcmshell6 kcm_tuxos_users
+        sleep 8
+        user_session systemctl --user is-active qa-kcm-page.service
+        echo QA_APP_USERS_KCM
+        sleep 5
+        user_session systemctl --user stop qa-kcm-page.service
+        python3 -I "$inbox/kcm-guest.py"
+    fi
     # Snapshot the active slot before acquire. The installer already verified
     # the media manifest. Offline installation must preserve those exact bytes.
     sha256sum "/efi/loader/entries/tuxos_$IMAGE_VERSION.conf" \
@@ -179,6 +195,10 @@ PYTHON
     trap - EXIT
     systemctl reboot
 else
+    if test -e /var/lib/tuxos/qa-kcm-avatar.sha256; then
+        sha256sum --strict -c /var/lib/tuxos/qa-kcm-avatar.sha256
+        echo QA_KCM_AVATAR_PERSISTED
+    fi
     grep -qx TuxOS "$home/keep"
     grep -qx Test "$home/.config/qa-settings"
     previous=$(cat "$stamp")

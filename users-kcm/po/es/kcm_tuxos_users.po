@@ -1,0 +1,100 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Users\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Account type"
+msgstr "Tipo de cuenta"
+
+msgid "Add user"
+msgstr "Añadir usuario"
+
+msgid "Administrator"
+msgstr "Administrador"
+
+msgid "Authorization was denied."
+msgstr "Se denegó la autorización."
+
+msgid "Change password"
+msgstr "Cambiar contraseña"
+
+msgid "Change picture"
+msgstr "Cambiar imagen"
+
+msgid "Check the entered information."
+msgstr "Comprueba los datos introducidos."
+
+msgid "Choose a Plasma picture"
+msgstr "Elegir una imagen de Plasma"
+
+msgid "Choose a stronger password."
+msgstr "Elige una contraseña más segura."
+
+msgid "Choose a supported image."
+msgstr "Elige una imagen compatible."
+
+msgid "Choose image file"
+msgstr "Elegir archivo de imagen"
+
+msgid "Current password"
+msgstr "Contraseña actual"
+
+msgid "Full name"
+msgstr "Nombre completo"
+
+msgid "Hide password"
+msgstr "Ocultar contraseña"
+
+msgid "Images"
+msgstr "Imágenes"
+
+msgid "New home folders are encrypted with LUKS2."
+msgstr "Las nuevas carpetas personales se cifran con LUKS2."
+
+msgid "New password"
+msgstr "Nueva contraseña"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "Permanently delete this user and all personal data?"
+msgstr "¿Eliminar permanentemente este usuario y todos sus datos personales?"
+
+msgid "Refresh"
+msgstr "Actualizar"
+
+msgid "Remove user"
+msgstr "Eliminar usuario"
+
+msgid "Repeat password"
+msgstr "Repetir contraseña"
+
+msgid "Show password"
+msgstr "Mostrar contraseña"
+
+msgid "Sign out of this account before removing it."
+msgstr "Cierra la sesión de esta cuenta antes de eliminarla."
+
+msgid "Standard user"
+msgstr "Usuario estándar"
+
+msgid "The current password is incorrect."
+msgstr "La contraseña actual es incorrecta."
+
+msgid "The operation could not be completed."
+msgstr "No se pudo completar la operación."
+
+msgid "The user management service is unavailable."
+msgstr "El servicio de gestión de usuarios no está disponible."
+
+msgid "Username"
+msgstr "Nombre de usuario"
+
+msgid "Users"
+msgstr "Usuarios"
+
+msgid "Picture saved, but the login screen could not be updated."
+msgstr "Se guardó la imagen, pero no se pudo actualizar la pantalla de inicio de sesión."

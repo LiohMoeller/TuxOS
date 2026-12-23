@@ -1,0 +1,27 @@
+{
+  "KPlugin": {
+    "Name": "Users",
+    "Name[de]": "Benutzer",
+    "Name[fr]": "Utilisateurs",
+    "Name[it]": "Utenti",
+    "Name[es]": "Usuarios",
+    "Name[nl]": "Gebruikers",
+    "Name[pt_BR]": "Usuários",
+    "Name[ja]": "ユーザー",
+    "Description": "Manage encrypted user accounts",
+    "Description[de]": "Verschlüsselte Benutzerkonten verwalten",
+    "Description[fr]": "Gérer les comptes utilisateurs chiffrés",
+    "Description[it]": "Gestisci gli account utente cifrati",
+    "Description[es]": "Gestionar cuentas de usuario cifradas",
+    "Description[nl]": "Versleutelde gebruikersaccounts beheren",
+    "Description[pt_BR]": "Gerenciar contas de usuário criptografadas",
+    "Description[ja]": "暗号化されたユーザーアカウントを管理",
+    "Icon": "system-users",
+    "FormFactors": [
+      "desktop"
+    ]
+  },
+  "X-KDE-System-Settings-Parent-Category": "system-administration",
+  "X-KDE-Keywords": "users,accounts,password,avatar,homed",
+  "X-KDE-Weight": 40
+}

@@ -61,7 +61,8 @@ for i in $(seq 1 600); do
     if test "$state" != "$previous"; then
         case "$state" in
             WIZARD|LANG[0-7]|KEYBOARD|REGION|DRIVE|ACCOUNT|DISK_ERROR|NAV_ERROR|INPUT_ERROR|CONFIRM|CONSOLE|STEP[1-7]|INSTALLED) echo "QA_$state";;
-            FAIL*) echo "QA_$state" | tr -cd 'A-Za-z0-9 _.-'; echo;;
+            FAIL*) journalctl -b -t tuxos-installer --no-pager -o cat || :
+                   echo "QA_$state" | tr -cd 'A-Za-z0-9 _.-'; echo;;
         esac
         if test "$state" = INSTALLED && test -f /run/qa-boot-order; then
             cmp /run/qa-boot-order "$order" || { echo QA_FAIL_BOOT_ORDER; exit 1; }

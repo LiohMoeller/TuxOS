@@ -3,6 +3,7 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends mkosi debian-archive-keyring ca-certificates curl python3 python3-cryptography pesign systemd systemd-repart dosfstools mtools squashfs-tools xorriso cryptsetup-bin systemd-boot-efi sbsigntool openssl gnupg gpgv initramfs-tools-core cpio git rsync zstd libjpeg-turbo-progs binutils
+apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make pkgconf qt6-declarative-dev libkf6coreaddons-dev libkf6kcmutils-dev libkf6i18n-dev libsystemd-dev libcrypt-dev gettext
 mkdir -p work
 export VERSION=$(date -u +%Y%m%d%H%M%S)
 echo "$VERSION" >work/version
@@ -44,5 +45,11 @@ print(json.dumps(dict(version=sys.argv[1],distribution="debian",suite="sid",arch
                        mkosi=subprocess.check_output(["mkosi","--version"],text=True).strip()),indent=2))
 PYTHON
 openssl x509 -in dist/test.pem -pubkey -noout > work/public.pem
+cmake -S users-kcm -B work/users-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DTUXOS_KCM_QA="${TUXOS_VM_TEST:-0}"
+cmake --build work/users-kcm --parallel 2
+# Fail before image assembly if ECM did not generate the VM-only test binary.
+if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then
+    test -x work/users-kcm/bin/tuxos-kcm-lifecycle
+fi
 bash scripts/configure
 bash scripts/pack

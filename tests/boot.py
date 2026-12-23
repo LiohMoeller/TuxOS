@@ -250,6 +250,13 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not secure_boot and "QA_SECURE_BOOT_ACTIVE" not in (out/"serial.txt").read_text(errors="replace")
             use_secure_firmware()
             secure_boot = True
+        kcm_runtime = secure_boot and disk_bus == "virtio"
+        kcm_socket = str(Path(tmp, "kcm-qa"))
+        if kcm_runtime:
+            # A private, disposable test-only input channel; not in the public ISO.
+            command.extend(["-chardev", f"socket,id=kcmqa,path={kcm_socket},server=on,wait=off",
+                            "-device", "virtio-serial-pci",
+                            "-device", "virtserialport,chardev=kcmqa,name=org.tuxos.kcm-qa"])
         proc=subprocess.Popen(command)
         for _ in range(40):
             if Path(mon).exists(): break
@@ -260,6 +267,14 @@ with tempfile.TemporaryDirectory() as tmp:
         stream=sock.makefile("rwb",buffering=0)
         assert "QMP" in json.loads(stream.readline())
         qmp("qmp_capabilities")
+        # Keep the private host endpoint connected before the guest opens
+        # its virtio port; a disconnected port returns EOF immediately.
+        # Do not send any credential until the guest reports readiness.
+        kcm_channel = None
+        if kcm_runtime:
+            kcm_channel = socket.socket(socket.AF_UNIX)
+            kcm_channel.settimeout(15)
+            kcm_channel.connect(kcm_socket)
         results = ["STAGED", "EFI_STAGED", "UPDATED", "ROLLED_BACK"]
         if secure_boot:
             results.append("AUTO_FALLBACK")
@@ -302,7 +317,110 @@ with tempfile.TemporaryDirectory() as tmp:
                 for app in ("tuxupdate", "plasma-discover"):
                     wait_for("APP_"+app,90)
                     qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
+                if kcm_runtime:
+                    wait_for("APP_USERS_KCM", 60)
+                    qmp("screendump", filename=str((out/"users-kcm.ppm").absolute()))
+                    # A desktop has sparse, independently laid-out labels.
+                    # Default paragraph segmentation joined "Add user" and
+                    # misread the account name in a genuine rendered frame.
+                    page = subprocess.check_output(
+                        ["tesseract", str(out/"users-kcm.ppm"), "stdout", "--psm", "11"],
+                        text=True, stderr=subprocess.DEVNULL).lower()
+                    if not all(text in page for text in
+                               ("add user", "astronaut", "change password", "change picture")):
+                        raise RuntimeError("Installed native KCM controls not visible")
+                    # Capture the real, empty Add user dialog before the
+                    # private QA credential channel is opened. Locate the
+                    # rendered button by OCR instead of a fixed pixel position.
+                    import csv
+                    import io
+                    words = subprocess.check_output(
+                        ["tesseract", str(out/"users-kcm.ppm"), "stdout", "--psm", "11", "tsv"],
+                        text=True, stderr=subprocess.DEVNULL)
+                    lines = {}
+                    for word in csv.DictReader(io.StringIO(words), delimiter="\t"):
+                        if word["text"].strip():
+                            key = tuple(word[k] for k in ("page_num", "block_num", "par_num", "line_num"))
+                            lines.setdefault(key, []).append(word)
+                    add_buttons = []
+                    for line in lines.values():
+                        for i in range(len(line)-1):
+                            if [w["text"].lower().strip("+") for w in line[i:i+2]] == ["add", "user"]:
+                                add_buttons.append(line[i:i+2])
+                    if len(add_buttons) != 1:
+                        raise RuntimeError("Add user button not unambiguously rendered")
+                    left, right = add_buttons[0]
+                    x = (int(left["left"]) + int(right["left"]) + int(right["width"])) / 2
+                    y = int(left["top"]) + int(left["height"]) / 2
+                    with Image.open(out/"users-kcm.ppm") as picture:
+                        width, height = picture.size
+                    qmp("input-send-event", events=[
+                        {"type": "abs", "data": {"axis": "x", "value": int(x*32767/width)}},
+                        {"type": "abs", "data": {"axis": "y", "value": int(y*32767/height)}}])
+                    time.sleep(.25)
+                    qmp("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": True}}])
+                    time.sleep(.14)
+                    qmp("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": False}}])
+                    dialog = out/"users-kcm-add.ppm"
+                    for _ in range(20):
+                        qmp("screendump", filename=str(dialog.absolute()))
+                        text = subprocess.check_output(["tesseract", str(dialog), "stdout", "--psm", "11"],
+                                                       text=True, stderr=subprocess.DEVNULL).lower()
+                        if all(label in text for label in ("full name", "username", "repeat password", "account type", "cancel")):
+                            break
+                        time.sleep(.5)
+                    else:
+                        raise RuntimeError("Native Add user dialog not rendered")
+                    print("QA_KCM_ADD_DIALOG_RENDERED", flush=True)
+                    press("esc")
+                    wait_for("KCM_CREDENTIAL_CHANNEL", 60)
+                    with kcm_channel as channel:
+                        test_credentials = ["".join(secrets.choice(string.ascii_letters+string.digits)
+                                                   for _ in range(32)) for _ in range(2)]
+                        channel.sendall(("\n".join([password, *test_credentials])+"\n").encode())
+                        wait_for("KCM_CREDENTIALS_RECEIVED", 15)
+                    # Exercise the real polkit agent, never install a permissive
+                    # test policy or run the KCM as root. Read only rendered text.
+                    deadline = time.monotonic()+700
+                    prompt_seen = False
+                    authorized = 0
+                    while time.monotonic() < deadline:
+                        output = serial.read_text(errors="replace")
+                        if "QA_FAIL" in output:
+                            raise RuntimeError("Installed KCM lifecycle failed")
+                        if "QA_KCM_RUNTIME" in output:
+                            break
+                        frame = out/"kcm-polkit-current.ppm"
+                        qmp("screendump", filename=str(frame.absolute()))
+                        rendered = subprocess.check_output(["tesseract", str(frame), "stdout"],
+                                                           text=True, stderr=subprocess.DEVNULL).lower()
+                        prompt = ("authentication" in rendered or "authenticate" in rendered) and "password" in rendered
+                        if prompt and not prompt_seen:
+                            (out/"kcm-polkit.ppm").write_bytes(frame.read_bytes())
+                            # The former prompt selected locked root instead of
+                            # the installed administrator. Never type the QA
+                            # password without observing that identity.
+                            if "astronaut" not in rendered or "authenticating as root" in rendered:
+                                raise RuntimeError("Polkit did not select installed administrator")
+                            for key in password:
+                                press(key)
+                            press("ret")
+                            authorized += 1
+                            prompt_seen = True
+                        elif not prompt:
+                            prompt_seen = False
+                        time.sleep(2)
+                    else:
+                        raise TimeoutError("Installed KCM lifecycle or authorization did not complete")
+                    if not authorized:
+                        raise RuntimeError("No real polkit authorization prompt observed")
+                    for marker in ("KCM_LUKS_PASSWORD", "KCM_PAM_LOGIN", "KCM_AVATAR_SYNC", "KCM_POLKIT_DENIED"):
+                        wait_for(marker, 5)
+                    print("QA_KCM_REAL_POLKIT_AUTHORIZATION", flush=True)
+                    (out/"kcm-polkit-current.ppm").unlink(missing_ok=True)
             wait_for(result,600)
+            if kcm_runtime and attempt > 1:
+                wait_for("KCM_AVATAR_PERSISTED", 10, occurrence=attempt-1)
             if disk_bus == "usb":
                 wait_for("USB_MOUNTS_OK", 10, attempt)
                 wait_for("USB_ORDER_OK", 10, attempt)
@@ -318,5 +436,7 @@ with tempfile.TemporaryDirectory() as tmp:
             if line.startswith("QA_") or "status:      verified" in line:
                 print(line)
     finally:
+        if locals().get("kcm_channel") is not None:
+            kcm_channel.close()
         proc.terminate()
         proc.wait(15)

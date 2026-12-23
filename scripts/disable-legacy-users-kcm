@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+root=${1:?image root required}
+root=${root%/}
+# Keep Debian's package intact, but divert the incompatible AccountsService KCM
+# outside the Qt plugin and XDG application discovery paths. This is not an
+# authorization boundary: systemd-homed and polkit remain responsible for that.
+plugin=/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/kcm_users.so
+desktop=/usr/share/applications/kcm_users.desktop
+disabled=/usr/lib/tuxos/disabled-kcms
+install -d "$root$disabled"
+for path in "$plugin" "$desktop"; do
+    target="$disabled/${path##*/}"
+    if [[ ! -e "$root$path" && ! -e "$root$target" ]]; then
+        # The desktop entry is optional, depending on how Debian packages the KCM.
+        [[ "$path" == "$desktop" ]] && continue
+        echo "Expected Debian users KCM missing: $path" >&2
+        exit 1
+    fi
+    dpkg-divert --root="${root:-/}" --local --rename --divert "$target" --add "$path"
+    test ! -e "$root$path"
+    test -f "$root$target"
+done
