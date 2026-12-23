@@ -50,7 +50,7 @@ K.ApplicationWindow {
     }
     property int pageNo: 0
     property var words: catalog[lang]
-    property string heading: words[pageNo === 8 ? 86 : pageNo]
+    property string heading: words[pageNo === 8 ? 86 : pageNo === 2 ? 13 : pageNo]
     readonly property bool welcomePhase: pageNo === 0 || pageNo === 1 || pageNo === 8
     readonly property var pages: welcomePhase ? [0,1,8] : [2,3,4,5,6,7]
     readonly property int activeStep: pages.indexOf(pageNo)
@@ -90,7 +90,7 @@ K.ApplicationWindow {
     readonly property string selectedDiskId: chosen ? chosen.id : ""
     property var request: ({user:user.text, name:full.text, host:host.text, password:pass.text,
         disk:selectedDiskId, zone:times[zone.currentIndex], layout:keys.currentText,
-        region:regions[region.currentIndex], language:lang, erase:true})
+        region:regions[languageIndex], language:lang, erase:true})
     title: "TuxOS · " + heading
     onClosing: event => {
         event.accepted = pageNo !== 6 || issue.length > 0
@@ -102,7 +102,6 @@ K.ApplicationWindow {
     function selectVariant(index) {
         languageIndex=index
         lang=defaults.filter(start => start <= index).length - 1
-        region.currentIndex=index
         suggest(index)
         if (pageNo === 1 && !manual && !Qt.application.arguments.includes("--smoke")) keyboardOK=bridge.keyboard(keys.currentText)
         languageError=false
@@ -148,12 +147,11 @@ K.ApplicationWindow {
             applyingDialog.open()
         } else pageNo=8
     }
-    function chooseInstall() { pageNo=2 }
+    function chooseInstall() { if (pageNo === 8) pageNo=2 }
     function chooseTry() { win.close() }
     function back() {
         if (pageNo===8) pageNo=1
-        else if (pageNo===2) pageNo=8
-        else if (pageNo>0 && pageNo<6) pageNo--
+        else if (pageNo===1 || (pageNo>2 && pageNo<6)) pageNo--
     }
     function next() {
         if (pageNo === 1) {
@@ -435,7 +433,7 @@ K.ApplicationWindow {
                                 C.Label {
                                     Layout.fillWidth: true
                                     Layout.alignment: Qt.AlignVCenter
-                                    text: words[modelData === 8 ? 86 : modelData]
+                                    text: words[modelData === 8 ? 86 : modelData === 2 ? 13 : modelData]
                                     wrapMode: Text.Wrap
                                     font.pointSize: K.Theme.defaultFont.pointSize + 1
                                     color: index === win.activeStep ? "white" : "#c1cbd9"
@@ -537,7 +535,7 @@ K.ApplicationWindow {
                         text: win.names[modelData]
                         highlighted: keys.highlightedIndex === index
                     }
-                    currentIndex: initialLayout !== "" ? keyboards.indexOf(initialLayout) : keyboards.indexOf(mapping[Math.max(0,region.currentIndex)])
+                    currentIndex: initialLayout !== "" ? keyboards.indexOf(initialLayout) : keyboards.indexOf(mapping[Math.max(0,languageIndex)])
                     onActivated: index => selectLayout(index)
                 }
                 Field { objectName: "keyboardTest"; placeholderText: words[11] }
@@ -576,19 +574,10 @@ K.ApplicationWindow {
                 visible: pageNo===2
                 Layout.fillWidth: true
                 Note { text: words[48] }
-                Note { text: words[12]; font.bold:true }
-                Choice {
-                    id: region
-                    model: regions.map(code => win.names[code])
-                    currentIndex: win.languageIndex
-                    onActivated: index => {
-                        suggest(index)
-                        if (!manual) keyboardOK=bridge.keyboard(keys.currentText)
-                    }
-                }
                 Note { text: words[13]; font.bold:true }
                 Choice {
                     id: zone
+                    objectName: "timeZone"
                     model: times.map(value => win.zoneLabel(value))
                     currentIndex: times.indexOf(initialZone)
                     onActivated: win.manualZone=true
@@ -721,7 +710,6 @@ K.ApplicationWindow {
                 }
                 SummaryTitle { titleText: words[2]; symbol: "preferences-desktop-locale" }
                 SummaryRow { caption: words[9]; value: win.names[regions[win.languageIndex]] || "" }
-                SummaryRow { caption: words[12]; value: region.currentText }
                 SummaryRow { caption: words[10]; value: keys.displayText }
                 SummaryRow { caption: words[13]; value: zone.currentText }
                 SummaryTitle { titleText: words[4]; symbol: "user-identity" }
@@ -757,7 +745,7 @@ K.ApplicationWindow {
                 anchors.margins: K.Units.smallSpacing
                 C.Button { visible:pageNo!==6 || !!issue; text:words[pageNo===0 || pageNo>=6?28:39]; onClicked:win.close() }
                 Item { Layout.fillWidth:true }
-                C.Button { enabled: !unmounting; visible:pageNo>0 && (pageNo<6 || pageNo===8); text:words[23]; icon.name:"go-previous"; onClicked:back() }
+                C.Button { enabled: !unmounting; objectName: "backButton"; visible:pageNo>0 && pageNo!==2 && (pageNo<6 || pageNo===8); text:words[23]; icon.name:"go-previous"; onClicked:back() }
                 C.Button {
                     highlighted:true
                     visible:pageNo!==6 && pageNo!==8
@@ -765,7 +753,7 @@ K.ApplicationWindow {
                     icon.name:pageNo===7?"system-reboot":"go-next"
                     objectName: "nextButton"
                     enabled: pageNo === 3 ? diskReady : (pageNo === 4 || pageNo === 5) ?
-                             accountReady : pageNo === 2 ? keyboardOK : true
+                             accountReady : true
                     onClicked:next()
                 }
             }

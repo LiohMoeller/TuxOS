@@ -70,7 +70,19 @@ def exercise(window, controller):
                     report("DISK_ERROR")
                     return
             if page == 8:
+                selected=(window.property("languageIndex"),obj("layouts").property("currentText"))
+                # Start the exact same desktop command while Welcome is running.
+                duplicate=subprocess.run(["/usr/bin/python3","-I","/opt/installer/main.py"],
+                    check=True,timeout=10,capture_output=True,text=True)
+                if "TuxOS Welcome is already running" not in duplicate.stdout:
+                    raise ValueError("duplicate Welcome instance")
                 QMetaObject.invokeMethod(window,"chooseInstall",Qt.ConnectionType.DirectConnection)
+                QMetaObject.invokeMethod(window,"back",Qt.ConnectionType.DirectConnection)
+                if (window.property("pageNo")!=2 or obj("backButton").isVisible() or
+                        obj("languages").isVisible() or obj("layouts").isVisible() or
+                        not obj("timeZone").isVisible() or
+                        selected!=(window.property("languageIndex"),obj("layouts").property("currentText"))):
+                    raise ValueError("installation navigation/preferences")
             else:
                 next_page()
             if page == 1 and window.property("restartConfirmationVisible"):

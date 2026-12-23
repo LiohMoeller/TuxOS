@@ -4,7 +4,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from model import CATALOG_COLUMNS, LANGUAGES, LANGUAGE_CODES, REGIONS, LAYOUTS, validate, account_errors
 from preferences import clean_preferences, read_state, save_state, matches_session, welcome_start_page
-from PyQt6.QtCore import QMetaObject, Q_ARG, Qt, QObject, pyqtSlot, pyqtSignal, QLocale, QProcess, QUrl, QTimer
+from PyQt6.QtCore import QMetaObject, Q_ARG, Qt, QObject, pyqtSlot, pyqtSignal, QLocale, QProcess, QUrl, QTimer, QLockFile, QStandardPaths
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
 from PyQt6.QtQuick import QQuickItem
@@ -169,6 +169,22 @@ class Controller(QObject):
 
 def launch():
     app=QApplication(sys.argv)
+    # Both the autostart and the desktop shortcut use a single per-user lock.
+    # QLockFile detects dead owners, so a confirmed live relogin can resume.
+    instance_lock=None
+    if "--smoke" not in sys.argv:
+        runtime=QStandardPaths.writableLocation(QStandardPaths.StandardLocation.RuntimeLocation)
+        if not runtime:
+            print("Cannot locate the live user runtime directory",file=sys.stderr)
+            return 1
+        instance_lock=QLockFile(str(Path(runtime)/"tuxos-welcome.lock"))
+        instance_lock.setStaleLockTime(0)
+        if not instance_lock.tryLock(0):
+            if instance_lock.error()==QLockFile.LockError.LockFailedError:
+                print("TuxOS Welcome is already running",flush=True)
+                return 0
+            print("Cannot lock TuxOS Welcome",file=sys.stderr)
+            return 1
     app.setApplicationName("TuxOS Welcome")
     app.setDesktopFileName("install")
     app.setWindowIcon(QIcon.fromTheme("tuxos"))
@@ -249,7 +265,17 @@ def launch():
                                         print("Welcome card title missing or duplicated",width,height,language,name,file=sys.stderr)
                                         app.exit(6)
                                         return
-                        if window.property("heading")!=props["catalog"][language][86 if page==8 else page]:
+                        if page == 2:
+                            selector=window.findChild(QQuickItem,"languages")
+                            keyboard=window.findChild(QQuickItem,"layouts")
+                            time_zone=window.findChild(QQuickItem,"timeZone")
+                            back=window.findChild(QQuickItem,"backButton")
+                            if selector.isVisible() or keyboard.isVisible() or not time_zone.isVisible() or back.isVisible():
+                                print("Installation must start with time zone only",file=sys.stderr); app.exit(6); return
+                            QMetaObject.invokeMethod(window,"back",Qt.ConnectionType.DirectConnection)
+                            if window.property("pageNo") != 2:
+                                print("Installation returned to Welcome",file=sys.stderr); app.exit(6); return
+                        if window.property("heading")!=props["catalog"][language][86 if page==8 else 13 if page==2 else page]:
                             app.exit(2)
                             return
             try:
