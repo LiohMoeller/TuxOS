@@ -37,7 +37,7 @@ for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") f
     doc = Document(page)
     assert doc.lang == locale
     assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title"} <= doc.ids
-    assert {"#support", "https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS", "taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate", "https://kde.org/donate/"} <= set(doc.links)
+    assert {"#support", "https://liberapay.com/Lioh/", "https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS", "taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate", "https://kde.org/donate/"} <= set(doc.links)
     assert len(doc.images) >= 13
     for url in doc.links:
         ref = urlsplit(url)

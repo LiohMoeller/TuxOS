@@ -61,7 +61,8 @@ def main():
                     assert page.locator(".brand img").get_attribute("src").endswith("branding/icons/256x256/tuxos.png")
                     support = page.locator("#support")
                     assert support.locator("h2").inner_text() == d["support"]
-                    assert support.locator("a.primary").inner_text() == d["support_paypal"]
+                    assert support.locator('a[href^="https://www.paypal.com/donate/"]').inner_text() == d["support_paypal"]
+                    assert support.locator('a.primary[href="https://liberapay.com/Lioh/"]').inner_text() == d["support_liberapay"]
                     assert support.locator('a[href^="taler:"]').inner_text() == d["support_taler"]
                     support.locator("summary").click()
                     assert support.locator("details").evaluate("el => el.open")

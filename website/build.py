@@ -191,6 +191,7 @@ def page(lang, prefix, auto=False):
 <h2 id="support-title">{esc(d['support'])}</h2>
 <p><strong>{esc(d['support_appeal'])}</strong> {esc(d['support_why'])}</p>
 <div class="actions"><a class="primary" href="https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS">{esc(d['support_paypal'])}</a>
+<a class="primary" href="https://liberapay.com/Lioh/">{esc(d['support_liberapay'])}</a>
 <a href="taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate">{esc(d['support_taler'])}</a></div>
 <details><summary>{esc(d['support_bank'])}</summary>
 <p>{esc(d['support_holder'])}: LIOH MÖLLER<br>IBAN: DE66 1001 1001 2629 7105 30<br>BIC: NTSBDEB1XXX</p></details>
