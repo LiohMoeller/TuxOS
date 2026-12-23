@@ -64,7 +64,9 @@ def probe_run(label, args, data=None):
         raise
 
 def secret(value):
-    return json.dumps({"secret": {"password": [value.decode("ascii")]}})
+    # AuthenticateHome/ActivateHome consume the inner secret object,
+    # not an entire user record (homed wraps it itself).
+    return json.dumps({"password": [value.decode("ascii")]})
 
 def pam_login(password):
     # Start su as the logged-in, non-root administrator. This is real PAM

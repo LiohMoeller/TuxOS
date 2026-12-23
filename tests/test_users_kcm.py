@@ -1,3 +1,4 @@
+import ast
 import json
 import re
 import shutil
@@ -32,6 +33,21 @@ class UsersKCM(TestCase):
         self.assertNotIn("useradd", code)
         self.assertNotIn("setProcessEnvironment", code)
         self.assertIn('!u.value(QStringLiteral("own")).toBool()', code)
+
+    def test_home1_secret_argument_is_not_identity_record(self):
+        code = Path("users-kcm/users.cpp").read_text()
+        self.assertIn('return {{QStringLiteral("password"), QJsonArray{password}}};', code)
+        self.assertIn('return {{QStringLiteral("secret"), passwordSecret(password)}};', code)
+        self.assertIn('QJsonObject record=identitySecret(password);', code)
+        self.assertIn('json(passwordSecret(next)).toUtf8(), c=json(passwordSecret(old)).toUtf8()', code)
+        self.assertIn('record.insert(QStringLiteral("secret"),passwordSecret(password));', code)
+        # Execute just the QA helper, not the rest of the isolated-guest script.
+        tree = ast.parse(Path("tests/kcm-guest.py").read_text())
+        helper, = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "secret"]
+        scope = {"json": json}
+        exec(compile(ast.Module(body=[helper], type_ignores=[]), "<kcm-secret>", "exec"), scope)
+        self.assertEqual(json.loads(scope["secret"](b"disposable-test-value")),
+                         {"password": ["disposable-test-value"]})
 
     @unittest.skipUnless(shutil.which("node"), "requires Node.js for Polkit JS harness")
     def test_homed_admin_identity(self):

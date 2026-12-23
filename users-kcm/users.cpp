@@ -38,8 +38,14 @@ using Bus = std::unique_ptr<sd_bus, decltype(&sd_bus_flush_close_unref)>;
 using Message = std::unique_ptr<sd_bus_message, decltype(&sd_bus_message_unref)>;
 struct Result { QString error; QVariantList users; };
 QString json(const QJsonObject &obj) { return QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)); }
-QJsonObject secret(const QString &password) {
-    return {{QStringLiteral("secret"), QJsonObject{{QStringLiteral("password"), QJsonArray{password}}}}};
+// A home1 D-Bus "secret" argument is the inner object: upstream
+// bus_message_read_secret() wraps it under "secret" itself. A full identity
+// record (CreateHome or homectl --identity) needs the outer key explicitly.
+QJsonObject passwordSecret(const QString &password) {
+    return {{QStringLiteral("password"), QJsonArray{password}}};
+}
+QJsonObject identitySecret(const QString &password) {
+    return {{QStringLiteral("secret"), passwordSecret(password)}};
 }
 bool validName(const QString &name) {
     return QRegularExpression(QStringLiteral("^[a-z][a-z0-9_-]{0,30}$")).match(name).hasMatch() &&
@@ -136,7 +142,7 @@ QString create(const QString &name,const QString &real,const QString &password,b
     if (!validName(name) || !validPassword(password) || real.trimmed().isEmpty() || real.size()>80) return QStringLiteral("invalid");
     auto hash=hashPassword(password);
     if (hash.isEmpty()) return QStringLiteral("operation");
-    QJsonObject record=secret(password);
+    QJsonObject record=identitySecret(password);
     record.insert(QStringLiteral("userName"),name);
     record.insert(QStringLiteral("realName"),real.trimmed());
     record.insert(QStringLiteral("storage"),QStringLiteral("luks"));
@@ -153,7 +159,7 @@ QString create(const QString &name,const QString &real,const QString &password,b
 QString changePassword(const QString &name,const QString &old,const QString &next) {
     if (!validName(name) || old.isEmpty() || !validPassword(next)) return QStringLiteral("invalid");
     auto b=bus(); auto m=request(b.get(),"ChangePasswordHome",true);
-    auto a=json(secret(next)).toUtf8(), c=json(secret(old)).toUtf8();
+    auto a=json(passwordSecret(next)).toUtf8(), c=json(passwordSecret(old)).toUtf8();
     int r=m?sd_bus_message_append(m.get(),"sss",name.toUtf8().constData(),a.constData(),c.constData()):-1;
     explicit_bzero(a.data(),a.size()); explicit_bzero(c.data(),c.size());
     return r<0 ? QStringLiteral("connection"):call(b.get(),m.get());
@@ -213,7 +219,7 @@ QString setAvatar(const QString &name,const QUrl &url,const QString &password) {
     if (record.value(QStringLiteral("userName")).toString()!=name) return QStringLiteral("denied");
     for (auto key:{"binding","status","signature","blobManifest","lastChangeUSec","secret"})
         record.remove(QString::fromLatin1(key));
-    record.insert(QStringLiteral("secret"),secret(password).value(QStringLiteral("secret")));
+    record.insert(QStringLiteral("secret"),passwordSecret(password));
     QProcess proc;
     // No password on the command line, environment, or in a temporary file.
     proc.setStandardOutputFile(QProcess::nullDevice());
