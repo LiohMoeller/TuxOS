@@ -19,7 +19,7 @@ jobs:
       - name: Install Debian Sid development and backup packages
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make pkgconf qt6-declarative-dev libkf6coreaddons-dev libkf6kcmutils-dev libkf6i18n-dev gettext python3 systemsettings plasma-workspace libkf6kcmutils-bin qml6-module-org-kde-kcmutils dbus-x11 qt6-qpa-plugins qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-dialogs qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtqml-workerscript qml6-module-qtquick-window qml6-module-qtquick-templates restic rclone openssl kdialog libnotify-bin
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make pkgconf qt6-declarative-dev libkf6coreaddons-dev libkf6kcmutils-dev libkf6i18n-dev gettext python3 systemsettings plasma-workspace libkf6kcmutils-bin qml6-module-org-kde-kcmutils dbus-x11 qt6-qpa-plugins qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-dialogs qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtqml-workerscript qml6-module-qtquick-window qml6-module-qtquick-templates restic rclone openssl kdialog libnotify-bin xvfb xauth xdotool imagemagick locales
       - name: Build and install the native module and translations
         run: |
           cmake -S backup-kcm -B build/backup-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
@@ -45,3 +45,17 @@ jobs:
           cat /tmp/kcm.log
           test "$code" = 124
           ! grep -Ei 'failed to load|is not a type|module .* is not installed|ReferenceError|TypeError|Cannot assign|Cannot override' /tmp/kcm.log
+
+      - name: Capture actual Plasma backup module for review
+        if: success()
+        run: |
+          localedef -i de_DE -f UTF-8 de_DE.UTF-8
+          install -d -o backupqa -g backupqa /tmp/backup-review
+          runuser -u backupqa -- dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' bash backup-kcm/review-screens.sh /tmp/backup-review
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: backup-kcm-review-screenshots
+          path: /tmp/backup-review/
+          if-no-files-found: warn
+          retention-days: 14

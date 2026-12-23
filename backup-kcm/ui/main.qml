@@ -39,11 +39,18 @@ KCM.SimpleKCM {
         target: kcm
         function onCompleted() {
             const result=kcm.result
-            if (!result.ok) { error=root.message(result.error); return }
+            if (!result.ok) {
+                if (kcm.action === "configure" && setup.visible) setup.setupError=root.message(result.error)
+                else error=root.message(result.error)
+                return
+            }
             error=""
             if (["status","configure","schedule","start"].includes(kcm.action)) {
                 backupStatus=result
-                if (kcm.action==="configure" && setup.mode==="existing") Qt.callLater(root.loadSnapshots)
+                if (kcm.action==="configure") {
+                    setup.close()
+                    if (setup.mode==="existing") Qt.callLater(root.loadSnapshots)
+                }
             } else if (kcm.action==="snapshots") {
                 snapshots=result.snapshots
             } else if (kcm.action==="list") {
@@ -229,23 +236,35 @@ KCM.SimpleKCM {
 
     Kirigami.Dialog {
         id: setup
+        objectName: "backupSetup"
         title: mode==="new" ? root.tr("Set up a backup") : root.tr("Connect an existing backup")
         property string mode: "new"
         property string localFolder: ""
+        property string setupError: ""
         standardButtons: QQC.Dialog.NoButton
         function openFor(which) {
-            mode=which; target.currentIndex=0; server.text=backupStatus.server || ""; username.text=backupStatus.username || ""; repoFolder.text=backupStatus.folder || "TuxOS-Backup"; localFolder=backupStatus.local || ""; open()
+            setupError=""; mode=which; target.currentIndex=0; server.text=backupStatus.server || ""; username.text=backupStatus.username || ""; repoFolder.text=backupStatus.folder || "TuxOS-Backup"; localFolder=backupStatus.local || ""; open()
         }
         ColumnLayout {
             Layout.fillWidth: true
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: setup.setupError !== ""
+                type: Kirigami.MessageType.Error
+                text: setup.setupError
+            }
+            QQC.Label { text: root.tr("Backup location"); font.bold: true }
             QQC.ComboBox {
                 id: target
                 Layout.fillWidth: true
                 model: [root.tr("Nextcloud"),root.tr("Local or external drive")]
                 Accessible.name: root.tr("Backup location")
             }
+            QQC.Label { visible: target.currentIndex===0; text: root.tr("Nextcloud server, e.g. https://cloud.example.org"); wrapMode: Text.Wrap; Layout.fillWidth: true }
             QQC.TextField { id: server; visible: target.currentIndex===0; Layout.fillWidth: true; placeholderText: root.tr("Nextcloud server, e.g. https://cloud.example.org"); Accessible.name: placeholderText }
+            QQC.Label { visible: target.currentIndex===0; text: root.tr("Nextcloud username") }
             QQC.TextField { id: username; visible: target.currentIndex===0; Layout.fillWidth: true; placeholderText: root.tr("Nextcloud username"); Accessible.name: placeholderText }
+            QQC.Label { visible: target.currentIndex===0; text: root.tr("Nextcloud app password") }
             QQC.TextField {
                 id: token
                 visible: target.currentIndex===0
@@ -261,6 +280,7 @@ KCM.SimpleKCM {
                 wrapMode: Text.Wrap
                 text: root.tr("Create an app password in Nextcloud under Personal settings → Security.")
             }
+            QQC.Label { visible: target.currentIndex===0; text: root.tr("Backup folder") }
             QQC.TextField { id: repoFolder; visible: target.currentIndex===0; Layout.fillWidth: true; placeholderText: root.tr("Backup folder"); Accessible.name: placeholderText }
             QQC.Button {
                 visible: target.currentIndex===1
@@ -268,6 +288,7 @@ KCM.SimpleKCM {
                 text: setup.localFolder || root.tr("Choose a folder on an external drive")
                 onClicked: folderDialog.open()
             }
+            QQC.Label { text: root.tr("Backup password (at least 8 characters)"); Layout.fillWidth: true; wrapMode: Text.Wrap }
             QQC.TextField {
                 id: password
                 Layout.fillWidth: true
@@ -281,6 +302,7 @@ KCM.SimpleKCM {
                 Layout.fillWidth: true
                 QQC.Button {
                     text: root.tr("Cancel")
+                    enabled: !kcm.busy
                     onClicked: setup.close()
                 }
                 Item { Layout.fillWidth: true }
@@ -289,10 +311,11 @@ KCM.SimpleKCM {
                     enabled: !kcm.busy && password.text.length>=8 &&
                         (target.currentIndex===0 ? server.text.length>0 && username.text.length>0 && token.text.length>0 && repoFolder.text.length>0 : setup.localFolder.length>0)
                     onClicked: {
+                        setup.setupError=""
                         kcm.request("configure", {mode:setup.mode,kind:target.currentIndex===0?"nextcloud":"local",server:server.text,username:username.text,token:token.text,folder:repoFolder.text,local:setup.localFolder,password:password.text})
-                        setup.close()
                     }
                 }
+                QQC.BusyIndicator { running: kcm.busy; visible: running }
             }
         }
         onClosed: { token.clear(); password.clear() }

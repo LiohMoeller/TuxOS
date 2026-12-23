@@ -36,7 +36,8 @@ public:
         if (m_busy) return;
         m_busy = true; m_action = action; m_result.clear(); Q_EMIT changed();
         data.insert(QStringLiteral("action"), action);
-        auto bytes = QJsonDocument::fromVariant(data).toJson(QJsonDocument::Compact) + '\n';
+        QByteArray bytes = QJsonDocument::fromVariant(data).toJson(QJsonDocument::Compact);
+        bytes.append('\n');
         process.start(QStringLiteral("/usr/bin/python3"), {QStringLiteral("-I"), QStringLiteral("/usr/lib/tuxos/backupctl.py")});
         process.write(bytes);
         process.closeWriteChannel();
