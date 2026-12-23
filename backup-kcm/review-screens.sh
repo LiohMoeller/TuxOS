@@ -62,6 +62,11 @@ sys.exit(1)
 stop() { kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; pid=; }
 start
 capture 01-backup-start
+if click_text "$out/01-backup-start.png" "Hilfe"; then
+    capture 01-help
+    xdotool key Escape
+    sleep 1
+fi
 # Use OCR to locate the actual localized native button, then a real pointer.
 if click_text "$out/01-backup-start.png" "Datensicherung einrichten"; then
     capture 02-setup-review

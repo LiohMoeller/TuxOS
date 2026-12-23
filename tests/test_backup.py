@@ -188,5 +188,41 @@ class Backend(unittest.TestCase):
         with patch.object(b,"execute",return_value="u 4"):
             self.assertTrue(b.unmetered())
 
+    def test_retention_rejects_invalid_and_phone_local(self):
+        for bad in (-1, 1, 3, True, "7", 365):
+            with self.assertRaisesRegex(b.Error,"invalid"):
+                b.options({"retentionDays":bad})
+        self.assertEqual(b.options({})["retentionDays"],0)
+        self.assertEqual(b.options({"excludeDownloads":True},{"retentionDays":14})["retentionDays"],14)
+        with patch.object(b,"PHONE",True):
+            with self.assertRaisesRegex(b.Error,"invalid"):
+                b.configure_data({"kind":"local","local":str(self.repo),"password":"disposable-test-only"})
+
+    def test_retention_only_current_device(self):
+        restic=os.environ.get("TEST_RESTIC") or shutil.which(b.RESTIC)
+        if not restic: self.skipTest("restic not installed")
+        import datetime as dt
+        with patch.object(b,"RESTIC",restic):
+            b.configure({"kind":"local","mode":"new","local":str(self.repo),"password":"disposable-test-only"})
+            config=b.require_config()
+            old=(dt.datetime.now()-dt.timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
+            f=self.home/"sample.txt"
+            f.write_text("old version")
+            b.restic(config,"backup","--quiet","--time",old,"--tag",b.TAG,str(self.home))
+            matching=b.snapshots()["snapshots"][0]["id"]
+            b.restic(config,"backup","--quiet","--time",old,"--tag",b.TAG,"--host","other-device",str(self.home))
+            b.restic(config,"backup","--quiet","--time",old,"--tag","unrelated",str(self.home))
+            before={x["id"] for x in b.snapshots()["snapshots"]}
+            self.assertEqual(len(before),3)
+            b.set_options({"retentionDays":7})
+            self.assertEqual(len(b.snapshots()["snapshots"]),3)  # changing settings does not delete
+            f.write_text("new version")
+            b.save_backup()
+            after={x["id"] for x in b.snapshots()["snapshots"]}
+            self.assertEqual(len(after),3)
+            self.assertNotIn(matching,after)
+            self.assertTrue(before-{matching} <= after)
+            self.assertEqual(b.read("status.json")["lastError"],"")
+
 if __name__ == "__main__":
     unittest.main()

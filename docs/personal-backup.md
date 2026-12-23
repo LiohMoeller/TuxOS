@@ -25,8 +25,12 @@ The backup contains the personal home, excluding the cache, trash, active
 homed identity metadata, recovered copies and backup credentials. Installed
 Flatpak programs, runtimes and repository objects are excluded; personal
 Flatpak app data and overrides are kept. Downloads can be excluded explicitly
-using the localised XDG Downloads directory. The backup keeps versions; there
-is no automatic deletion or pruning in this release.
+using the localised XDG Downloads directory. Versions are kept without limit
+by default. You can explicitly choose 7, 14, 30 or 90 days. Restic removes old
+snapshots of this product, host and home only after a new successful backup,
+preserving at least the newest snapshot, and then prunes unreferenced data.
+Changing the setting never deletes anything immediately. Nextcloud may retain
+its own trash according to the server’s policy; TuxOS never empties it.
 
 ## Restore
 

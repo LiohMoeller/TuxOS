@@ -188,3 +188,57 @@ msgstr "Déjà installées :"
 
 msgid "Could not install:"
 msgstr "Non installées :"
+
+msgid "Keep backups for"
+msgstr "Conserver les sauvegardes"
+
+msgid "Unlimited"
+msgstr "Sans limite"
+
+msgid "7 days"
+msgstr "7 jours"
+
+msgid "14 days"
+msgstr "14 jours"
+
+msgid "30 days"
+msgstr "30 jours"
+
+msgid "90 days"
+msgstr "90 jours"
+
+msgid "Change retention"
+msgstr "Modifier la durée de conservation"
+
+msgid "Older backups from this device will be removed only after a successful new backup. The latest backup is always kept."
+msgstr "Les anciennes sauvegardes de cet appareil sont supprimées uniquement après une nouvelle sauvegarde réussie. La dernière sauvegarde est toujours conservée."
+
+msgid "The backup was saved, but old versions could not be cleaned up."
+msgstr "La sauvegarde a réussi, mais les anciennes versions n’ont pas pu être nettoyées."
+
+msgid "Keep your backup password somewhere safe, separately from your computer."
+msgstr "Garde le mot de passe de sauvegarde en lieu sûr, séparément de ton ordinateur."
+
+msgid "Help"
+msgstr "Aide"
+
+msgid "Backup help"
+msgstr "Aide à la sauvegarde"
+
+msgid "Your personal files, settings and app data are backed up. Installed Flatpak programs, caches and the trash are excluded. Downloads can be excluded."
+msgstr "Tes fichiers personnels, paramètres et données d’applications sont sauvegardés. Les programmes Flatpak installés, les caches et la corbeille sont exclus. Les téléchargements peuvent être exclus."
+
+msgid "In Nextcloud, create an app password under Personal settings → Security. Choose a separate backup password and keep it safe."
+msgstr "Crée un mot de passe d’application dans Nextcloud sous Paramètres personnels → Sécurité. Choisis un mot de passe de sauvegarde distinct et garde-le en lieu sûr."
+
+msgid "Automatic backups run only when you enable a schedule. Cloud backups can wait for an unmetered connection."
+msgstr "Les sauvegardes automatiques ne s’exécutent que si tu actives une planification. Les sauvegardes cloud peuvent attendre une connexion non limitée."
+
+msgid "Choose how long to keep backups. Older versions from this device are removed after a successful new backup. The latest is always kept."
+msgstr "Choisis la durée de conservation. Les anciennes versions de cet appareil sont supprimées après une nouvelle sauvegarde réussie. La dernière est toujours conservée."
+
+msgid "Restore individual files or a full backup into a new folder. You can also reinstall saved apps from known sources. Current files are not overwritten."
+msgstr "Restaure des fichiers individuels ou une sauvegarde complète dans un nouveau dossier. Tu peux aussi réinstaller les applications sauvegardées depuis les sources connues. Les fichiers actuels ne sont pas écrasés."
+
+msgid "An external drive also protects you if the computer's internal drive fails."
+msgstr "Un disque externe te protège aussi en cas de panne du disque interne de l’ordinateur."

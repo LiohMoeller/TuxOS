@@ -188,3 +188,57 @@ msgstr "Al geïnstalleerd:"
 
 msgid "Could not install:"
 msgstr "Niet geïnstalleerd:"
+
+msgid "Keep backups for"
+msgstr "Back-ups bewaren gedurende"
+
+msgid "Unlimited"
+msgstr "Onbeperkt"
+
+msgid "7 days"
+msgstr "7 dagen"
+
+msgid "14 days"
+msgstr "14 dagen"
+
+msgid "30 days"
+msgstr "30 dagen"
+
+msgid "90 days"
+msgstr "90 dagen"
+
+msgid "Change retention"
+msgstr "Bewaartermijn wijzigen"
+
+msgid "Older backups from this device will be removed only after a successful new backup. The latest backup is always kept."
+msgstr "Oudere back-ups van dit apparaat worden pas na een nieuwe geslaagde back-up verwijderd. De nieuwste back-up blijft altijd bewaard."
+
+msgid "The backup was saved, but old versions could not be cleaned up."
+msgstr "De back-up is opgeslagen, maar oude versies konden niet worden opgeruimd."
+
+msgid "Keep your backup password somewhere safe, separately from your computer."
+msgstr "Bewaar het back-upwachtwoord veilig, apart van je computer."
+
+msgid "Help"
+msgstr "Help"
+
+msgid "Backup help"
+msgstr "Hulp bij back-ups"
+
+msgid "Your personal files, settings and app data are backed up. Installed Flatpak programs, caches and the trash are excluded. Downloads can be excluded."
+msgstr "Je persoonlijke bestanden, instellingen en appgegevens worden geback-upt. Geïnstalleerde Flatpak-programma’s, caches en de prullenbak zijn uitgesloten. Downloads kunnen worden uitgesloten."
+
+msgid "In Nextcloud, create an app password under Personal settings → Security. Choose a separate backup password and keep it safe."
+msgstr "Maak in Nextcloud een appwachtwoord via Persoonlijke instellingen → Beveiliging. Kies een apart back-upwachtwoord en bewaar het veilig."
+
+msgid "Automatic backups run only when you enable a schedule. Cloud backups can wait for an unmetered connection."
+msgstr "Automatische back-ups worden alleen gemaakt als je een schema activeert. Cloudback-ups kunnen wachten op een verbinding zonder datalimiet."
+
+msgid "Choose how long to keep backups. Older versions from this device are removed after a successful new backup. The latest is always kept."
+msgstr "Kies hoelang je back-ups wilt bewaren. Oudere versies van dit apparaat worden na een nieuwe geslaagde back-up verwijderd. De nieuwste blijft altijd behouden."
+
+msgid "Restore individual files or a full backup into a new folder. You can also reinstall saved apps from known sources. Current files are not overwritten."
+msgstr "Herstel losse bestanden of een volledige back-up naar een nieuwe map. Je kunt ook opgeslagen apps van bekende bronnen opnieuw installeren. Huidige bestanden worden niet overschreven."
+
+msgid "An external drive also protects you if the computer's internal drive fails."
+msgstr "Een externe schijf beschermt je ook als de interne schijf van je computer uitvalt."

@@ -14,6 +14,7 @@ KCM.SimpleKCM {
     rightPadding: Kirigami.Units.largeSpacing * 2
     topPadding: Kirigami.Units.largeSpacing * 2
     bottomPadding: Kirigami.Units.largeSpacing
+    readonly property bool allowLocal: true
     property var backupStatus: ({configured:false, schedule:"off", running:false})
     property var snapshots: []
     property var entries: []
@@ -25,6 +26,8 @@ KCM.SimpleKCM {
     property bool choosingBackup: false
     property int appCount: 0
     property var appRestoreResult: ({})
+    property var retentionChoices: [0,7,14,30,90]
+    property int pendingRetention: 0
     function tr(message) { return i18nd("kcm_tuxos_backup", message) }
     function message(code) {
         switch (code) {
@@ -36,6 +39,7 @@ KCM.SimpleKCM {
         case "busy": return tr("A backup or restore is already running.")
         case "network": return tr("The backup server is not reachable. Check your connection.")
         case "metered": return tr("Waiting for an unmetered connection.")
+        case "retention": return tr("The backup was saved, but old versions could not be cleaned up.")
         default: return tr("The operation failed. Check the connection and try again.")
         }
     }
@@ -109,6 +113,12 @@ KCM.SimpleKCM {
                     text: root.tr("Keep encrypted versions of your personal files on Nextcloud or an external drive. You can recover individual files or a whole backup.")
                 }
             }
+            QQC.Button {
+                text: root.tr("Help")
+                icon.name: "help-contextual"
+                Layout.alignment: Qt.AlignTop
+                onClicked: helpDialog.open()
+            }
         }
         Kirigami.Separator { Layout.fillWidth: true; visible: !choosingBackup }
         Kirigami.InlineMessage {
@@ -168,6 +178,27 @@ KCM.SimpleKCM {
                 model: [{id:"off",label:root.tr("Off")},{id:"daily",label:root.tr("Daily")},{id:"weekly",label:root.tr("Weekly")}]
                 currentIndex: backupStatus.schedule==="daily" ? 1 : backupStatus.schedule==="weekly" ? 2 : 0
                 onActivated: kcm.request("schedule",{schedule:currentValue})
+            }
+            QQC.Label { text: root.tr("Keep backups for") }
+            QQC.ComboBox {
+                id: retention
+                Layout.fillWidth: true
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 18
+                enabled: !kcm.busy && !backupStatus.running
+                textRole: "label"
+                valueRole: "days"
+                model: [{days:0,label:root.tr("Unlimited")},
+                        {days:7,label:root.tr("7 days")},
+                        {days:14,label:root.tr("14 days")},
+                        {days:30,label:root.tr("30 days")},
+                        {days:90,label:root.tr("90 days")}]
+                currentIndex: root.retentionChoices.indexOf(backupStatus.retentionDays || 0)
+                onActivated: {
+                    const selected=currentValue
+                    retention.currentIndex=Qt.binding(function() { return root.retentionChoices.indexOf(backupStatus.retentionDays || 0) })
+                    if (selected === 0) kcm.request("options",{retentionDays:0})
+                    else { root.pendingRetention=selected; retentionConfirm.open() }
+                }
             }
         }
         ColumnLayout {
@@ -247,6 +278,11 @@ KCM.SimpleKCM {
             RowLayout {
                 Layout.fillWidth: true
                 Kirigami.Heading { text: root.tr("Restore files"); level: 3; Layout.fillWidth: true }
+                QQC.Button {
+                    text: root.tr("Help")
+                    icon.name: "help-contextual"
+                    onClicked: helpDialog.open()
+                }
                 QQC.Button {
                     icon.name: "go-previous"
                     text: root.tr("Back")
@@ -342,10 +378,63 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             visible: backupStatus.configured
             opacity: 0.8
-            text: root.tr("Backups are kept until you remove them. Keep your backup password somewhere safe, separately from your computer.")
+            text: root.tr("Keep your backup password somewhere safe, separately from your computer.")
         }
     }
 
+    Kirigami.Dialog {
+        id: helpDialog
+        title: root.tr("Backup help")
+        standardButtons: QQC.Dialog.Close
+        padding: Kirigami.Units.largeSpacing
+        width: Math.min(root.width - Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 36)
+        QQC.ScrollView {
+            id: helpScroll
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(root.height * 0.65, Kirigami.Units.gridUnit * 26)
+            contentWidth: availableWidth
+            clip: true
+            ColumnLayout {
+                width: helpScroll.availableWidth
+                spacing: Kirigami.Units.largeSpacing
+                Repeater {
+                    model: [
+                        root.tr("Your personal files, settings and app data are backed up. Installed Flatpak programs, caches and the trash are excluded. Downloads can be excluded."),
+                        root.tr("In Nextcloud, create an app password under Personal settings → Security. Choose a separate backup password and keep it safe."),
+                        root.tr("Automatic backups run only when you enable a schedule. Cloud backups can wait for an unmetered connection."),
+                        root.tr("Choose how long to keep backups. Older versions from this device are removed after a successful new backup. The latest is always kept."),
+                        root.tr("Restore individual files or a full backup into a new folder. You can also reinstall saved apps from known sources. Current files are not overwritten.")
+                    ]
+                    delegate: QQC.Label {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: modelData
+                    }
+                }
+                QQC.Label {
+                    visible: root.allowLocal
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: root.tr("An external drive also protects you if the computer's internal drive fails.")
+                }
+            }
+        }
+    }
+    Kirigami.Dialog {
+        id: retentionConfirm
+        title: root.tr("Change retention")
+        padding: Kirigami.Units.largeSpacing
+        width: Math.min(root.width - Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 30)
+        standardButtons: QQC.Dialog.Ok | QQC.Dialog.Cancel
+        onAccepted: kcm.request("options",{retentionDays:root.pendingRetention})
+        onRejected: retention.currentIndex=Qt.binding(function() { return root.retentionChoices.indexOf(backupStatus.retentionDays || 0) })
+        QQC.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: root.tr("Older backups from this device will be removed only after a successful new backup. The latest backup is always kept.")
+        }
+    }
     Kirigami.Dialog {
         id: setup
         objectName: "backupSetup"
@@ -445,7 +534,7 @@ KCM.SimpleKCM {
                         (target.currentIndex===0 ? server.text.length>0 && username.text.length>0 && token.text.length>0 && repoFolder.text.length>0 : setup.localFolder.length>0)
                     onClicked: {
                         setup.setupError=""
-                        kcm.request("configure", {mode:setup.mode,kind:target.currentIndex===0?"nextcloud":"local",server:server.text,username:username.text,token:token.text,folder:repoFolder.text,local:setup.localFolder,password:password.text,excludeDownloads:!!backupStatus.excludeDownloads,unmeteredOnly:backupStatus.unmeteredOnly !== false})
+                        kcm.request("configure", {mode:setup.mode,kind:target.currentIndex===0?"nextcloud":"local",server:server.text,username:username.text,token:token.text,folder:repoFolder.text,local:setup.localFolder,password:password.text,excludeDownloads:!!backupStatus.excludeDownloads,unmeteredOnly:backupStatus.unmeteredOnly !== false,retentionDays:0})
                     }
                 }
                 QQC.BusyIndicator { running: kcm.busy; visible: running }

@@ -188,3 +188,57 @@ msgstr "インストール済み："
 
 msgid "Could not install:"
 msgstr "インストールできなかったアプリ："
+
+msgid "Keep backups for"
+msgstr "バックアップの保存期間"
+
+msgid "Unlimited"
+msgstr "無期限"
+
+msgid "7 days"
+msgstr "7 日"
+
+msgid "14 days"
+msgstr "14 日"
+
+msgid "30 days"
+msgstr "30 日"
+
+msgid "90 days"
+msgstr "90 日"
+
+msgid "Change retention"
+msgstr "保存期間を変更"
+
+msgid "Older backups from this device will be removed only after a successful new backup. The latest backup is always kept."
+msgstr "このデバイスの古いバックアップは、新しいバックアップが成功した後にのみ削除されます。最新のバックアップは常に保持されます。"
+
+msgid "The backup was saved, but old versions could not be cleaned up."
+msgstr "バックアップは保存されましたが、古い履歴を整理できませんでした。"
+
+msgid "Keep your backup password somewhere safe, separately from your computer."
+msgstr "バックアップのパスワードは、コンピューターとは別の安全な場所に保管してください。"
+
+msgid "Help"
+msgstr "ヘルプ"
+
+msgid "Backup help"
+msgstr "バックアップのヘルプ"
+
+msgid "Your personal files, settings and app data are backed up. Installed Flatpak programs, caches and the trash are excluded. Downloads can be excluded."
+msgstr "個人ファイル、設定、アプリのデータがバックアップされます。インストール済み Flatpak プログラム、キャッシュ、ごみ箱は除外されます。ダウンロードも除外できます。"
+
+msgid "In Nextcloud, create an app password under Personal settings → Security. Choose a separate backup password and keep it safe."
+msgstr "Nextcloud の個人設定 → セキュリティでアプリパスワードを作成してください。別のバックアップ用パスワードを選び、安全に保管してください。"
+
+msgid "Automatic backups run only when you enable a schedule. Cloud backups can wait for an unmetered connection."
+msgstr "自動バックアップはスケジュールを有効にした場合のみ実行されます。クラウドバックアップは従量制でない接続を待つことができます。"
+
+msgid "Choose how long to keep backups. Older versions from this device are removed after a successful new backup. The latest is always kept."
+msgstr "バックアップを保存する期間を選択します。新しいバックアップが成功した後に、このデバイスの古い履歴が削除されます。最新のバックアップは常に保持されます。"
+
+msgid "Restore individual files or a full backup into a new folder. You can also reinstall saved apps from known sources. Current files are not overwritten."
+msgstr "個別のファイルまたはバックアップ全体を新しいフォルダーに復元します。既知の提供元から保存済みアプリを再インストールすることもできます。現在のファイルは上書きされません。"
+
+msgid "An external drive also protects you if the computer's internal drive fails."
+msgstr "外部ドライブは、コンピューターの内部ドライブが故障した場合にもデータを保護します。"

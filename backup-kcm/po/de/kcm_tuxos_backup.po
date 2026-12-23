@@ -188,3 +188,57 @@ msgstr "Bereits installiert:"
 
 msgid "Could not install:"
 msgstr "Nicht installiert:"
+
+msgid "Keep backups for"
+msgstr "Sicherungen aufbewahren"
+
+msgid "Unlimited"
+msgstr "Unbegrenzt"
+
+msgid "7 days"
+msgstr "7 Tage"
+
+msgid "14 days"
+msgstr "14 Tage"
+
+msgid "30 days"
+msgstr "30 Tage"
+
+msgid "90 days"
+msgstr "90 Tage"
+
+msgid "Change retention"
+msgstr "Aufbewahrung ändern"
+
+msgid "Older backups from this device will be removed only after a successful new backup. The latest backup is always kept."
+msgstr "Ältere Sicherungen dieses Geräts werden erst nach einer erfolgreichen neuen Sicherung entfernt. Die letzte Sicherung bleibt immer erhalten."
+
+msgid "The backup was saved, but old versions could not be cleaned up."
+msgstr "Die Datensicherung wurde erstellt, aber alte Versionen konnten nicht bereinigt werden."
+
+msgid "Keep your backup password somewhere safe, separately from your computer."
+msgstr "Bewahre das Sicherungspasswort sicher und getrennt von deinem Computer auf."
+
+msgid "Help"
+msgstr "Hilfe"
+
+msgid "Backup help"
+msgstr "Hilfe zur Datensicherung"
+
+msgid "Your personal files, settings and app data are backed up. Installed Flatpak programs, caches and the trash are excluded. Downloads can be excluded."
+msgstr "Deine persönlichen Dateien, Einstellungen und App-Daten werden gesichert. Installierte Flatpak-Programme, Caches und der Papierkorb sind ausgeschlossen. Downloads kannst du ausnehmen."
+
+msgid "In Nextcloud, create an app password under Personal settings → Security. Choose a separate backup password and keep it safe."
+msgstr "Erstelle in Nextcloud unter Persönliche Einstellungen → Sicherheit ein App-Passwort. Wähle ein separates Sicherungspasswort und bewahre es gut auf."
+
+msgid "Automatic backups run only when you enable a schedule. Cloud backups can wait for an unmetered connection."
+msgstr "Automatische Sicherungen laufen nur, wenn du einen Zeitplan aktivierst. Cloud-Sicherungen können auf eine ungetaktete Verbindung warten."
+
+msgid "Choose how long to keep backups. Older versions from this device are removed after a successful new backup. The latest is always kept."
+msgstr "Wähle, wie lange Sicherungen aufbewahrt werden. Ältere Versionen dieses Geräts werden erst nach einer erfolgreichen neuen Sicherung entfernt. Die letzte Sicherung bleibt erhalten."
+
+msgid "Restore individual files or a full backup into a new folder. You can also reinstall saved apps from known sources. Current files are not overwritten."
+msgstr "Stelle einzelne Dateien oder eine vollständige Sicherung in einem neuen Ordner wieder her. Du kannst auch gesicherte Apps aus bekannten Quellen erneut installieren. Aktuelle Dateien werden nicht überschrieben."
+
+msgid "An external drive also protects you if the computer's internal drive fails."
+msgstr "Ein externes Laufwerk schützt dich auch, falls das interne Laufwerk des Computers ausfällt."

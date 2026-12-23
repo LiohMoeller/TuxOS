@@ -8,6 +8,7 @@ import os
 import platform
 from pathlib import Path, PurePosixPath
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -20,14 +21,19 @@ FLATPAK = "/usr/bin/flatpak"
 CURL = "/usr/bin/curl"
 BUSCTL = "/usr/bin/busctl"
 XDG_USER_DIR = "/usr/bin/xdg-user-dir"
-RETRY_TIMER = "tuxos-backup-retry.timer"
+PHONE = Path(__file__).resolve().parent.name == "tuxphone"
+PRODUCT = "Tuxphone" if PHONE else "TuxOS"
+PREFIX = "tuxphone-backup" if PHONE else "tuxos-backup"
+TAG = "tuxphone-home" if PHONE else "tuxos-home"
+RETRY_TIMER = PREFIX + "-retry.timer"
+RETENTION = {0, 7, 14, 30, 90}
 MANIFEST = Path(".local/state/tuxos-backup/flatpaks.json")
 APP_REF = re.compile(r"app/[A-Za-z0-9][A-Za-z0-9._-]{2,254}/[A-Za-z0-9_]+/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 REMOTE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 HOME = Path.home()
-ROOT = HOME / ".config/tuxos-backup"
-RECOVERY = HOME / "TuxOS-Recovered"
-TIMERS = {"daily": "tuxos-backup-daily.timer", "weekly": "tuxos-backup-weekly.timer"}
+ROOT = HOME / ".config" / PREFIX
+RECOVERY = HOME / (PRODUCT + "-Recovered")
+TIMERS = {name: PREFIX + "-" + name + ".timer" for name in ("daily", "weekly")}
 ID = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -124,13 +130,18 @@ def dav_url(server, user):
     return urlunsplit(("https", parts.netloc, path, "", ""))
 
 
-def options(data):
+def options(data, current=None):
+    current = current or {}
     result = {}
     for key, default in (("excludeDownloads", False), ("unmeteredOnly", True)):
-        value = data.get(key, default)
+        value = data.get(key, current.get(key, default))
         if not isinstance(value, bool):
             raise Error("invalid")
         result[key] = value
+    days = data.get("retentionDays", current.get("retentionDays", 0))
+    if type(days) is not int or days not in RETENTION:
+        raise Error("invalid")
+    result["retentionDays"] = days
     return result
 
 
@@ -138,6 +149,8 @@ def configure_data(data):
     preferences = options(data)
     password = field(data.get("password"), minimum=8)
     if data.get("kind") == "local":
+        if PHONE:
+            raise Error("invalid")
         path = Path(field(data.get("local"))).expanduser()
         if not path.is_absolute() or not path.is_dir():
             raise Error("storage")
@@ -165,6 +178,8 @@ def repo_environment(config):
     env = clean_env()
     env["RESTIC_PASSWORD"] = config["password"]
     if config["kind"] == "local":
+        if PHONE:
+            raise Error("invalid")
         path = Path(config["local"])
         if not path.is_dir() or path.resolve() != path:
             raise Error("storage")
@@ -216,17 +231,18 @@ def public_status():
     status = read("status.json", {})
     result = {"configured": bool(config), "schedule": "off", "running": False,
               "lastBackup": status.get("lastBackup", ""), "lastError": status.get("lastError", ""),
-              "pending": bool(read("pending.json")), "excludeDownloads": False, "unmeteredOnly": True}
+              "pending": bool(read("pending.json")), "excludeDownloads": False, "unmeteredOnly": True,
+              "retentionDays": 0}
     if config:
         result.update({k: config[k] for k in ("kind", "server", "username", "folder", "local",
-                                               "excludeDownloads", "unmeteredOnly") if k in config})
+                                               "excludeDownloads", "unmeteredOnly", "retentionDays") if k in config})
         for schedule, unit in TIMERS.items():
             r = subprocess.run([SYSTEMCTL, "--user", "is-enabled", unit],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
             if r.returncode == 0:
                 result["schedule"] = schedule
-        r = subprocess.run([SYSTEMCTL, "--user", "show", "-p", "ActiveState", "--value", "tuxos-backup.service", "tuxos-backup-manual.service",
-                            "tuxos-backup-retry.service"],
+        r = subprocess.run([SYSTEMCTL, "--user", "show", "-p", "ActiveState", "--value", PREFIX + ".service", PREFIX + "-manual.service",
+                            PREFIX + "-retry.service"],
                            text=True, capture_output=True, timeout=10)
         result["running"] = r.returncode == 0 and any(state in ("active", "activating", "reloading") for state in r.stdout.splitlines())
     return result
@@ -274,7 +290,7 @@ def set_schedule(schedule):
 
 def set_options(data):
     config = require_config()
-    config.update(options(data))
+    config.update(options(data, config))
     write("config.json", config)
     return public_status()
 
@@ -392,14 +408,27 @@ def save_backup(defer=False):
             # or include a stale inventory from a previous successful backup.
             flags.append(f"--exclude={pattern(HOME / MANIFEST)}")
         restic(config, "backup", "--quiet", "--one-file-system", "--exclude-caches",
-               "--tag", "tuxos-home", *flags, str(HOME))
+               "--tag", TAG, *flags, str(HOME))
     except Error as exc:
         write("status.json", dict(previous, lastError=str(exc), lastAttempt=now()))
         if defer and str(exc) in ("network", "metered"):
             write("pending.json", {"waiting":str(exc)})
         raise
     (ROOT / "pending.json").unlink(missing_ok=True)
-    write("status.json", {"lastBackup": now(), "lastAttempt": now(), "lastError": ""})
+    status = {"lastBackup": now(), "lastAttempt": now(), "lastError": ""}
+    write("status.json", status)
+    # Retention is opt-in (unlimited by default), applies only after a successful
+    # backup, and only to this current device/home and product's own tag.
+    days = config.get("retentionDays", 0)
+    if type(days) is int and days in RETENTION and days:
+        try:
+            restic(config, "forget", "--keep-within", f"{days}d", "--keep-last", "1",
+                   "--host", socket.gethostname(), "--path", str(HOME), "--tag", TAG,
+                   "--group-by", "host,paths,tags", "--prune")
+        except Error:
+            # The data backup still succeeded; cleanup can retry after a later
+            # successful backup. Never represent this as a failed backup.
+            write("status.json", dict(status, lastError="retention"))
 
 
 def snapshots():
@@ -546,7 +575,7 @@ def request(data):
         return public_status()
     if action == "start":
         require_config()
-        execute([SYSTEMCTL, "--user", "start", "--no-block", "tuxos-backup-manual.service"], timeout=30)
+        execute([SYSTEMCTL, "--user", "start", "--no-block", PREFIX + "-manual.service"], timeout=30)
         return dict(public_status(), running=True)
     with lock():
         if action == "configure":
@@ -591,7 +620,7 @@ def main():
         if sys.argv[1:] in (["--automatic"], ["--retry"]):
             try:
                 tr = gettext.translation("kcm_tuxos_backup", fallback=True).gettext
-                subprocess.run(["/usr/bin/notify-send", "TuxOS", tr("Automatic backup failed. Open Backup in System Settings for details.")],
+                subprocess.run(["/usr/bin/notify-send", PRODUCT, tr("Automatic backup failed. Open Backup in System Settings for details.")],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
             except (OSError, subprocess.SubprocessError):
                 pass

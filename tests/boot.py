@@ -357,6 +357,10 @@ with tempfile.TemporaryDirectory() as tmp:
                     qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
                 if kcm_runtime:
                     wait_for("APP_BACKUP_KCM",120)
+                    click_label(out/"backup-kcm.ppm","Help")
+                    time.sleep(1)
+                    qmp("screendump",filename=str((out/"backup-kcm-help.ppm").absolute()))
+                    press("esc")
                     click_label(out/"backup-kcm.ppm","Restore files")
                     click_label(out/"backup-kcm-restore.ppm","Browse backup")
                     time.sleep(3)
