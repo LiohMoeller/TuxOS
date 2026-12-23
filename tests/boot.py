@@ -1,7 +1,7 @@
 """Boot an ephemeral VM. All writable guest disks are created here."""
 import pathlib, tempfile, time, subprocess, socket, json, sys, os
 from pathlib import Path
-import secrets, string
+import secrets, string, re
 
 out = Path(os.environ.get("TUXOS_EVIDENCE", "evidence"))
 out.mkdir(parents=True, exist_ok=True)
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
                    if usb_smoke else ["-cdrom", str(iso), "-boot", "once=d"])
     command = ["qemu-system-x86_64","-machine","q35,accel=kvm","-cpu","host",
         "-smbios","type=1,manufacturer=QEMU,product=TUXOS-CI","-m","6144","-smp","2","-display","none","-vga","virtio","-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd","-drive","if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd",
-        "-nic","user,model=virtio-net-pci",*drive,*target_device,
+        "-nic","user,model=virtio-net-pci","-device","virtio-tablet-pci",*drive,*target_device,
         *live_device,"-serial","file:"+str(out/"kernel.txt"),"-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"]
     def use_secure_firmware():
         import shutil
@@ -133,6 +133,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 break
             time.sleep(1)
         else: raise TimeoutError("Plasma readiness probe failed")
+        if "QA_LIVE_LDCONFIG_CACHE_READY" not in serial.read_text(errors="replace"):
+            raise RuntimeError("Verified live loader cache not used")
         if secure_boot and "QA_SECURE_BOOT_ACTIVE" not in serial.read_text(errors="replace"):
             raise RuntimeError("Secure Boot validation not active in the live guest")
         if clean_smoke:
@@ -176,7 +178,38 @@ with tempfile.TemporaryDirectory() as tmp:
         press("f8")
         wait_for("CONSOLE")
         qmp("screendump",filename=str((out/"confirmation.ppm").absolute()))
-        press("f12")
+        # Click the destructive button on the independent graphical VT.
+        # The bottom row has equal-width cancel and install buttons.
+        from PIL import Image
+        # The trusted display must actually show drive model, size and data
+        # loss before injecting a genuine pointer click. A marker alone
+        # cannot distinguish a rendered confirmation from a blank screen.
+        rendered = subprocess.check_output(
+            ["tesseract", str(out/"confirmation.ppm"), "stdout"], text=True,
+            stderr=subprocess.DEVNULL).lower()
+        # Tesseract consistently reads the uppercase I in VirtIO as a
+        # lowercase l and the hexadecimal vendor ID 0x1af4 as Oxlaf4.
+        # Allow only these OCR confusables, and require the exact device path
+        # and vendor metadata on the same rendered confirmation.
+        # The NVMe screenshot also reads the first numeric zero as O.
+        expected_path = {"usb": r"/dev/sda", "sata": r"/dev/sda",
+                         "nvme": r"/dev/nvme[0o]n1", "virtio": r"/dev/vda"}[disk_bus]
+        expected_identity = (r"\bvirt[il]o\s+[0o]x[1il]af4\b" if disk_bus == "virtio"
+                             else r"\bqemu\b")
+        if (not re.search(expected_identity, rendered)
+                or not re.search(expected_path + r"\s+64\.0 gib", rendered)
+                or not re.search(r"all data on drive " + expected_path + r" will be erased", rendered)
+                or "cancel" not in rendered):
+            raise RuntimeError("Independent graphical drive confirmation not visible")
+        with Image.open(out/"confirmation.ppm") as frame:
+            width, height = frame.size
+        qmp("input-send-event", events=[
+            {"type":"abs","data":{"axis":"x","value":int(32767*0.75)}},
+            {"type":"abs","data":{"axis":"y","value":int(32767*(height-48)/height)}}])
+        time.sleep(.25)
+        qmp("input-send-event", events=[{"type":"btn","data":{"button":"left","down":True}}])
+        time.sleep(.14)
+        qmp("input-send-event", events=[{"type":"btn","data":{"button":"left","down":False}}])
         wait_for("STEP",120,occurrence=2)
         qmp("screendump",filename=str((out/"installation.ppm").absolute()))
         wait_for("INSTALLED",600)
@@ -234,8 +267,32 @@ with tempfile.TemporaryDirectory() as tmp:
             wait_for("GREETER",360 if result == "AUTO_FALLBACK" else 180,attempt)
             if secure_boot:
                 wait_for("SECURE_BOOT_ACTIVE",30,attempt)
-            time.sleep(12)
-            qmp("screendump",filename=str((out/f"greeter-{attempt}.ppm").absolute()))
+            # KWin's process can exist long before the login screen renders.
+            # Wait for the actual account and greeter controls, not a fixed
+            # sleep or an arbitrary nonblack frame. Shift wakes the greeter
+            # without entering any credential. Keep the real PAM login gate.
+            screen = out/f"greeter-{attempt}.ppm"
+            deadline = time.monotonic() + 75
+            stable = 0
+            while time.monotonic() < deadline:
+                if "QA_FAIL" in serial.read_text(errors="replace"):
+                    raise RuntimeError("Guest failed before greeter rendered")
+                qmp("screendump", filename=str(screen.absolute()))
+                rendered = subprocess.check_output(
+                    ["tesseract", str(screen), "stdout", "--psm", "11"],
+                    text=True, stderr=subprocess.DEVNULL).lower()
+                if all(word in rendered for word in
+                       ("astrunaut", "restart", "shut down", "desktop session")):
+                    stable += 1
+                    if stable == 2:
+                        break
+                else:
+                    stable = 0
+                    press("shift")
+                time.sleep(1)
+            else:
+                raise RuntimeError("Installed greeter did not render its account and controls")
+            print("QA_GREETER_RENDERED", attempt, flush=True)
             for key in password: press(key)
             time.sleep(1)
             press("ret")
@@ -252,9 +309,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 check_guard(result)
             if attempt == 1:
                 wait_for("LOCKED",110)
-        for marker in ("REJECTED","TUXUPDATE_NAVIGATION","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","EFI_MIGRATED","UPDATED","ROLLED_BACK"):
+        for marker in ("REJECTED","TUXUPDATE_NAVIGATION","USER_UPDATE_PERMISSIONS","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","EFI_MIGRATED","UPDATED","ROLLED_BACK"):
             if "QA_"+marker not in serial.read_text(errors="replace"):
                 raise RuntimeError("Missing evidence for "+marker)
+        if disk_bus == "virtio" and "QA_USER_OTA" not in serial.read_text(errors="replace"):
+            raise RuntimeError("Missing unprivileged OTA evidence")
         for line in serial.read_text(errors="replace").splitlines():
             if line.startswith("QA_") or "status:      verified" in line:
                 print(line)

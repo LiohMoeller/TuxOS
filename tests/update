@@ -110,18 +110,42 @@ PYTHON
     sha256sum "/efi/loader/entries/tuxos_$IMAGE_VERSION.conf" \
         "/efi/EFI/TuxOS/tuxos_$IMAGE_VERSION.linux" \
         "/efi/EFI/TuxOS/tuxos_$IMAGE_VERSION.initrd" >/run/qa-active.sha256
-    updatectl list
+    # Exercise the actual D-Bus/Polkit path as the installed administrator.
+    # Never let an authentication agent hide a permission regression.
+    test "$(user_session id -u)" != 0
+    user_session id -nG | tr " " "\n" | grep -x sudo
+    user_session updatectl --no-ask-password list host
+    user_session updatectl --no-ask-password check host
+    # Background Tuxupdate checks and downloads run in the user manager,
+    # not necessarily an active logind session. Test that context too.
+    user_session systemd-run --user --wait --pipe --collect --unit=qa-updatectl-check \
+        /usr/bin/updatectl --no-ask-password check host
+    user_session updatectl --no-ask-password vacuum host
+    if runuser -u nobody -- updatectl --no-ask-password vacuum host; then
+        echo "Unexpected vacuum authorization for non-administrator"
+        exit 1
+    fi
+    echo QA_USER_UPDATE_PERMISSIONS
     /usr/lib/systemd/systemd-sysupdate list
-    systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
-    for entry in /efi/loader/entries/tuxos_"$expected"*.conf; do
-        test ! -e "$entry"
-    done
-    sha256sum --strict -c /run/qa-active.sha256
-    echo QA_PROVIDER_TRANSFER
-    systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
-    umount /usr/lib/tuxupdate/feed
-    umount "$inbox"
-    systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate --offline update "$expected"
+    if test "$(lsblk -dnro SERIAL /dev/vda 2>/dev/null || :)" = TUXOSTEST; then
+        user_session updatectl --no-ask-password update "host@$expected"
+        echo QA_USER_OTA
+        echo QA_PROVIDER_TRANSFER
+        systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
+        umount /usr/lib/tuxupdate/feed
+        umount "$inbox"
+    else
+        systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
+        for entry in /efi/loader/entries/tuxos_"$expected"*.conf; do
+            test ! -e "$entry"
+        done
+        sha256sum --strict -c /run/qa-active.sha256
+        echo QA_PROVIDER_TRANSFER
+        systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
+        umount /usr/lib/tuxupdate/feed
+        umount "$inbox"
+        systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate --offline update "$expected"
+    fi
     for v in "$IMAGE_VERSION" "$expected"; do
         test -s "/efi/EFI/TuxOS/tuxos_$v.linux"
         test -s "/efi/EFI/TuxOS/tuxos_$v.initrd"
