@@ -38,7 +38,7 @@ KCM.SimpleKCM {
         case "incomplete": return tr("Some files could not be backed up. Run another backup.")
         case "busy": return tr("A backup or restore is already running.")
         case "network": return tr("The backup server is not reachable. Check your connection.")
-        case "metered": return tr("Waiting for an unmetered connection.")
+        case "metered": return tr("Waiting for a connection without a data limit.")
         case "retention": return tr("The backup was saved, but old versions could not be cleaned up.")
         default: return tr("The operation failed. Check the connection and try again.")
         }
@@ -212,10 +212,18 @@ KCM.SimpleKCM {
             }
             QQC.CheckBox {
                 visible: backupStatus.kind==="nextcloud"
-                text: root.tr("Only back up over unmetered connections")
+                Layout.fillWidth: true
+                text: root.tr("Avoid mobile data and metered connections")
                 checked: backupStatus.unmeteredOnly !== false
                 enabled: !kcm.interactiveBusy && !backupStatus.running
                 onToggled: kcm.request("options",{unmeteredOnly:checked,excludeDownloads:!!backupStatus.excludeDownloads})
+            }
+            QQC.Label {
+                visible: backupStatus.kind==="nextcloud"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                opacity: 0.8
+                text: root.tr("Only runs Nextcloud backups when your device reports a connection without a data limit.")
             }
         }
         Kirigami.InlineMessage {
@@ -391,32 +399,41 @@ KCM.SimpleKCM {
         QQC.ScrollView {
             id: helpScroll
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(root.height * 0.65, Kirigami.Units.gridUnit * 26)
+            Layout.preferredHeight: Math.min(root.height * 0.66, Kirigami.Units.gridUnit * 25)
             contentWidth: availableWidth
+            contentHeight: helpContent.implicitHeight
+            rightPadding: Kirigami.Units.largeSpacing
             clip: true
+            QQC.ScrollBar.vertical.policy: QQC.ScrollBar.AlwaysOn
             ColumnLayout {
+                id: helpContent
                 width: helpScroll.availableWidth
-                spacing: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.largeSpacing * 2
                 Repeater {
                     model: [
-                        root.tr("Your personal files, settings and app data are backed up. Installed Flatpak programs, caches and the trash are excluded. Downloads can be excluded."),
-                        root.tr("In Nextcloud, create an app password under Personal settings → Security. Choose a separate backup password and keep it safe."),
-                        root.tr("Automatic backups run only when you enable a schedule. Cloud backups can wait for an unmetered connection."),
-                        root.tr("Choose how long to keep backups. Older versions from this device are removed after a successful new backup. The latest is always kept."),
-                        root.tr("Restore individual files or a full backup into a new folder. You can also reinstall saved apps from known sources. Current files are not overwritten.")
+                        { heading: root.tr("What is backed up?"), body: root.tr("Your photos, documents, settings and app data are included. Installed Flatpak apps, caches and the trash stay out. You can leave out Downloads, too.") },
+                        { heading: root.tr("Choose a safe place"), body: root.tr("Use an external drive if you can. Even if your computer stops working, your backup will still be there.") },
+                        { heading: root.tr("Your Nextcloud passwords"), body: root.tr("Create an app password in Nextcloud under Personal settings → Security. Choose a separate password for your encrypted backup. Keep it somewhere safe, as you will need it to get your files back.") },
+                        { heading: root.tr("Make backups a habit"), body: root.tr("Choose daily or weekly backups, or start one yourself. If you avoid mobile data and metered connections, Nextcloud backups only run on a suitable connection. Scheduled backups resume automatically when one is available.") },
+                        { heading: root.tr("Keep the versions you need"), body: root.tr("You decide how long to keep your backups. If you set a time limit, older versions from this device are removed only after a new backup succeeds. Your latest backup is always kept.") },
+                        { heading: root.tr("Get your files back"), body: root.tr("Choose a backup date and recover a single file, a folder or the whole backup. Restored files go into a new folder, so your current files stay untouched. You can also reinstall saved apps from known sources.") }
                     ]
-                    delegate: QQC.Label {
-                        required property string modelData
+                    delegate: ColumnLayout {
+                        required property var modelData
                         Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: modelData
+                        spacing: Kirigami.Units.smallSpacing
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 3
+                            wrapMode: Text.Wrap
+                            text: modelData.heading
+                        }
+                        QQC.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: modelData.body
+                        }
                     }
-                }
-                QQC.Label {
-                    visible: root.allowLocal
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: root.tr("An external drive also protects you if the computer's internal drive fails.")
                 }
             }
         }
