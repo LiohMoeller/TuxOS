@@ -6,6 +6,7 @@ import secrets, string, re
 out = Path(os.environ.get("TUXOS_EVIDENCE", "evidence"))
 out.mkdir(parents=True, exist_ok=True)
 clean_smoke = os.environ.get("TUXOS_SMOKE_CLEAN") == "1"
+welcome_only = os.environ.get("TUXOS_WELCOME_ONLY") == "1"
 secure_boot = os.environ.get("TUXOS_SECURE_BOOT") == "1"
 enable_after_install = os.environ.get("TUXOS_SECURE_AFTER_INSTALL") == "1"
 reject_untrusted = os.environ.get("TUXOS_SECURE_REJECT") == "1"
@@ -146,6 +147,56 @@ with tempfile.TemporaryDirectory() as tmp:
         def press(key):
             qmp("send-key",keys=[{"type":"qcode","data":key}],**{"hold-time":60})
             time.sleep(.14)
+        def click_label(frame, label, timeout=30, case_sensitive=False):
+            import csv, io
+            from PIL import Image, ImageOps
+            wanted = label.split() if case_sensitive else label.lower().split()
+            for _ in range(timeout):
+                qmp("screendump",filename=str(frame.absolute()))
+                # Different text sizes and Breeze button borders need both
+                # sparse and block OCR. In particular sparse OCR at scale 2
+                # drops "files" from the genuine Restore files button.
+                # Always match unique complete rendered text, never guess
+                # screen coordinates or change the unaltered evidence.
+                with Image.open(frame) as im:
+                    width,height=im.size
+                    original=im.convert("L")
+                boxes=None
+                for scale,psm in ((2,"11"),(1,"11"),(2,"6")):
+                    prepared=ImageOps.autocontrast(original.resize(
+                        (scale*width,scale*height),Image.Resampling.LANCZOS))
+                    data=io.BytesIO()
+                    prepared.save(data,format="PNG")
+                    raw=subprocess.check_output(["tesseract","stdin","stdout","--psm",psm,"tsv"],
+                                               input=data.getvalue(),stderr=subprocess.DEVNULL).decode()
+                    lines={}
+                    for word in csv.DictReader(io.StringIO(raw),delimiter="\t"):
+                        if word["text"].strip():
+                            key=tuple(word[k] for k in ("page_num","block_num","par_num","line_num"))
+                            lines.setdefault(key,[]).append(word)
+                    matches=[]
+                    for line in lines.values():
+                        words=[w["text"] if case_sensitive else w["text"].lower() for w in line]
+                        for i in range(len(words)-len(wanted)+1):
+                            if words[i:i+len(wanted)]==wanted:
+                                matches.append(line[i:i+len(wanted)])
+                    if len(matches)==1:
+                        boxes=matches[0]
+                        break
+                if boxes:
+                    x=(min(int(w["left"]) for w in boxes)+max(int(w["left"])+int(w["width"]) for w in boxes))/(2*scale)
+                    y=(min(int(w["top"]) for w in boxes)+max(int(w["top"])+int(w["height"]) for w in boxes))/(2*scale)
+                    qmp("input-send-event",events=[
+                        {"type":"abs","data":{"axis":"x","value":int(x*32767/width)}},
+                        {"type":"abs","data":{"axis":"y","value":int(y*32767/height)}}])
+                    time.sleep(.25)
+                    qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":True}}])
+                    time.sleep(.14)
+                    qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":False}}])
+                    return
+                time.sleep(.5)
+            raise RuntimeError("Could not locate native UI button "+label)
+
         def wait_for(marker, timeout=60, occurrence=1):
             for _ in range(timeout):
                 output=serial.read_text(errors="replace")
@@ -157,11 +208,43 @@ with tempfile.TemporaryDirectory() as tmp:
             raise RuntimeError("Did not reach "+marker+"; latest QA markers: "+", ".join(observed[-10:]))
         wait_for("WIZARD")
         qmp("screendump",filename=str((out/"welcome.ppm").absolute()))
+        if welcome_only:
+            # Start in English; choose German through the actual welcome controls.
+            for index in (2,3,4,5,6,7,0):
+                press("f9")
+                wait_for("LANG"+str(index),12)
+            qmp("screendump",filename=str((out/"welcome-de.ppm").absolute()))
+            press("f6")
+            wait_for("KEYBOARD")
+            press("y")
+            press("f10")
+            wait_for("KEYMAP_OK")
+            qmp("screendump",filename=str((out/"language-keyboard-de.ppm").absolute()))
+            press("f6")
+            wait_for("LANGUAGE_CONFIRM")
+            qmp("screendump",filename=str((out/"language-confirmation.ppm").absolute()))
+            # Cancel must leave the current chooser open; only confirmation may switch the session.
+            press("f7")
+            wait_for("LANGUAGE_CANCEL")
+            press("f6")
+            wait_for("LANGUAGE_CONFIRM", occurrence=2)
+            start=time.monotonic()
+            press("f8")
+            qmp("screendump",filename=str((out/"applying-language.ppm").absolute()))
+            wait_for("SWITCHING")
+            wait_for("LOCALE_OK",90)
+            print("Live Plasma language switch took",round(time.monotonic()-start,1),"seconds",flush=True)
+            qmp("screendump",filename=str((out/"choice-de.ppm").absolute()))
+            press("f11")
+            wait_for("TRY_OK",20)
+            qmp("screendump",filename=str((out/"try-desktop-de.ppm").absolute()))
+            print("German keyboard, automatic localized relogin, resumed choices and Try verified",flush=True)
+            sys.exit(0)
         for index,code in [(2,"fr"),(3,"it"),(4,"es"),(5,"nl"),(6,"pt-BR"),(7,"ja"),(0,"de"),(1,"en")]:
             press("f9")
             wait_for("LANG"+str(index),12)
             qmp("screendump",filename=str((out/f"installer-{code}.ppm").absolute()))
-        for marker, frame in (("KEYBOARD","keyboard"), ("REGION","region"), ("DRIVE","drive"), ("ACCOUNT","account")):
+        for marker, frame in (("KEYBOARD","keyboard"), ("CHOICE","choice"), ("REGION","region"), ("DRIVE","drive"), ("ACCOUNT","account")):
             press("f6")
             wait_for(marker)
             qmp("screendump",filename=str((out/f"{frame}.ppm").absolute()))
@@ -215,7 +298,7 @@ with tempfile.TemporaryDirectory() as tmp:
         wait_for("INSTALLED",600)
         qmp("screendump",filename=str((out/"complete.ppm").absolute()))
         # Keep verifiable screenshots of every step for the design review.
-        for frame in ("welcome", "keyboard", "region", "drive", "account", "review", "installation", "complete"):
+        for frame in ("welcome", "keyboard", "choice", "region", "drive", "account", "review", "installation", "complete"):
             screenshot = out/(frame+".ppm")
             if not screenshot.is_file() or screenshot.stat().st_size < 1024:
                 raise RuntimeError("Missing wizard screenshot: "+frame)
@@ -314,10 +397,32 @@ with tempfile.TemporaryDirectory() as tmp:
             wait_for("UNLOCKED",160,attempt)
             qmp("screendump",filename=str((out/f"installed-{attempt}.ppm").absolute()))
             if attempt == 1:
+                wait_for("BACKUP_OFFER",120)
+                click_label(out/"backup-first-login.ppm","Later",case_sensitive=True)
+                wait_for("BACKUP_LATER",45)
                 for app in ("tuxupdate", "plasma-discover"):
                     wait_for("APP_"+app,90)
                     qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
                 if kcm_runtime:
+                    wait_for("APP_BACKUP_KCM",120)
+                    click_label(out/"backup-kcm.ppm","Help")
+                    time.sleep(1)
+                    qmp("screendump",filename=str((out/"backup-kcm-help.ppm").absolute()))
+                    press("esc")
+                    # Let the popup fully close before tapping its former
+                    # background. Status polling is no longer interactive.
+                    time.sleep(1)
+                    click_label(out/"backup-kcm.ppm","Restore files")
+                    click_label(out/"backup-kcm-restore.ppm","Browse backup")
+                    time.sleep(3)
+                    qmp("screendump",filename=str((out/"backup-kcm-browse.ppm").absolute()))
+                    # Verify real files from the snapshot appear in the live module.
+                    text=subprocess.check_output(["tesseract",str(out/"backup-kcm-browse.ppm"),"stdout","--psm","11"],
+                                                 text=True,stderr=subprocess.DEVNULL).lower()
+                    if not all(word in text for word in ("documents","restore")):
+                        raise RuntimeError("Actual backup snapshot browser did not render")
+                    qmp("send-key",keys=[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f4"}],**{"hold-time":60})
+                    wait_for("BACKUP_REVIEWED",30)
                     wait_for("APP_USERS_KCM", 60)
                     qmp("screendump", filename=str((out/"users-kcm.ppm").absolute()))
                     # A desktop has sparse, independently laid-out labels.
@@ -392,7 +497,7 @@ with tempfile.TemporaryDirectory() as tmp:
                             break
                         frame = out/"kcm-polkit-current.ppm"
                         qmp("screendump", filename=str(frame.absolute()))
-                        rendered = subprocess.check_output(["tesseract", str(frame), "stdout"],
+                        rendered = subprocess.check_output(["tesseract", str(frame), "stdout", "--psm", "11"],
                                                            text=True, stderr=subprocess.DEVNULL).lower()
                         prompt = ("authentication" in rendered or "authenticate" in rendered) and "password" in rendered
                         if prompt and not prompt_seen:
@@ -400,8 +505,20 @@ with tempfile.TemporaryDirectory() as tmp:
                             # The former prompt selected locked root instead of
                             # the installed administrator. Never type the QA
                             # password without observing that identity.
-                            if "astronaut" not in rendered or "authenticating as root" in rendered:
-                                raise RuntimeError("Polkit did not select installed administrator")
+                            # The smaller identity line can be dropped by
+                            # paragraph segmentation. Require the actual
+                            # identity line in sparse OCR, never guess it.
+                            if "authenticating as root" in rendered:
+                                raise RuntimeError("Polkit selected root instead of the installed administrator")
+                            if not re.search(r"authenticating as[^\n]*\bastronaut\b", rendered):
+                                alternate = subprocess.check_output(
+                                    ["tesseract", str(frame), "stdout", "--psm", "12"],
+                                    text=True, stderr=subprocess.DEVNULL).lower()
+                                if "authenticating as root" in alternate:
+                                    raise RuntimeError("Polkit selected root instead of the installed administrator")
+                                if not re.search(r"authenticating as[^\n]*\bastronaut\b", alternate):
+                                    time.sleep(2)
+                                    continue # Never enter credentials on an unreadable prompt.
                             for key in password:
                                 press(key)
                             press("ret")

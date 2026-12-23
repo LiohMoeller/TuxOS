@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+root=${1:?image root required}
+root=${root%/}
+# Build and audits use upstream APT unchanged. Install our wrapper only after
+# all image package transactions have completed. Keep original Debian binaries
+# with their package diversions recorded; no apt/dpkg source fork.
+install -d "$root/usr/lib/tuxos/debian-apt"
+for name in apt apt-get; do
+    path="/usr/bin/$name"
+    target="/usr/lib/tuxos/debian-apt/$name"
+    dpkg-divert --root="${root:-/}" --local --rename --divert "$target" --add "$path"
+    test -x "$root$target"
+    test ! -e "$root$path"
+    install -m755 config/apt-guard.py "$root$path"
+done
