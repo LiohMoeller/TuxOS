@@ -47,7 +47,7 @@ jobs:
         run: |
           localedef -i de_DE -f UTF-8 de_DE.UTF-8
           install -d -o backupqa -g backupqa /tmp/backup-review
-          runuser -u backupqa -- dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' bash backup-kcm/review-screens.sh /tmp/backup-review
+          runuser -u backupqa -- dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' bash tools/backup-review-dark.sh /tmp/backup-review
       - name: Real encrypted local and TLS WebDAV backup and recovery
         env:
           TUXOS_TEST_WEBDAV: "1"
