@@ -2,7 +2,8 @@ import sys, os, json, subprocess, zoneinfo
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from model import CATALOG_COLUMNS, LANGUAGES, REGIONS, LAYOUTS, validate, account_errors
+from model import CATALOG_COLUMNS, LANGUAGES, LANGUAGE_CODES, REGIONS, LAYOUTS, validate, account_errors
+from preferences import clean_preferences, read_state, save_state, matches_session
 from PyQt6.QtCore import QMetaObject, Q_ARG, Qt, QObject, pyqtSlot, pyqtSignal, QLocale, QProcess, QUrl, QTimer
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
@@ -14,8 +15,11 @@ class Controller(QObject):
     confirming=pyqtSignal()
     stage=pyqtSignal(int)
     result=pyqtSignal(bool,str)
-    def __init__(self):
+    languageFailed=pyqtSignal()
+    def __init__(self, state_path=None):
         super().__init__()
+        self.state_path=state_path or Path.home()/".local/state/tuxos/welcome.json"
+        self.preferences=read_state(self.state_path)
         self.unmounter=QProcess(self)
         self.unmounter.finished.connect(lambda code, status: self.unmounted.emit(
             status == QProcess.ExitStatus.NormalExit and code == 0))
@@ -54,15 +58,65 @@ class Controller(QObject):
     def keyboard(self,layout):
         if layout not in LAYOUTS: return False
         try:
-            import dbus
-            from dbus.lowlevel import SignalMessage
-            for k,v in (("Use","true"),("LayoutList",layout.split("(")[0]),("VariantList","fr" if "(" in layout else "")):
-                subprocess.run(["kwriteconfig6","--file","kxkbrc","--group","Layout","--key",k,v],check=True)
-            bus=dbus.SessionBus()
-            bus.send_message(SignalMessage("/Layouts","org.kde.keyboard","reloadConfig"))
-            bus.flush()
+            for k,v in (("Use","true"),("LayoutList",layout.split("(")[0]),("VariantList","fr" if layout == "ch(fr)" else "")):
+                # KWin 6.7 watches KConfig notifications, not the old reloadConfig signal.
+                subprocess.run(["kwriteconfig6","--notify","--file","kxkbrc","--group","Layout",
+                                "--key",k,v],check=True,timeout=5)
             return True
-        except Exception: return False
+        except (OSError, subprocess.SubprocessError): return False
+
+    @pyqtSlot(str,int,result=bool)
+    def needsRelogin(self, region, lang):
+        return region in REGIONS and 0 <= lang < len(LANGUAGES) and not matches_session(
+            QLocale.system().name(), os.environ.get("LANGUAGE",""), region, lang)
+
+    @pyqtSlot(str,int,str,str,result=str)
+    def applyPreferences(self, region, lang, layout, zone):
+        try:
+            prefs=clean_preferences(dict(region=region,language=lang,layout=layout,zone=zone))
+            if not self.keyboard(layout):
+                return "keyboard"
+            restart=self.needsRelogin(region,lang)
+            for group,key,value in (("Formats","LANG",region+".UTF-8"),
+                                    ("Translations","LANGUAGE",LANGUAGE_CODES[lang])):
+                subprocess.run(["kwriteconfig6","--file","plasma-localerc","--group",group,
+                                "--key",key,value],check=True,timeout=5)
+            save_state(self.state_path,prefs,pending=restart)
+            self.preferences=prefs
+            if restart:
+                self.restart_pending=True
+                QTimer.singleShot(500,self.restartSession)
+                return "restart"
+            return "ok"
+        except (ValueError, OSError, subprocess.SubprocessError):
+            return "error"
+
+    def restartSession(self):
+        # Use Plasma's normal logout path, not a forced compositor termination.
+        self.logout=QProcess(self)
+        self.logout.finished.connect(lambda code,status: self.restartFailed() if
+            code != 0 or status != QProcess.ExitStatus.NormalExit else None)
+        self.logout.errorOccurred.connect(lambda _error: self.restartFailed())
+        self.logout.start("/usr/bin/busctl",["--user","--timeout=15","call",
+            "org.kde.Shutdown","/Shutdown","org.kde.Shutdown","logout"])
+        QTimer.singleShot(30000,self.restartFailed)
+
+    def restartFailed(self):
+        if not getattr(self,"restart_pending",False): return
+        self.restart_pending=False
+        # If logout is refused or timed out, don't leave a pending restart
+        # which could loop at the next login.
+        try: save_state(self.state_path,self.preferences)
+        except (ValueError,OSError): pass
+        self.languageFailed.emit()
+
+    @pyqtSlot(str,int,str,str)
+    def dismiss(self, region, lang, layout, zone):
+        if "--smoke" not in sys.argv:
+            try:
+                prefs=self.preferences or clean_preferences(dict(region=region,language=lang,layout=layout,zone=zone))
+                save_state(self.state_path,prefs,done=True)
+            except (ValueError,OSError): pass
 
     @pyqtSlot(str,result=int)
     def strength(self,password):
@@ -115,18 +169,32 @@ class Controller(QObject):
 
 def launch():
     app=QApplication(sys.argv)
-    app.setApplicationName("TuxOS Installer")
+    app.setApplicationName("TuxOS Welcome")
     app.setDesktopFileName("install")
     app.setWindowIcon(QIcon.fromTheme("tuxos"))
     engine=QQmlApplicationEngine()
     controller=Controller()
     locale=QLocale.system().name()
+    stored={} if "--smoke" in sys.argv else controller.preferences
+    auto="--autostart" in sys.argv
+    if auto and stored.get("done") and not stored.get("pending"):
+        return 0
+    pending=auto and stored.get("pending")
+    resume=bool(pending and matches_session(locale,os.environ.get("LANGUAGE",""),
+                                            stored["region"],stored["language"]))
+    if pending:
+        # Consume even when the locale did not take effect. Never relogin in a loop.
+        save_state(controller.state_path,stored)
     initial=next((i for i,key in enumerate(("de","en","fr","it","es","nl","pt","ja")) if locale.startswith(key)),1)
+    initial=stored.get("language",initial)
     local=Path("/etc/localtime").resolve().as_posix().split("/zoneinfo/")[-1]
     password_icons = all(not QIcon.fromTheme(icon).pixmap(22, 22).isNull() for icon in ("password-show-on", "password-show-off"))
     props=dict(bridge=controller, passwordIcons=password_icons, languages=LANGUAGES, regions=list(REGIONS), keyboards=LAYOUTS,
-        mapping=list(REGIONS.values()),times=zones, initialLanguage=initial,initialRegion=locale,
-        initialZone=local if local in zones else "UTC",catalog=[x.split("|") for x in (HERE/"strings").read_text().splitlines()])
+        mapping=list(REGIONS.values()),times=zones, initialLanguage=initial,
+        initialRegion=stored.get("region",locale), initialLayout=stored.get("layout",""),
+        initialZone=stored.get("zone",local if local in zones else "UTC"),
+        autoWelcome=auto and not stored.get("done"), resumePage=8 if resume else 1 if pending else 0,
+        languageResumeFailed=bool(pending and not resume), catalog=[x.split("|") for x in (HERE/"strings").read_text().splitlines()])
     if len(props["catalog"]) != len(LANGUAGES) or any(len(row) != CATALOG_COLUMNS or not all(row) for row in props["catalog"]):
         print("Incomplete installer translation catalog",file=sys.stderr)
         return 1
@@ -143,7 +211,7 @@ def launch():
                 window.resize(width,height)
                 for language in range(8):
                     window.setProperty("lang",language)
-                    for page in range(8):
+                    for page in range(9):
                         window.setProperty("pageNo",page)
                         app.processEvents()
                         navigation=window.findChild(QQuickItem,"stepList")
@@ -155,18 +223,23 @@ def launch():
                             return
                         if page == 0:
                             features=window.findChild(QQuickItem,"welcomeFeatures")
+                            greetings=window.findChild(QQuickItem,"greetings")
+                            if not features or not greetings or not greetings.isVisible() or greetings.height() <= 0 or features.height() <= 0:
+                                print("Welcome layout missing",width,height,language,file=sys.stderr)
+                                app.exit(5)
+                                return
+                        if page == 1:
                             selector=window.findChild(QQuickItem,"languages")
-                            for name, word in (("liveShutdown",85),("liveRestart",27),("nextButton",25)):
+                            if not selector or not selector.isVisible():
+                                print("Language selector missing",file=sys.stderr); app.exit(6); return
+                        if page == 8:
+                            for name, word in (("tryTuxOS",87),("installTuxOS",25),("liveShutdown",85),("liveRestart",27)):
                                 button=window.findChild(QQuickItem,name)
                                 if not button or not button.isVisible() or button.property("text") != props["catalog"][language][word]:
                                     print("Live welcome action missing",width,height,language,name,file=sys.stderr)
                                     app.exit(6)
                                     return
-                            if not features or not selector or features.height() <= 0 or features.width() > selector.width() + 2 or features.y() - selector.y() - selector.height() < 12:
-                                print("Welcome features overlap language selector",width,height,language,file=sys.stderr)
-                                app.exit(5)
-                                return
-                        if window.property("heading")!=props["catalog"][language][page]:
+                        if window.property("heading")!=props["catalog"][language][86 if page==8 else page]:
                             app.exit(2)
                             return
             try:

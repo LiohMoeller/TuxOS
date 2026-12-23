@@ -4,7 +4,7 @@ import contextlib, fcntl, json, os, pwd, grp, re, shutil, subprocess, sys, tempf
 from pathlib import Path
 from zoneinfo import available_timezones
 sys.path.insert(0, "/opt/installer")
-from model import MEDIA, BASE, definitions, eligible, minimum, plan, validate
+from model import MEDIA, BASE, LANGUAGE_CODES, definitions, eligible, minimum, plan, validate
 try:
     from storage import inventory_entry, usb_mounts, desktop_mounts
     from confirmation import confirm
@@ -308,6 +308,7 @@ def settings(root,r):
     key=r["layout"].split("(")[0]
     variant="fr" if r["layout"]=="ch(fr)" else ""
     (etc/"default/keyboard").write_text(f'XKBMODEL="pc105"\nXKBLAYOUT="{key}"\nXKBVARIANT="{variant}"\nXKBOPTIONS=""\n')
+    (etc/"xdg/plasma-localerc").write_text(f"[Translations]\nLANGUAGE={LANGUAGE_CODES[r.get('language',1)]}\n")
     (etc/"xdg/kxkbrc").write_text(f"[Layout]\nUse=true\nLayoutList={key}\nVariantList={variant}\n")
 
 def write_fstab(root, drive):

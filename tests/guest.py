@@ -1,7 +1,8 @@
 """Drive the real, unprivileged wizard in the CI guest. Confirmation uses the independent graphical VT."""
 from pathlib import Path
 import subprocess
-from PyQt6.QtCore import QObject, QTimer, QMetaObject, Qt, Q_ARG
+import os
+from PyQt6.QtCore import QObject, QTimer, QMetaObject, Qt, Q_ARG, QLocale
 from PyQt6.QtQuick import QQuickItem
 from PyQt6.QtGui import QShortcut, QKeySequence
 
@@ -61,15 +62,22 @@ def exercise(window, controller):
     def step1():
         try:
             page = window.property("pageNo")
-            if page not in (0, 1, 2, 3):
+            if page not in (0, 1, 8, 2, 3):
                 report("NAV_ERROR")
                 return
             if page == 3:
                 if not select_target():
                     report("DISK_ERROR")
                     return
-            next_page()
-            if window.property("pageNo")!=page+1:
+            if page == 8:
+                QMetaObject.invokeMethod(window,"chooseInstall",Qt.ConnectionType.DirectConnection)
+            else:
+                next_page()
+            if page == 1 and window.property("applyingLanguage"):
+                report("SWITCHING")
+                return
+            expected={0:1,1:8,8:2,2:3,3:4}[page]
+            if window.property("pageNo")!=expected:
                 report("NAV_ERROR")
                 return
             if page == 2:
@@ -84,7 +92,7 @@ def exercise(window, controller):
                 if obj("user").property("text") != "astronaut":
                     raise ValueError("case")
                 obj("pass").forceActiveFocus()
-            marker=("KEYBOARD", "REGION", "DRIVE", "ACCOUNT")[page]
+            marker={0:"KEYBOARD",1:"CHOICE",8:"REGION",2:"DRIVE",3:"ACCOUNT"}[page]
             QTimer.singleShot(400,lambda:report(marker))
         except Exception as err:
             import traceback
@@ -104,15 +112,44 @@ def exercise(window, controller):
         if window.property("pageNo")==5:
             next_page()
     def language():
-        if window.property("pageNo")==0:
+        if window.property("pageNo") in (0,1):
             index=(window.property("lang")+1)%8
             QMetaObject.invokeMethod(window,"selectLanguage",Qt.ConnectionType.DirectConnection,Q_ARG("QVariant",index))
+            if window.property("pageNo")==1:
+                obj("keyboardTest").forceActiveFocus()
             QTimer.singleShot(400,lambda:report("LANG"+str(index)))
-    for key,callback in [("F9",language),("F6",step1),("F7",review),("F8",approve)]:
+    def keymap():
+        if window.property("pageNo") == 1:
+            field=obj("keyboardTest")
+            if field.property("text") != "z":
+                report("INPUT_ERROR")
+                return
+            field.setProperty("text","")
+            report("KEYMAP_OK")
+    def try_system():
+        if window.property("pageNo")==8:
+            report("TRY")
+            QMetaObject.invokeMethod(window,"chooseTry",Qt.ConnectionType.DirectConnection)
+    for key,callback in [("F9",language),("F6",step1),("F7",review),("F8",approve),("F10",keymap),("F11",try_system)]:
         shortcut=QShortcut(QKeySequence(key),window)
         shortcut.activated.connect(callback)
         setattr(window, "key"+key,shortcut)
     controller.confirming.connect(lambda:report("CONSOLE"))
     controller.stage.connect(lambda n:report("STEP"+str(n)))
     controller.result.connect(lambda ok,d:report("INSTALLED" if ok else "FAIL "+d))
-    QTimer.singleShot(1000,lambda:report("WIZARD"))
+    def ready(attempt=0):
+        if window.property("pageNo")==8:
+            # Test the actual new desktop environment, not merely the translated wizard.
+            try:
+                pid=subprocess.check_output(["pgrep","-u",str(os.getuid()),"-x","plasmashell"],text=True).split()[0]
+                environment=(Path("/proc")/pid/"environ").read_bytes().split(b"\0")
+                expected=(QLocale.system().name() == "de_DE" and b"LANG=de_DE.UTF-8" in environment
+                          and b"LANGUAGE=de" in environment and window.property("lang")==0)
+            except (OSError, IndexError, subprocess.SubprocessError):
+                expected=False
+            if not expected and attempt < 10:
+                QTimer.singleShot(1000,lambda:ready(attempt+1))
+                return
+            report("LOCALE_OK" if expected else "NAV_ERROR")
+        else: report("WIZARD")
+    QTimer.singleShot(1000,ready)

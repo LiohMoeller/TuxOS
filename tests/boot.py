@@ -6,6 +6,7 @@ import secrets, string, re
 out = Path(os.environ.get("TUXOS_EVIDENCE", "evidence"))
 out.mkdir(parents=True, exist_ok=True)
 clean_smoke = os.environ.get("TUXOS_SMOKE_CLEAN") == "1"
+welcome_only = os.environ.get("TUXOS_WELCOME_ONLY") == "1"
 secure_boot = os.environ.get("TUXOS_SECURE_BOOT") == "1"
 enable_after_install = os.environ.get("TUXOS_SECURE_AFTER_INSTALL") == "1"
 reject_untrusted = os.environ.get("TUXOS_SECURE_REJECT") == "1"
@@ -157,11 +158,35 @@ with tempfile.TemporaryDirectory() as tmp:
             raise RuntimeError("Did not reach "+marker+"; latest QA markers: "+", ".join(observed[-10:]))
         wait_for("WIZARD")
         qmp("screendump",filename=str((out/"welcome.ppm").absolute()))
+        if welcome_only:
+            # Start in English; choose German through the actual welcome controls.
+            press("f6")
+            wait_for("KEYBOARD")
+            qmp("screendump",filename=str((out/"language-keyboard-en.ppm").absolute()))
+            for index in (2,3,4,5,6,7,0):
+                press("f9")
+                wait_for("LANG"+str(index),12)
+            press("y")
+            press("f10")
+            wait_for("KEYMAP_OK")
+            qmp("screendump",filename=str((out/"language-keyboard-de.ppm").absolute()))
+            start=time.monotonic()
+            press("f6")
+            qmp("screendump",filename=str((out/"applying-language.ppm").absolute()))
+            wait_for("SWITCHING")
+            wait_for("LOCALE_OK",90)
+            print("Live Plasma language switch took",round(time.monotonic()-start,1),"seconds",flush=True)
+            qmp("screendump",filename=str((out/"choice-de.ppm").absolute()))
+            press("f11")
+            wait_for("TRY_OK",20)
+            qmp("screendump",filename=str((out/"try-desktop-de.ppm").absolute()))
+            print("German keyboard, automatic localized relogin, resumed choices and Try verified",flush=True)
+            sys.exit(0)
         for index,code in [(2,"fr"),(3,"it"),(4,"es"),(5,"nl"),(6,"pt-BR"),(7,"ja"),(0,"de"),(1,"en")]:
             press("f9")
             wait_for("LANG"+str(index),12)
             qmp("screendump",filename=str((out/f"installer-{code}.ppm").absolute()))
-        for marker, frame in (("KEYBOARD","keyboard"), ("REGION","region"), ("DRIVE","drive"), ("ACCOUNT","account")):
+        for marker, frame in (("KEYBOARD","keyboard"), ("CHOICE","choice"), ("REGION","region"), ("DRIVE","drive"), ("ACCOUNT","account")):
             press("f6")
             wait_for(marker)
             qmp("screendump",filename=str((out/f"{frame}.ppm").absolute()))
@@ -215,7 +240,7 @@ with tempfile.TemporaryDirectory() as tmp:
         wait_for("INSTALLED",600)
         qmp("screendump",filename=str((out/"complete.ppm").absolute()))
         # Keep verifiable screenshots of every step for the design review.
-        for frame in ("welcome", "keyboard", "region", "drive", "account", "review", "installation", "complete"):
+        for frame in ("welcome", "keyboard", "choice", "region", "drive", "account", "review", "installation", "complete"):
             screenshot = out/(frame+".ppm")
             if not screenshot.is_file() or screenshot.stat().st_size < 1024:
                 raise RuntimeError("Missing wizard screenshot: "+frame)

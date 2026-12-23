@@ -94,6 +94,25 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf fdisk e2fsprogs tesseract-ocr python3-pil
           sudo chgrp "$(id -gn)" /dev/kvm
+      - name: Verify Live welcome language transition and Try
+        run: TUXOS_WELCOME_ONLY=1 TUXOS_EVIDENCE=evidence/welcome-transition python3 tests/boot.py
+      - name: Save original welcome screenshots
+        if: always() && hashFiles('evidence/welcome-transition/*.ppm') != ''
+        run: |
+          /usr/bin/python3 - <<'PYTHON'
+          from PIL import Image
+          from pathlib import Path
+          for frame in Path("evidence/welcome-transition").glob("*.ppm"):
+              with Image.open(frame) as picture:
+                  picture.save(frame.with_suffix(".png"))
+          PYTHON
+      - uses: actions/upload-artifact@v6
+        if: always() && hashFiles('evidence/welcome-transition/*.png') != ''
+        with:
+          name: welcome-review-screenshots
+          path: evidence/welcome-transition/*.png
+          retention-days: 7
+          if-no-files-found: error
       - name: Start public ISO from optical media and USB
         run: |
           TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/clean-public-media python3 tests/boot.py

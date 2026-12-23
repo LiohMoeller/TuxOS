@@ -60,13 +60,23 @@ for i in $(seq 1 600); do
     state=$(runuser -u live -- head -c 260 /var/lib/tuxos-live/.tuxos-ci 2>/dev/null || true)
     if test "$state" != "$previous"; then
         case "$state" in
-            WIZARD|LANG[0-7]|KEYBOARD|REGION|DRIVE|ACCOUNT|DISK_ERROR|NAV_ERROR|INPUT_ERROR|CONFIRM|CONSOLE|STEP[1-7]|INSTALLED) echo "QA_$state";;
+            WIZARD|LANG[0-7]|KEYBOARD|CHOICE|KEYMAP_OK|SWITCHING|LOCALE_OK|TRY|REGION|DRIVE|ACCOUNT|DISK_ERROR|NAV_ERROR|INPUT_ERROR|CONFIRM|CONSOLE|STEP[1-7]|INSTALLED) echo "QA_$state";;
             FAIL*) journalctl -b -t tuxos-installer --no-pager -o cat || :
                    echo "QA_$state" | tr -cd 'A-Za-z0-9 _.-'; echo;;
         esac
         if test "$state" = INSTALLED && test -f /run/qa-boot-order; then
             cmp /run/qa-boot-order "$order" || { echo QA_FAIL_BOOT_ORDER; exit 1; }
             echo QA_USB_INSTALL_ORDER_OK
+        fi
+        if test "$state" = TRY; then
+            for n in $(seq 1 10); do
+                if ! pgrep -u live -f '/opt/installer/main.py' >/dev/null &&
+                   pgrep -u live -x plasmashell >/dev/null; then
+                    echo QA_TRY_OK
+                    break
+                fi
+                sleep 1
+            done
         fi
         previous="$state"
     fi
