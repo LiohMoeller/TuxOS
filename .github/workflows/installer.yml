@@ -45,6 +45,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: python3 -m unittest -v tests.test_reservation_rule
+      - run: python3 -m unittest -v tests.test_reservation_rule tests.test_sysupdate_rule
       - run: docker build -t tuxos-flatpak-test -f tools/flatpak.Dockerfile .
       - run: docker run --rm --network none tuxos-flatpak-test

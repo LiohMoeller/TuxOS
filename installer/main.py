@@ -106,6 +106,10 @@ class Controller(QObject):
         self.result.emit(code==0 and status==QProcess.ExitStatus.NormalExit and self.step==7,self.detail or "Exit "+str(code))
 
     @pyqtSlot()
+    def poweroff(self):
+        subprocess.run(["systemctl","poweroff"],check=False)
+
+    @pyqtSlot()
     def reboot(self):
         subprocess.run(["systemctl","reboot"],check=False)
 
@@ -152,6 +156,12 @@ def launch():
                         if page == 0:
                             features=window.findChild(QQuickItem,"welcomeFeatures")
                             selector=window.findChild(QQuickItem,"languages")
+                            for name, word in (("liveShutdown",85),("liveRestart",27),("nextButton",25)):
+                                button=window.findChild(QQuickItem,name)
+                                if not button or not button.isVisible() or button.property("text") != props["catalog"][language][word]:
+                                    print("Live welcome action missing",width,height,language,name,file=sys.stderr)
+                                    app.exit(6)
+                                    return
                             if not features or not selector or features.height() <= 0 or features.width() > selector.width() + 2 or features.y() - selector.y() - selector.height() < 12:
                                 print("Welcome features overlap language selector",width,height,language,file=sys.stderr)
                                 app.exit(5)

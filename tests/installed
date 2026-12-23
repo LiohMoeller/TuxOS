@@ -3,7 +3,16 @@ set -eu
 trap 'echo QA_FAIL_INSTALLED' EXIT
 test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
 test ! -e /run/live/medium/version
+test ! -e /run/tuxos-live-ldconfig-ready
 test ! -d /opt/installer
+test ! -e /etc/tuxos-ldconfig-initial
+if [ ! -f /var/lib/tuxos/first-version ]; then
+    journalctl -b -u ldconfig.service --no-pager -o cat | grep -Fx TUXOS_LDCONFIG_INITIAL_CACHE_REUSED
+else
+    if journalctl -b -u ldconfig.service --no-pager -o cat | grep -Fxq TUXOS_LDCONFIG_INITIAL_CACHE_REUSED; then
+        exit 1
+    fi
+fi
 # Read sequentially, skipping the four efivarfs attribute bytes.
 efi_byte() {
     cat "/sys/firmware/efi/efivars/$1" | od -An -tu1 -j4 -N1 | tr -d ' '
@@ -89,6 +98,23 @@ for n in $(seq 1 150); do
     if pgrep -u astronaut -x plasmashell >/dev/null && mountpoint -q /home/astronaut; then
         findmnt -rn -M /home/astronaut
         runuser -u astronaut -- flatpak remotes --user --columns=name | grep -x flathub || { sleep 1; continue; }
+        # Collect a per-boot baseline for the installed system without disabling units.
+        # The serial log is uploaded by the existing CI evidence job.
+        echo QA_BOOT_TIMING_BEGIN
+        printf "Installed cache before ldconfig: "
+        cat /run/tuxos-qa-ldconfig-before || :
+        if (cd / && sha256sum --strict -c /usr/lib/tuxos/live-ldconfig-cache.sha256 >/dev/null 2>&1); then
+            echo "Installed cache after ldconfig: exact"
+        else
+            echo "Installed cache after ldconfig: different"
+        fi
+        # Configuration may contain local additions not listed by the manifest.
+        find /etc/ld.so.conf.d -maxdepth 1 -name "*.conf" -printf "%f\n" | sort
+        systemd-analyze time || :
+        systemd-analyze critical-chain graphical.target || :
+        systemd-analyze blame | head -35 || :
+        journalctl -b -p warning --no-pager -n 60 | grep -Eiv 'secret|password[=:]|token[=:]|hash|credential|identity:' || :
+        echo QA_BOOT_TIMING_END
         echo QA_UNLOCKED
         exec /bin/sh -e /etc/systemd/system/qa-update
     fi

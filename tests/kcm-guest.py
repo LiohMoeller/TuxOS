@@ -6,6 +6,7 @@ import select
 import signal
 import termios
 import time
+import tempfile
 from pathlib import Path
 import shutil
 import subprocess
@@ -15,7 +16,12 @@ assert Path("/sys/class/dmi/id/product_name").read_text().strip() == "TUXOS-CI"
 port = Path("/dev/virtio-ports/org.tuxos.kcm-qa")
 assert port.exists()
 inbox = Path("/var/lib/tuxos/inbox")
-probe = Path("/run/tuxos-kcm-lifecycle")
+# Debian's initramfs can mount /run with noexec; keep the QA executable on
+# the installed writable root filesystem, in a fresh root-owned directory.
+# The isolated update disk remains noexec and no installed policy is changed.
+probe_dir = Path(tempfile.mkdtemp(prefix="qa-kcm-", dir="/var/lib/tuxos"))
+probe_dir.chmod(0o755)
+probe = probe_dir / "lifecycle"
 shutil.copyfile(inbox / "kcm-lifecycle", probe)
 probe.chmod(0o755)
 uid = subprocess.check_output(["id", "-u", "astronaut"], text=True).strip()
@@ -31,9 +37,18 @@ assert all(values) and len(values[1]) >= 24 and len(values[2]) >= 24
 assert values[1] != values[2]
 print("QA_KCM_CREDENTIALS_RECEIVED", flush=True)
 def probe_run(label, args, data=None):
-    subprocess.run(user_session + ["systemd-run", "--user", "--wait", "--pipe",
-                   "--collect", "--unit=qa-kcm-" + label, str(probe), *args],
-                   input=data, check=True, timeout=650)
+    unit = "qa-kcm-" + label
+    try:
+        subprocess.run(user_session + ["systemd-run", "--user", "--wait", "--pipe",
+                       "--collect", "--unit=" + unit, str(probe), *args],
+                       input=data, check=True, timeout=650)
+    except subprocess.CalledProcessError:
+        # Report execution diagnostics without the disposable credentials.
+        subprocess.run(["findmnt", "-rn", "-T", str(probe), "-o", "TARGET,OPTIONS"], check=False)
+        subprocess.run(user_session + ["test", "-x", str(probe)], check=False)
+        subprocess.run(["journalctl", "-b", "_SYSTEMD_USER_UNIT=" + unit + ".service",
+                        "--no-pager", "-n", "20"], check=False)
+        raise
 
 def secret(value):
     return json.dumps({"secret": {"password": [value.decode("ascii")]}})
@@ -126,4 +141,4 @@ try:
     assert not Path("/home/kcmtest.home").exists()
     print("QA_KCM_RUNTIME", flush=True)
 finally:
-    probe.unlink(missing_ok=True)
+    shutil.rmtree(probe_dir)

@@ -388,6 +388,22 @@ K.ApplicationWindow {
                         }
                     }
                 }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: K.Units.smallSpacing
+                    C.Button {
+                        objectName: "liveShutdown"
+                        text: words[85]
+                        icon.name: "system-shutdown"
+                        onClicked: bridge.poweroff()
+                    }
+                    C.Button {
+                        objectName: "liveRestart"
+                        text: words[27]
+                        icon.name: "system-reboot"
+                        onClicked: bridge.reboot()
+                    }
+                }
             }
             ColumnLayout {
                 visible: pageNo===1
@@ -595,13 +611,13 @@ K.ApplicationWindow {
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: K.Units.smallSpacing
-                C.Button { visible:pageNo!==6 || !!issue; text:words[pageNo>=6?28:39]; onClicked:win.close() }
+                C.Button { visible:pageNo!==6 || !!issue; text:words[pageNo===0 || pageNo>=6?28:39]; onClicked:win.close() }
                 Item { Layout.fillWidth:true }
                 C.Button { enabled: !unmounting; visible:pageNo>0 && pageNo<6; text:words[23]; icon.name:"go-previous"; onClicked:pageNo-- }
                 C.Button {
                     highlighted:true
                     visible:pageNo!==6
-                    text:words[pageNo===7?27:pageNo===5?25:24]
+                    text:words[pageNo===7?27:pageNo===0 || pageNo===5?25:24]
                     icon.name:pageNo===7?"system-reboot":"go-next"
                     objectName: "nextButton"
                     enabled: pageNo === 3 ? diskReady : (pageNo === 4 || pageNo === 5) ?
