@@ -91,7 +91,7 @@ KCM.SimpleKCM {
             }
         }
     }
-    Timer { interval: 3000; repeat: true; running: backupStatus.configured; onTriggered: if (!kcm.busy && !choosingBackup) kcm.request("status",{}) }
+    Timer { interval: backupStatus.running ? 3000 : 10000; repeat: true; running: backupStatus.configured; onTriggered: if (!kcm.busy && !choosingBackup) kcm.request("status",{}) }
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
         RowLayout {
@@ -127,7 +127,7 @@ KCM.SimpleKCM {
             type: Kirigami.MessageType.Error
             text: root.error
         }
-        QQC.BusyIndicator { running: kcm.busy || backupStatus.running; visible: running; Layout.alignment: Qt.AlignHCenter }
+        QQC.BusyIndicator { running: kcm.interactiveBusy || backupStatus.running; visible: running; Layout.alignment: Qt.AlignHCenter }
         QQC.Label { visible: backupStatus.running; text: root.tr("Backup is running…"); Layout.alignment: Qt.AlignHCenter }
         ColumnLayout {
             visible: !backupStatus.configured && !choosingBackup
@@ -136,7 +136,7 @@ KCM.SimpleKCM {
             QQC.Button {
                 text: root.tr("Set up a backup")
                 icon.name: "document-save"
-                enabled: !kcm.busy
+                enabled: !kcm.interactiveBusy
                 onClicked: setup.openFor("new")
                 Layout.preferredWidth: Math.max(implicitWidth, 240)
                 Layout.minimumHeight: Kirigami.Units.gridUnit * 2
@@ -144,7 +144,7 @@ KCM.SimpleKCM {
             QQC.Button {
                 text: root.tr("Connect an existing backup")
                 icon.name: "document-revert"
-                enabled: !kcm.busy
+                enabled: !kcm.interactiveBusy
                 onClicked: setup.openFor("existing")
                 Layout.preferredWidth: Math.max(implicitWidth, 240)
                 Layout.minimumHeight: Kirigami.Units.gridUnit * 2
@@ -172,7 +172,7 @@ KCM.SimpleKCM {
                 id: schedule
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 18
-                enabled: !kcm.busy && !backupStatus.running
+                enabled: !kcm.interactiveBusy && !backupStatus.running
                 textRole: "label"
                 valueRole: "id"
                 model: [{id:"off",label:root.tr("Off")},{id:"daily",label:root.tr("Daily")},{id:"weekly",label:root.tr("Weekly")}]
@@ -184,7 +184,7 @@ KCM.SimpleKCM {
                 id: retention
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 18
-                enabled: !kcm.busy && !backupStatus.running
+                enabled: !kcm.interactiveBusy && !backupStatus.running
                 textRole: "label"
                 valueRole: "days"
                 model: [{days:0,label:root.tr("Unlimited")},
@@ -207,14 +207,14 @@ KCM.SimpleKCM {
             QQC.CheckBox {
                 text: root.tr("Do not back up Downloads")
                 checked: !!backupStatus.excludeDownloads
-                enabled: !kcm.busy && !backupStatus.running
+                enabled: !kcm.interactiveBusy && !backupStatus.running
                 onToggled: kcm.request("options",{excludeDownloads:checked,unmeteredOnly:backupStatus.unmeteredOnly !== false})
             }
             QQC.CheckBox {
                 visible: backupStatus.kind==="nextcloud"
                 text: root.tr("Only back up over unmetered connections")
                 checked: backupStatus.unmeteredOnly !== false
-                enabled: !kcm.busy && !backupStatus.running
+                enabled: !kcm.interactiveBusy && !backupStatus.running
                 onToggled: kcm.request("options",{unmeteredOnly:checked,excludeDownloads:!!backupStatus.excludeDownloads})
             }
         }
@@ -238,20 +238,20 @@ KCM.SimpleKCM {
             QQC.Button {
                 text: root.tr("Back up now")
                 icon.name: "document-save"
-                enabled: !kcm.busy && !backupStatus.running
+                enabled: !kcm.interactiveBusy && !backupStatus.running
                 onClicked: kcm.request("start",{})
             }
             QQC.Button {
                 text: root.tr("Restore files")
                 icon.name: "document-revert"
-                enabled: !kcm.busy && !backupStatus.running
+                enabled: !kcm.interactiveBusy && !backupStatus.running
                 onClicked: root.loadSnapshots()
             }
             Item { Layout.fillWidth: true }
             QQC.Button {
                 icon.name: "settings-configure"
                 text: root.tr("Change backup location")
-                enabled: !kcm.busy && !backupStatus.running
+                enabled: !kcm.interactiveBusy && !backupStatus.running
                 onClicked: setup.openFor("existing")
             }
         }
@@ -286,7 +286,7 @@ KCM.SimpleKCM {
                 QQC.Button {
                     icon.name: "go-previous"
                     text: root.tr("Back")
-                    enabled: !kcm.busy
+                    enabled: !kcm.interactiveBusy
                     onClicked: choosingBackup=false
                 }
             }
@@ -298,7 +298,7 @@ KCM.SimpleKCM {
             QQC.ComboBox {
                 id: versions
                 Layout.fillWidth: true
-                enabled: !kcm.busy && snapshots.length > 0
+                enabled: !kcm.interactiveBusy && snapshots.length > 0
                 model: snapshots.map(s => ({id:s.id, label:Qt.formatDateTime(new Date(s.time), Qt.locale().dateTimeFormat(Locale.ShortFormat))+" · "+s.host}))
                 textRole: "label"; valueRole: "id"
                 onActivated: root.selectBackup(currentValue)
@@ -306,14 +306,14 @@ KCM.SimpleKCM {
             QQC.Label { visible: !snapshots.length; text: root.tr("No backups found.") }
             QQC.Button {
                 visible: snapshots.length > 0 && snapshot === ""
-                enabled: !kcm.busy
+                enabled: !kcm.interactiveBusy
                 text: root.tr("Browse backup")
                 onClicked: root.browseSnapshot(versions.currentValue)
             }
             QQC.CheckBox {
                 id: reinstall
                 visible: root.appCount > 0
-                enabled: !kcm.busy && !backupStatus.running
+                enabled: !kcm.interactiveBusy && !backupStatus.running
                 text: root.tr("Also reinstall my apps") + " (" + root.appCount + ")"
                 checked: false
             }
@@ -321,7 +321,7 @@ KCM.SimpleKCM {
                 visible: snapshots.length > 0
                 Layout.alignment: Qt.AlignLeft
                 text: root.tr("Restore complete backup")
-                enabled: !kcm.busy && !backupStatus.running
+                enabled: !kcm.interactiveBusy && !backupStatus.running
                 onClicked: root.startRestore("/", versions.currentValue, reinstall.visible && reinstall.checked)
             }
             RowLayout {
@@ -330,14 +330,14 @@ KCM.SimpleKCM {
                 QQC.ToolButton {
                     icon.name: "go-up"
                     Accessible.name: root.tr("Parent folder")
-                    enabled: !kcm.busy && folder !== "/"
+                    enabled: !kcm.interactiveBusy && folder !== "/"
                     onClicked: root.browse(snapshot,parentFolder)
                 }
                 QQC.Label { Layout.fillWidth: true; text: folder; elide: Text.ElideMiddle }
                 QQC.Button {
                     visible: folder !== "/"
                     text: root.tr("Restore this folder")
-                    enabled: !kcm.busy && !backupStatus.running
+                    enabled: !kcm.interactiveBusy && !backupStatus.running
                     onClicked: root.startRestore(folder)
                 }
             }
@@ -355,7 +355,7 @@ KCM.SimpleKCM {
                         required property int index
                         width: fileList.width
                         highlighted: index === fileList.currentIndex
-                        enabled: !kcm.busy && !backupStatus.running
+                        enabled: !kcm.interactiveBusy && !backupStatus.running
                         onClicked: {
                             fileList.currentIndex=index
                             if (modelData.directory) root.browse(snapshot,modelData.path)
@@ -524,20 +524,20 @@ KCM.SimpleKCM {
                 Layout.fillWidth: true
                 QQC.Button {
                     text: root.tr("Cancel")
-                    enabled: !kcm.busy
+                    enabled: !kcm.interactiveBusy
                     onClicked: setup.close()
                 }
                 Item { Layout.fillWidth: true }
                 QQC.Button {
                     text: setup.mode==="new" ? root.tr("Create backup") : root.tr("Connect")
-                    enabled: !kcm.busy && password.text.length>=8 &&
+                    enabled: !kcm.interactiveBusy && password.text.length>=8 &&
                         (target.currentIndex===0 ? server.text.length>0 && username.text.length>0 && token.text.length>0 && repoFolder.text.length>0 : setup.localFolder.length>0)
                     onClicked: {
                         setup.setupError=""
                         kcm.request("configure", {mode:setup.mode,kind:target.currentIndex===0?"nextcloud":"local",server:server.text,username:username.text,token:token.text,folder:repoFolder.text,local:setup.localFolder,password:password.text,excludeDownloads:!!backupStatus.excludeDownloads,unmeteredOnly:backupStatus.unmeteredOnly !== false,retentionDays:0})
                     }
                 }
-                QQC.BusyIndicator { running: kcm.busy; visible: running }
+                QQC.BusyIndicator { running: kcm.interactiveBusy; visible: running }
             }
         }
         onClosed: { token.clear(); password.clear() }

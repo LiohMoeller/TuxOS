@@ -368,6 +368,9 @@ with tempfile.TemporaryDirectory() as tmp:
                     time.sleep(1)
                     qmp("screendump",filename=str((out/"backup-kcm-help.ppm").absolute()))
                     press("esc")
+                    # Let the popup fully close before tapping its former
+                    # background. Status polling is no longer interactive.
+                    time.sleep(1)
                     click_label(out/"backup-kcm.ppm","Restore files")
                     click_label(out/"backup-kcm-restore.ppm","Browse backup")
                     time.sleep(3)
