@@ -413,7 +413,9 @@ with tempfile.TemporaryDirectory() as tmp:
                     # background. Status polling is no longer interactive.
                     time.sleep(1)
                     click_label(out/"backup-kcm.ppm","Restore files")
-                    click_label(out/"backup-kcm-restore.ppm","Browse backup")
+                    # The selected backup opens directly to its personal files.
+                    time.sleep(3)
+                    click_label(out/"backup-kcm-restore.ppm","Documents")
                     time.sleep(3)
                     qmp("screendump",filename=str((out/"backup-kcm-browse.ppm").absolute()))
                     # Verify real files from the snapshot appear in the live module.
