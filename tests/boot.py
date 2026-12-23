@@ -353,6 +353,11 @@ with tempfile.TemporaryDirectory() as tmp:
                         prompt = ("authentication" in rendered or "authenticate" in rendered) and "password" in rendered
                         if prompt and not prompt_seen:
                             (out/"kcm-polkit.ppm").write_bytes(frame.read_bytes())
+                            # The former prompt selected locked root instead of
+                            # the installed administrator. Never type the QA
+                            # password without observing that identity.
+                            if "astronaut" not in rendered or "authenticating as root" in rendered:
+                                raise RuntimeError("Polkit did not select installed administrator")
                             for key in password:
                                 press(key)
                             press("ret")

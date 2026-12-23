@@ -1,5 +1,8 @@
 import json
 import re
+import shutil
+import subprocess
+import unittest
 from pathlib import Path
 from unittest import TestCase
 
@@ -29,3 +32,31 @@ class UsersKCM(TestCase):
         self.assertNotIn("useradd", code)
         self.assertNotIn("setProcessEnvironment", code)
         self.assertIn('!u.value(QStringLiteral("own")).toBool()', code)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node.js for Polkit JS harness")
+    def test_homed_admin_identity(self):
+        rules = Path("config/homed-admin.rules").read_text()
+        # Do not grant permission directly, only choose the administrator
+        # who is still challenged by the unchanged upstream action policy.
+        self.assertNotIn("addRule(", rules)
+        self.assertNotIn("polkit.Result.YES", rules)
+        script = """
+const assert = require("node:assert/strict");
+let admin;
+const polkit = {addAdminRule: f => admin=f};
+""" + rules + """
+const prefix = "org.freedesktop.home1.";
+const check = (id, group, user="astronaut") =>
+    admin({id}, {user, isInGroup: g => group && g === "sudo"});
+for (const name of ["create-home", "remove-home", "passwd-home", "update-home", "update-home-by-owner"]) {
+    assert.deepEqual(check(prefix+name, true), ["unix-user:astronaut"]);
+    assert.equal(check(prefix+name, false), undefined);
+    assert.deepEqual(check(prefix+name, true, "anotheradmin"), ["unix-user:anotheradmin"]);
+}
+for (const name of ["manage-signing-keys", "activate-home", "resize-home", "authenticate-home"]) {
+    assert.equal(check(prefix+name, true), undefined);
+}
+assert.equal(check("org.freedesktop.policykit.exec", true), undefined);
+"""
+        subprocess.run(["node", "-e", script], check=True)
+        self.assertIn("40-tuxos-homed-admin.rules", Path("scripts/configure").read_text())

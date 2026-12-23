@@ -1,0 +1,17 @@
+// Debian's default admin identities enumerate the static sudo group. A
+// systemd-homed account's dynamic membership can be missed in that list.
+// Select the requesting administrator explicitly for the KCM home operations.
+// This changes authentication identity only; homed's upstream Polkit policy
+// still requires authentication and performs its own record/password checks.
+polkit.addAdminRule(function(action, subject) {
+    if (!subject.isInGroup("sudo"))
+        return;
+    switch (action.id) {
+    case "org.freedesktop.home1.create-home":
+    case "org.freedesktop.home1.remove-home":
+    case "org.freedesktop.home1.passwd-home":
+    case "org.freedesktop.home1.update-home":
+    case "org.freedesktop.home1.update-home-by-owner":
+        return ["unix-user:" + subject.user];
+    }
+});
