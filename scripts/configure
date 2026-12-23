@@ -58,3 +58,6 @@ bash scripts/sid-index > "$root/tmp/sid.index"
 cp scripts/audit-packages.py config/package-exceptions "$root/tmp/"
 chroot "$root" python3 /tmp/audit-packages.py /tmp/sid.index /tmp/package-exceptions | tee dist/package-origins.tsv | awk '$NF != "sid-match" || $4 == "systemd"'
 rm "$root/tmp/"{sid.index,audit-packages.py,package-exceptions}
+# Install only after the authenticated Debian package audit; the wrapper
+# belongs to the immutable /usr image and therefore also reaches OTA installs.
+bash scripts/install-apt-guard "$root"
