@@ -27,7 +27,8 @@ class Backend(unittest.TestCase):
         env.start();self.addCleanup(env.stop)
         self.repo = root / "repo"
         self.repo.mkdir()
-        for obj, val in {"HOME":self.home, "ROOT":self.home/".config/tuxos-backup", "RECOVERY":self.home/"TuxOS-Recovered"}.items():
+        for obj, val in {"HOME":self.home, "ROOT":self.home/".config/tuxos-backup", "RECOVERY":self.home/"TuxOS-Recovered",
+                         "RCLONE":os.environ.get("TEST_RCLONE",b.RCLONE)}.items():
             p = patch.object(b,obj,val); p.start(); self.addCleanup(p.stop)
         p=patch.object(b,"public_status",return_value={"configured":True}); p.start();self.addCleanup(p.stop)
 
@@ -55,7 +56,7 @@ class Backend(unittest.TestCase):
         repo,env=b.repo_environment(config)
         self.assertEqual(repo,"rclone:tuxos:TuxOS-Backup")
         self.assertEqual(env["RCLONE_CONFIG_TUXOS_URL"],"https://example.org/cloud/remote.php/dav/files/test%20user/")
-        self.assertEqual(env["RCLONE_CONFIG_TUXOS_VENDOR"],"nextcloud")
+        self.assertEqual(env["RCLONE_CONFIG_TUXOS_VENDOR"],"other")
         self.assertNotIn("disposable-token",str(env))
 
     def test_real_roundtrip(self):
@@ -106,14 +107,17 @@ class Backend(unittest.TestCase):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0))
             port=sock.getsockname()[1]
+        log=self.repo.parent/"test-webdav.log"
+        logfile=log.open("w")
+        self.addCleanup(logfile.close)
         server=subprocess.Popen([b.RCLONE,"serve","webdav",str(self.repo),"--addr",f"127.0.0.1:{port}",
-                                 "--cert",str(cert),"--key",str(key),"--user","test","--pass","disposable-webdav-token"],
-                                stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                                 "--cert",str(cert),"--key",str(key),"--user","test","--pass","disposable-webdav-token","-vv"],
+                                stdout=logfile,stderr=logfile)
         def stop():
             server.terminate()
             server.wait(timeout=15)
         self.addCleanup(stop)
-        url=f"https://localhost:{port}"
+        url=f"https://127.0.0.1:{port}"
         context=ssl.create_default_context(cafile=str(cert))
         for _ in range(50):
             try:
@@ -124,10 +128,16 @@ class Backend(unittest.TestCase):
                 raise
             except OSError: time.sleep(.1)
         else: self.fail("Disposable TLS WebDAV server did not start")
-        with patch.object(b,"RESTIC",restic),patch.dict(os.environ,{"SSL_CERT_FILE":str(cert)}):
+        with patch.object(b,"RESTIC",restic),patch.dict(os.environ,{"SSL_CERT_FILE":str(cert),"NO_PROXY":"127.0.0.1,localhost","no_proxy":"127.0.0.1,localhost","PATH":str(Path(b.RCLONE).parent)+":"+os.environ["PATH"]}):
             data={"kind":"nextcloud","server":url,"username":"test","token":"disposable-webdav-token",
                   "folder":"TuxOS-Backup","password":"disposable-test-only","mode":"new"}
-            b.configure(data)
+            try:
+                b.configure(data)
+            except b.Error:
+                # This is a disposable loopback test server only. Never print
+                # output or credentials from real user repositories.
+                print(log.read_text(errors="replace")[-5000:],flush=True)
+                raise
             file=self.home/"document.txt"
             file.write_text("encrypted remote backup")
             b.save_backup()

@@ -151,8 +151,11 @@ def repo_environment(config):
         return str(path), env
     if config["kind"] != "nextcloud":
         raise Error("storage")
+    # Restic packs need only standard HTTPS WebDAV operations. Nextcloud's
+    # vendor-specific modification-time PATCH and chunk protocol are unnecessary
+    # here and may be rejected by compatible WebDAV reverse proxies.
     env.update(RCLONE_CONFIG="/dev/null", RCLONE_CONFIG_TUXOS_TYPE="webdav",
-               RCLONE_CONFIG_TUXOS_VENDOR="nextcloud",
+               RCLONE_CONFIG_TUXOS_VENDOR="other",
                RCLONE_CONFIG_TUXOS_URL=config["url"], RCLONE_CONFIG_TUXOS_USER=config["username"],
                RCLONE_CONFIG_TUXOS_PASS=config["token"])
     return "rclone:tuxos:" + config["folder"], env

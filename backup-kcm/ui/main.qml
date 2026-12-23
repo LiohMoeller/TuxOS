@@ -33,7 +33,12 @@ KCM.SimpleKCM {
     }
     function loadSnapshots() { choosingBackup=true; snapshot=""; entries=[]; snapshots=[]; kcm.request("snapshots", {}) }
     function browse(id, path) { snapshot=id; kcm.request("list", {id:id,path:path}) }
-    function startRestore(path) { recovered=""; kcm.request("restore", {id:snapshot,path:path}) }
+    function browseSnapshot(id) {
+        const chosen = snapshots.find(item => item.id === id)
+        const start = chosen && chosen.paths.length === 1 ? chosen.paths[0] : "/"
+        browse(id, start)
+    }
+    function startRestore(path, id) { recovered=""; kcm.request("restore", {id:id || snapshot,path:path}) }
     Component.onCompleted: kcm.request("status", {})
     Connections {
         target: kcm
@@ -162,7 +167,16 @@ KCM.SimpleKCM {
             visible: choosingBackup
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Kirigami.Heading { text: root.tr("Restore files"); level: 3 }
+            RowLayout {
+                Layout.fillWidth: true
+                Kirigami.Heading { text: root.tr("Restore files"); level: 3; Layout.fillWidth: true }
+                QQC.ToolButton {
+                    icon.name: "window-close"
+                    Accessible.name: root.tr("Cancel")
+                    enabled: !kcm.busy
+                    onClicked: choosingBackup=false
+                }
+            }
             QQC.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -174,14 +188,21 @@ KCM.SimpleKCM {
                 enabled: !kcm.busy && snapshots.length > 0
                 model: snapshots.map(s => ({id:s.id, label:Qt.formatDateTime(new Date(s.time), Qt.locale().dateTimeFormat(Locale.ShortFormat))+" · "+s.host}))
                 textRole: "label"; valueRole: "id"
-                onActivated: root.browse(currentValue,"/")
+                onActivated: root.browseSnapshot(currentValue)
             }
             QQC.Label { visible: !snapshots.length; text: root.tr("No backups found.") }
             QQC.Button {
                 visible: snapshots.length > 0 && snapshot === ""
                 enabled: !kcm.busy
                 text: root.tr("Browse backup")
-                onClicked: root.browse(versions.currentValue,"/")
+                onClicked: root.browseSnapshot(versions.currentValue)
+            }
+            QQC.Button {
+                visible: snapshots.length > 0
+                Layout.fillWidth: true
+                text: root.tr("Restore complete backup")
+                enabled: !kcm.busy && !backupStatus.running
+                onClicked: root.startRestore("/", versions.currentValue)
             }
             RowLayout {
                 visible: snapshot !== ""
@@ -194,7 +215,8 @@ KCM.SimpleKCM {
                 }
                 QQC.Label { Layout.fillWidth: true; text: folder; elide: Text.ElideMiddle }
                 QQC.Button {
-                    text: folder === "/" ? root.tr("Restore complete backup") : root.tr("Restore this folder")
+                    visible: folder !== "/"
+                    text: root.tr("Restore this folder")
                     enabled: !kcm.busy && !backupStatus.running
                     onClicked: root.startRestore(folder)
                 }

@@ -19,7 +19,7 @@ jobs:
       - name: Install Debian Sid development and backup packages
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make pkgconf qt6-declarative-dev libkf6coreaddons-dev libkf6kcmutils-dev libkf6i18n-dev gettext python3 systemsettings plasma-workspace libkf6kcmutils-bin qml6-module-org-kde-kcmutils dbus-x11 qt6-qpa-plugins qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-dialogs qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtqml-workerscript qml6-module-qtquick-window qml6-module-qtquick-templates restic rclone openssl kdialog libnotify-bin xvfb xauth xdotool imagemagick locales
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make pkgconf qt6-declarative-dev libkf6coreaddons-dev libkf6kcmutils-dev libkf6i18n-dev gettext python3 systemsettings plasma-workspace libkf6kcmutils-bin qml6-module-org-kde-kcmutils dbus-x11 qt6-qpa-plugins qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-dialogs qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtqml-workerscript qml6-module-qtquick-window qml6-module-qtquick-templates restic rclone openssl kdialog libnotify-bin xvfb xauth xdotool imagemagick locales tesseract-ocr tesseract-ocr-deu
       - name: Build and install the native module and translations
         run: |
           cmake -S backup-kcm -B build/backup-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
@@ -28,10 +28,6 @@ jobs:
           install -Dm644 backup-kcm/backupctl.py /usr/lib/tuxos/backupctl.py
           install -Dm644 backup-kcm/backup-first-run.py /usr/lib/tuxos/backup-first-run.py
           for p in backup-kcm/po/*/*.po; do msgfmt --check -o /tmp/backup-translation.mo "$p"; done
-      - name: Real encrypted local and TLS WebDAV backup and recovery
-        env:
-          TUXOS_TEST_WEBDAV: "1"
-        run: python3 -m unittest -v tests.test_backup
       - name: Verify native KDE discovery and Kirigami loading
         run: |
           useradd --create-home --shell /bin/bash backupqa
@@ -52,6 +48,10 @@ jobs:
           localedef -i de_DE -f UTF-8 de_DE.UTF-8
           install -d -o backupqa -g backupqa /tmp/backup-review
           runuser -u backupqa -- dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' bash backup-kcm/review-screens.sh /tmp/backup-review
+      - name: Real encrypted local and TLS WebDAV backup and recovery
+        env:
+          TUXOS_TEST_WEBDAV: "1"
+        run: python3 -m unittest -v tests.test_backup
       - uses: actions/upload-artifact@v6
         if: always()
         with:
