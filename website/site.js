@@ -41,3 +41,33 @@ if (tour?.showModal) {
     video.load();
   });
 }
+
+// Open genuine screenshots in the page, keeping their ordinary image links
+// for browsers without dialogs/JS and for modifier-clicks.
+const imageViewer = document.getElementById("image-viewer");
+if (imageViewer?.showModal) {
+  const body = imageViewer.querySelector(".image-viewer-body");
+  let opener = null;
+  for (const link of document.querySelectorAll('a[aria-controls="image-viewer"]')) {
+    link.addEventListener("click", event => {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey ||
+          event.metaKey || event.shiftKey || event.altKey) return;
+      if (imageViewer.open) return;
+      event.preventDefault();
+      opener = link;
+      const image = new Image();
+      image.alt = link.dataset.imageAlt ?? link.querySelector("img").alt;
+      image.src = link.href;
+      body.replaceChildren(image);
+      imageViewer.showModal();
+    });
+  }
+  imageViewer.addEventListener("click", event => {
+    if (event.target === imageViewer) imageViewer.close();
+  });
+  imageViewer.addEventListener("close", () => {
+    body.replaceChildren();
+    opener?.focus({preventScroll: true});
+    opener = null;
+  });
+}

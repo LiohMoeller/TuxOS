@@ -10,7 +10,7 @@ import json
 import os
 import shutil
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 from build import ISO, SUMS, LOCALES, WALLPAPER, PROGRAMME_IMAGES, RESTORE_IMAGE, overview
@@ -18,6 +18,52 @@ from build import ISO, SUMS, LOCALES, WALLPAPER, PROGRAMME_IMAGES, RESTORE_IMAGE
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *_args):
         pass
+
+def check_viewer(page, d, selector, open_method, close_method):
+    opener = page.locator(selector).first
+    url = page.url
+    expected_url = opener.evaluate("a => a.href")
+    expected_alt = opener.evaluate("a => a.dataset.imageAlt ?? a.querySelector('img').alt")
+    if open_method == "keyboard":
+        opener.focus()
+        opener.press("Enter")
+    elif open_method == "touch":
+        opener.tap()
+    else:
+        opener.click()
+    viewer = page.locator("#image-viewer")
+    close = viewer.locator("button")
+    image = viewer.locator("img")
+    expect(viewer).to_be_visible()
+    expect(viewer.locator("#image-viewer-title")).to_have_text(d["image_viewer_title"])
+    expect(close).to_be_focused()
+    expect(image).to_have_attribute("alt", expected_alt)
+    assert page.url == url and image.evaluate("img => img.src") == expected_url
+    page.wait_for_function("img => img.complete && img.naturalWidth > 0", arg=image.element_handle())
+    assert image.evaluate("""img => {
+        const b = img.getBoundingClientRect();
+        return b.x >= 0 && b.y >= 0 && b.right <= innerWidth + 1 &&
+            b.bottom <= innerHeight + 1 && b.width > 0 && b.height > 0 &&
+            Math.abs(b.width / b.height - img.naturalWidth / img.naturalHeight) < .02;
+    }"""), (selector, page.viewport_size)
+    assert close.evaluate("""el => {
+        const b = el.getBoundingClientRect();
+        return b.width >= 44 && b.height >= 44 && b.bottom <= innerHeight;
+    }""")
+    if close_method == "escape":
+        page.keyboard.press("Escape")
+    elif close_method == "backdrop":
+        # The dialog is centered away from the viewport edges.
+        page.mouse.click(1, 1)
+    elif close_method == "touch":
+        close.tap()
+    else:
+        close.click()
+    expect(viewer).not_to_be_visible()
+    expect(opener).to_be_focused()
+    expect(image).to_have_count(0)
+    assert page.url == url
+
 
 def main():
     with TemporaryDirectory() as tmp:
@@ -31,7 +77,7 @@ def main():
                 errors = []
                 for locale in LOCALES:
                     d = overview(locale)
-                    context = browser.new_context(locale=locale, viewport={"width": 1440, "height": 900})
+                    context = browser.new_context(locale=locale, viewport={"width": 1440, "height": 900}, has_touch=True)
                     page = context.new_page()
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     response = page.goto(base + locale + "/")
@@ -53,13 +99,31 @@ def main():
                     assert page.locator(".laptop-screen img").get_attribute("src") == "../" + WALLPAPER
                     assert d["warning"] in page.locator(".status").inner_text()
                     assert page.locator(".gallery img").count() == len(d["gallery"])
-                    programme_section = page.locator("#programmes")
+                    programme_section = page.locator("#apps")
                     assert programme_section.locator("h2").inner_text() == d["programmes_heading"]
                     assert programme_section.locator("article h3").all_text_contents() == [a["title"] for a in d["programmes_apps"]]
                     assert [img.get_attribute("src") for img in programme_section.locator("img").all()] == ["../" + path for path in PROGRAMME_IMAGES]
                     assert [img.get_attribute("alt") for img in programme_section.locator("img").all()] == [a["alt"] for a in d["programmes_apps"]]
                     assert programme_section.locator(".programme-extra a").get_attribute("href") == "../" + RESTORE_IMAGE
+                    assert page.locator('header a[href="#apps"]').count() == 1
+                    assert page.locator("#apps #programmes").count() == 1
+                    assert page.locator("#programmes").evaluate("el => Math.abs(el.getBoundingClientRect().top - el.parentElement.getBoundingClientRect().top) < 1")
+                    # Both new and previous public links land at the same heading.
+                    for anchor in ("#apps", "#programmes"):
+                        page.goto(base + locale + "/" + anchor)
+                        page.wait_for_function("Math.abs(document.querySelector('#apps').getBoundingClientRect().top - 24) <= 2")
                     assert page.locator("#installation img").count() == 8
+                    assert page.locator('a[aria-controls="image-viewer"] img').count() == 14
+                    assert page.locator('a[aria-controls="image-viewer"]').count() == 15
+                    assert page.locator('.brand[aria-controls="image-viewer"], .cosmos[aria-controls="image-viewer"]').count() == 0
+                    check_viewer(page, d, '#apps .programme>a', 'keyboard', 'escape')
+                    check_viewer(page, d, '.gallery a', 'click', 'backdrop')
+                    check_viewer(page, d, '#installation a[aria-controls="image-viewer"]', 'click', 'button')
+                    check_viewer(page, d, '.programme-extra a', 'click', 'escape')
+                    page.set_viewport_size({"width": 390, "height": 740})
+                    check_viewer(page, d, '#apps .programme>a', 'touch', 'touch')
+                    page.set_viewport_size({"width": 320, "height": 480})
+                    check_viewer(page, d, '.programme-extra a', 'touch', 'touch')
                     assert page.locator(".technical").count() == 1
                     assert not page.locator(".technical").evaluate("el => el.open")
                     page.locator(".technical summary").click()
@@ -78,7 +142,7 @@ def main():
                         page.evaluate("document.fonts.ready")
                         assert programme_section.locator(".programme-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == (1 if size <= 740 else 2), (locale, size)
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (locale, size)
-                        for img in page.locator("img").all():
+                        for img in page.locator("img[src]").all():
                             img.scroll_into_view_if_needed()
                             page.wait_for_function("src => [...document.images].filter(i => i.getAttribute('src') === src).every(i => i.complete && i.naturalWidth > 0)", arg=img.get_attribute("src"))
                     page.locator("header").scroll_into_view_if_needed()
@@ -115,12 +179,16 @@ def main():
                 page.locator(".languages summary").click()
                 page.locator('.language-menu a[hreflang="de"]').click()
                 page.wait_for_url(base + "de/")
+                image_link = page.locator('#apps .programme>a').first
+                image_url = image_link.evaluate("a => a.href")
+                image_link.click()
+                page.wait_for_url(image_url)
                 context.close()
                 assert not errors, errors
                 browser.close()
         finally:
             server.shutdown()
-    print("PASS: 8 locales, 4 viewport widths, local links, images, locale detection, language selector and no-JS navigation")
+    print("PASS: 8 locales, 4 viewport widths, local links, images, locale detection, language selector, native screenshot viewer, keyboard/backdrop/touch close, legacy anchor and no-JS navigation")
 
 if __name__ == "__main__":
     main()

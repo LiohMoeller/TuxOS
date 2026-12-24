@@ -41,3 +41,9 @@ run [51576843066](https://github.com/LiohMoeller/TuxOS/actions/runs/51576843066)
 artifact `vm-evidence-secure-installed` (SHA-256
 `a27b1b3a7a215f225120931bf6537c3c710f2959870804b6622204b8654cc16e`).
 Tuxupdate uses the existing automatically refreshed desktop screenshot.
+
+Screenshot links (programme cards, restore example, desktop gallery and
+installer walkthrough) open the original image in a native dialog. The
+ordinary image URL remains the fallback without JavaScript or dialog support.
+The programme section's public anchor is `#apps`; the previous
+`#programmes` anchor remains as an alias for existing links.

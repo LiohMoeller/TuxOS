@@ -15,7 +15,7 @@ assert set(LOCALES) == {"de", "en", "fr", "it", "es", "nl", "pt", "ja"}
 class Document(HTMLParser):
     def __init__(self, path):
         super().__init__()
-        self.ids, self.links, self.images = set(), [], []
+        self.ids, self.links, self.images, self.lightboxes = set(), [], [], []
         self.lang = None
         self.feed(path.read_text())
 
@@ -28,6 +28,10 @@ class Document(HTMLParser):
             self.ids.add(a["id"])
         if "href" in a:
             self.links.append(a["href"])
+            if a.get("aria-controls") == "image-viewer":
+                assert a.get("aria-haspopup") == "dialog"
+                assert tag == "a"
+                self.lightboxes.append(a["href"])
         if "src" in a:
             self.links.append(a["src"])
             if tag == "img":
@@ -39,12 +43,13 @@ for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") f
     assert doc.lang == locale
     assert {'de': 'Von Lioh Möller', 'en': 'By Lioh Möller', 'fr': 'Par Lioh Möller', 'it': 'Di Lioh Möller', 'es': 'De Lioh Möller', 'nl': 'Door Lioh Möller', 'pt': 'Por Lioh Möller', 'ja': '制作：Lioh Möller'}[locale] in page.read_text()
     assert page.read_text().count('class="brand-credit"') == 1
-    assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title", "programmes", "programmes-title"} <= doc.ids
+    assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title", "apps", "programmes", "programmes-title", "image-viewer", "image-viewer-title"} <= doc.ids
     assert {"#support", "https://liberapay.com/Lioh/", "https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS", "taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate", "https://kde.org/donate/"} <= set(doc.links)
     assert len(doc.images) >= 13
     assert page.read_text().count('class="programme"') == len(PROGRAMME_IMAGES)
     assert LOCALES[locale]["programmes_heading"] in page.read_text()
-    assert "#programmes" in doc.links
+    assert "#apps" in doc.links and "#programmes" not in doc.links
+    assert LOCALES[locale]["image_viewer_title"] in page.read_text()
     images = [(page.parent / src).resolve().relative_to(OUT).as_posix() for src in doc.images]
     for asset in PROGRAMME_IMAGES:
         assert images.count(asset) == 1, (locale, asset)
@@ -70,6 +75,11 @@ for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") f
     actual = [(page.parent / src).resolve().relative_to(OUT).as_posix()
               for src in doc.images if "docs/screenshots/installer-" in src]
     assert expected and actual == expected, (locale, expected, actual)
+    actual_lightboxes = [(page.parent / src).resolve().relative_to(OUT).as_posix() for src in doc.lightboxes]
+    from build import overview
+    expected_lightboxes = {*expected, *PROGRAMME_IMAGES, RESTORE_IMAGE, *(path for path, _ in overview(locale)["gallery"])}
+    assert set(actual_lightboxes) == expected_lightboxes
+    assert len(actual_lightboxes) == len(expected_lightboxes)
     for other in LOCALES.values():
         if other["file"] != LOCALES[locale]["file"]:
             assert f"]({other['file']})" in readme
