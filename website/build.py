@@ -197,7 +197,8 @@ def page(lang, prefix, auto=False):
 <video controls playsinline preload="none" aria-labelledby="tour-title"></video>
 </dialog>
 <dialog id="image-viewer" aria-labelledby="image-viewer-title">
-<form method="dialog"><strong id="image-viewer-title">{esc(d['image_viewer_title'])}</strong><button aria-label="{esc(close)}" autofocus>×</button></form>
+<span class="sr-only" id="image-viewer-title">{esc(d['image_viewer_title'])}</span>
+<form method="dialog"><button aria-label="{esc(close)}" autofocus>×</button></form>
 <div class="image-viewer-body"></div>
 </dialog>
 <main>

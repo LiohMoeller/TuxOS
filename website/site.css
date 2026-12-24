@@ -115,11 +115,12 @@ a[aria-controls="image-viewer"]:has(img){cursor:zoom-in}
 a[aria-controls="image-viewer"]:has(img):focus-visible{outline-offset:-4px}
 .programmes{position:relative}
 .anchor-alias{position:absolute;top:0;left:0}
-#image-viewer{width:min(96vw,1360px);max-width:none;max-height:calc(100dvh - 24px);padding:0;border:1px solid #455069;border-radius:16px;background:var(--bg);color:var(--text);overflow:auto}
+#image-viewer{width:fit-content;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);margin:auto;padding:0;border:0;border-radius:12px;background:var(--bg);color:var(--text);overflow:hidden}
 #image-viewer::backdrop{background:#030610e6}
-#image-viewer form{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 12px 4px 20px}
-#image-viewer button{background:none;color:var(--text);font-size:30px;cursor:pointer;border:none;border-radius:8px;width:48px;height:48px;flex:none}
-#image-viewer button:hover,#image-viewer button:focus-visible{background:var(--surface);outline:2px solid var(--gold);outline-offset:-2px}
-.image-viewer-body{display:flex;align-items:center;justify-content:center;padding:0 12px 12px}
-.image-viewer-body img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(100dvh - 96px);object-fit:contain}
-@media(max-width:740px){#image-viewer{border-radius:12px}.image-viewer-body{padding:0 6px 8px}}
+/* No visible heading or toolbar: the existing large close target floats over the screenshot. */
+#image-viewer form{position:absolute;top:6px;right:6px;z-index:1;margin:0;padding:0}
+#image-viewer button{display:grid;place-items:center;width:48px;height:48px;padding:0;line-height:1;background:#090e19ed;color:#fff;font-size:30px;cursor:pointer;border:1px solid #ffffff80;border-radius:50%;box-shadow:0 2px 10px #0009;touch-action:manipulation}
+#image-viewer button:hover,#image-viewer button:focus-visible{background:#172233;outline:2px solid var(--gold);outline-offset:-2px}
+.image-viewer-body{display:block;padding:0}
+.image-viewer-body img{display:block;width:auto;height:auto;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);object-fit:contain}
+@media(max-width:740px){#image-viewer{border-radius:8px}}
