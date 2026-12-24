@@ -1,0 +1,10 @@
+[Unit]
+Description=Retry a deferred TuxOS cloud backup
+ConditionUser=!@system
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00
+Unit=tuxos-backup-retry.service
+
+[Install]
+WantedBy=timers.target

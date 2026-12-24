@@ -1,0 +1,11 @@
+[Unit]
+Description=TuxOS daily personal backup
+ConditionUser=!@system
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=tuxos-backup.service
+
+[Install]
+WantedBy=timers.target

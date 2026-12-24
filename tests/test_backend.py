@@ -132,9 +132,10 @@ class Boundary(TestCase):
     def test_french_swiss_settings(self):
         for path in ["etc/default","etc/xdg"]:
             (self.work/path).mkdir(parents=True)
-        helper.settings(self.work,self.request)
+        helper.settings(self.work,dict(self.request,language=2))
         etc=self.work/"etc"
         self.assertEqual((etc/"locale.conf").read_text(),"LANG=fr_CH.UTF-8\n")
+        self.assertEqual((etc/"xdg/plasma-localerc").read_text(),"[Translations]\nLANGUAGE=fr\n")
         self.assertEqual(os.readlink(etc/"localtime"),"/usr/share/zoneinfo/Europe/Zurich")
         values=dict(line.split("=",1) for line in (etc/"default/keyboard").read_text().splitlines())
         self.assertEqual((values["XKBLAYOUT"],values["XKBVARIANT"]),('"ch"','"fr"'))

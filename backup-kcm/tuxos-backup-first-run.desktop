@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=TuxOS Backup
+Exec=/usr/bin/python3 -I /usr/lib/tuxos/backup-first-run.py
+OnlyShowIn=KDE;
+NoDisplay=true

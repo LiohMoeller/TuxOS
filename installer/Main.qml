@@ -50,7 +50,17 @@ K.ApplicationWindow {
     }
     property int pageNo: 0
     property var words: catalog[lang]
-    property string heading: words[pageNo]
+    property string heading: words[pageNo === 8 ? 86 : pageNo === 2 ? 13 : pageNo]
+    readonly property bool welcomePhase: pageNo === 0 || pageNo === 1 || pageNo === 8
+    readonly property var pages: welcomePhase ? [0,1,8] : [2,3,4,5,6,7]
+    readonly property int activeStep: pages.indexOf(pageNo)
+    property bool applyingLanguage: false
+    property bool languageError: languageResumeFailed
+    readonly property bool restartConfirmationVisible: restartConfirm.visible
+    Component.onCompleted: {
+        if (initialLayout !== "") manual=true
+        if (resumePage !== 0) pageNo = resumePage
+    }
     property var inventory: ({disks:[],layout:[],minimum:0})
     property bool manual: false
     property bool keyboardOK: true
@@ -80,17 +90,21 @@ K.ApplicationWindow {
     readonly property string selectedDiskId: chosen ? chosen.id : ""
     property var request: ({user:user.text, name:full.text, host:host.text, password:pass.text,
         disk:selectedDiskId, zone:times[zone.currentIndex], layout:keys.currentText,
-        region:regions[region.currentIndex], language:lang, erase:true})
+        region:regions[languageIndex], language:lang, erase:true})
     title: "TuxOS · " + heading
-    onClosing: event => {event.accepted = pageNo !== 6 || issue.length > 0}
+    onClosing: event => {
+        event.accepted = pageNo !== 6 || issue.length > 0
+        if (event.accepted && !applyingLanguage) bridge.dismiss(regions[languageIndex],lang,keys.currentText,times[zone.currentIndex])
+    }
     function selectLanguage(index) {
         selectVariant(defaults[index])
     }
     function selectVariant(index) {
         languageIndex=index
         lang=defaults.filter(start => start <= index).length - 1
-        region.currentIndex=index
         suggest(index)
+        if (pageNo === 1 && !manual && !Qt.application.arguments.includes("--smoke")) keyboardOK=bridge.keyboard(keys.currentText)
+        languageError=false
     }
     function suggest(index) {
         if (!manual) keys.currentIndex=keyboards.indexOf(mapping[index])
@@ -121,8 +135,32 @@ K.ApplicationWindow {
         diskNotice = -1
         bridge.unmount(selectedDiskId)
     }
+    function applyWelcomePreferences() {
+        languageError=false
+        const outcome=bridge.applyPreferences(regions[languageIndex],lang,keys.currentText,times[zone.currentIndex])
+        if (outcome === "keyboard") { keyboardOK=false; return }
+        if (outcome === "error") { languageError=true; return }
+        keyboardOK=true
+        manual=true
+        if (outcome === "restart") {
+            applyingLanguage=true
+            applyingDialog.open()
+        } else pageNo=8
+    }
+    function chooseInstall() { if (pageNo === 8) pageNo=2 }
+    function chooseTry() { win.close() }
+    function back() {
+        if (pageNo===8) pageNo=1
+        else if (pageNo===1 || (pageNo>2 && pageNo<6)) pageNo--
+    }
     function next() {
-        if (pageNo === 1 && !(keyboardOK = bridge.keyboard(keys.currentText))) return
+        if (pageNo === 1) {
+            if (bridge.needsRelogin(regions[languageIndex],lang))
+                restartConfirm.open()
+            else applyWelcomePreferences()
+            return
+        }
+        if (pageNo === 8) return
         if (pageNo === 2) scan()
         if (pageNo === 3 && !diskReady) return
         if ((pageNo === 4 || pageNo === 5) && !accountReady) return
@@ -134,8 +172,43 @@ K.ApplicationWindow {
         } else if (pageNo === 7) bridge.reboot()
         else pageNo++
     }
+    function cancelLanguageRestart() { restartConfirm.close() }
+    function confirmLanguageRestart() {
+        if (!restartConfirmationVisible) return
+        restartConfirm.close()
+        applyWelcomePreferences()
+    }
+    C.Dialog {
+        id: restartConfirm
+        title: words[93]
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(win.width-48, 420)
+        contentItem: ColumnLayout {
+            Note { text: words[91]; Layout.fillWidth: true }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                C.Button { text: words[23]; onClicked: cancelLanguageRestart() }
+                C.Button { text: words[93]; highlighted: true; onClicked: confirmLanguageRestart() }
+            }
+        }
+    }
+    C.Dialog {
+        id: applyingDialog
+        modal: true
+        closePolicy: C.Popup.NoAutoClose
+        anchors.centerIn: parent
+        width: Math.min(win.width-48, 370)
+        contentItem: ColumnLayout {
+            spacing: K.Units.largeSpacing
+            K.Icon { source: "tuxos"; Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 64; Layout.preferredHeight: 64 }
+            K.Heading { text: words[90]; level: 3; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
+            C.BusyIndicator { running: applyingLanguage; Layout.alignment: Qt.AlignHCenter }
+        }
+    }
     Connections {
         target: bridge
+        function onLanguageFailed() { applyingLanguage=false; applyingDialog.close(); languageError=true }
         function onUnmounted(ok) {
             win.scan()
             win.unmounting = false
@@ -220,6 +293,25 @@ K.ApplicationWindow {
         Note { Layout.fillWidth: false; text: parent.titleText; font.bold: true }
         K.Separator { Layout.fillWidth: true }
     }
+    component WelcomeAction: C.Button {
+        id: actionCard
+        required property string titleText
+        text: ""
+        required property string detail
+        required property string symbol
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.minimumHeight: 118
+        Accessible.name: titleText
+        Accessible.description: detail
+        padding: K.Units.largeSpacing
+        contentItem: ColumnLayout {
+            spacing: K.Units.smallSpacing
+            K.Icon { source: actionCard.symbol; Layout.preferredWidth: 42; Layout.preferredHeight: 42; Layout.alignment: Qt.AlignHCenter }
+            C.Label { objectName: actionCard.objectName + "Title"; text: actionCard.titleText; font.bold: true; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
+            C.Label { text: actionCard.detail; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.8 }
+        }
+    }
     component Choice: C.ComboBox {
         Layout.fillWidth: true
         implicitContentWidthPolicy: C.ComboBox.ContentItemImplicitWidth
@@ -287,6 +379,29 @@ K.ApplicationWindow {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                     }
+                    GridLayout {
+                        objectName: "greetings"
+                        visible: pageNo === 0
+                        Layout.fillWidth: true
+                        columns: 2
+                        columnSpacing: K.Units.smallSpacing
+                        rowSpacing: sidebar.height > 580 ? K.Units.largeSpacing : K.Units.smallSpacing
+                        Layout.topMargin: K.Units.largeSpacing
+                        Repeater {
+                            model: ["Welcome","Willkommen","Bienvenue","Benvenuto","Bienvenido","Welkom","Bem-vindo","ようこそ"]
+                            delegate: C.Label {
+                                required property string modelData
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                horizontalAlignment: Text.AlignHCenter
+                                text: modelData
+                                color: "#d4dce6"
+                                font.pointSize: Math.max(8, K.Theme.defaultFont.pointSize - 1)
+                                opacity: 0.9
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                    }
                     Item { Layout.fillHeight: true; Layout.minimumHeight: K.Units.smallSpacing }
                     ColumnLayout {
                         id: stepList
@@ -294,9 +409,10 @@ K.ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: sidebar.height >= 580 ? 12 : 6
                         Repeater {
-                            model: 8
+                            model: win.pages
                             delegate: RowLayout {
                                 required property int index
+                                required property int modelData
                                 Layout.fillWidth: true
                                 spacing: 14
                                 Rectangle {
@@ -304,24 +420,24 @@ K.ApplicationWindow {
                                     Layout.preferredHeight: 28
                                     Layout.alignment: Qt.AlignVCenter
                                     radius: 14
-                                    color: index === win.pageNo ? "#ffca77" : "transparent"
-                                    border.color: index <= win.pageNo ? "#ffca77" : "#7085a3"
+                                    color: index === win.activeStep ? "#ffca77" : "transparent"
+                                    border.color: index <= win.activeStep ? "#ffca77" : "#7085a3"
                                     C.Label {
                                         anchors.centerIn: parent
-                                        text: index < win.pageNo ? "✓" : String(index + 1)
-                                        font.bold: index === win.pageNo
-                                        color: index === win.pageNo ? "#281b0b" :
-                                               index < win.pageNo ? "#ffca77" : "#c1cbd9"
+                                        text: index < win.activeStep ? "✓" : String(index + 1)
+                                        font.bold: index === win.activeStep
+                                        color: index === win.activeStep ? "#281b0b" :
+                                               index < win.activeStep ? "#ffca77" : "#c1cbd9"
                                     }
                                 }
                                 C.Label {
                                     Layout.fillWidth: true
                                     Layout.alignment: Qt.AlignVCenter
-                                    text: words[index]
+                                    text: words[modelData === 8 ? 86 : modelData === 2 ? 13 : modelData]
                                     wrapMode: Text.Wrap
                                     font.pointSize: K.Theme.defaultFont.pointSize + 1
-                                    color: index === win.pageNo ? "white" : "#c1cbd9"
-                                    font.bold: index === win.pageNo
+                                    color: index === win.activeStep ? "white" : "#c1cbd9"
+                                    font.bold: index === win.activeStep
                                 }
                             }
                         }
@@ -336,24 +452,37 @@ K.ApplicationWindow {
             anchors.leftMargin: K.Units.largeSpacing
             anchors.rightMargin: K.Units.largeSpacing
             spacing: K.Units.largeSpacing
+            // The first interactive control is the language picker. Every
+            // choice is named in its own language, even before localization.
+            RowLayout {
+                visible: pageNo===0
+                Layout.fillWidth: true
+                spacing: K.Units.largeSpacing
+                K.Icon {
+                    source: "preferences-desktop-locale"
+                    Layout.preferredWidth: K.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: K.Units.iconSizes.smallMedium
+                }
+                Note { text: words[9]; font.bold: true; Layout.fillWidth: false }
+                Choice {
+                    objectName: "languages"
+                    model: regions.map(code => win.names[code])
+                    currentIndex: win.languageIndex
+                    Accessible.name: words[9]
+                    onActivated: index => selectVariant(index)
+                }
+            }
             K.Heading { text: heading; level: 1; Layout.fillWidth:true; wrapMode:Text.Wrap }
             ColumnLayout {
                 visible: pageNo===0
                 Layout.fillWidth: true
                 Note { text: words[8]; font.pointSize: K.Theme.defaultFont.pointSize+2 }
                 Note { text: words[40] }
-                Note { text: words[9]; font.bold: true }
-                Choice {
-                    objectName: "languages"
-                    model: regions.map(code => win.names[code])
-                    currentIndex: win.languageIndex
-                    onActivated: index => selectVariant(index)
-                }
                 ColumnLayout {
                     objectName: "welcomeFeatures"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    Layout.topMargin: Math.min(2 * K.Units.gridUnit, Math.max(K.Units.largeSpacing, win.height * 0.045))
+                    Layout.topMargin: K.Units.largeSpacing
                     spacing: K.Units.largeSpacing
                     Repeater {
                         model: [
@@ -388,22 +517,6 @@ K.ApplicationWindow {
                         }
                     }
                 }
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: K.Units.smallSpacing
-                    C.Button {
-                        objectName: "liveShutdown"
-                        text: words[85]
-                        icon.name: "system-shutdown"
-                        onClicked: bridge.poweroff()
-                    }
-                    C.Button {
-                        objectName: "liveRestart"
-                        text: words[27]
-                        icon.name: "system-reboot"
-                        onClicked: bridge.reboot()
-                    }
-                }
             }
             ColumnLayout {
                 visible: pageNo===1
@@ -422,29 +535,49 @@ K.ApplicationWindow {
                         text: win.names[modelData]
                         highlighted: keys.highlightedIndex === index
                     }
-                    currentIndex: keyboards.indexOf(mapping[Math.max(0,region.currentIndex)])
+                    currentIndex: initialLayout !== "" ? keyboards.indexOf(initialLayout) : keyboards.indexOf(mapping[Math.max(0,languageIndex)])
                     onActivated: index => selectLayout(index)
                 }
-                Field { placeholderText: words[11] }
+                Field { objectName: "keyboardTest"; placeholderText: words[11] }
                 Note { visible: !keyboardOK; text: words[38]; color: K.Theme.negativeTextColor }
+                Note { visible: languageError; text: words[92]; color: K.Theme.negativeTextColor }
+            }
+            ColumnLayout {
+                visible: pageNo===8
+                Layout.fillWidth: true
+                spacing: K.Units.largeSpacing
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: width >= 540 ? 2 : 1
+                    columnSpacing: K.Units.largeSpacing
+                    rowSpacing: K.Units.largeSpacing
+                    WelcomeAction {
+                        objectName: "tryTuxOS"
+                        titleText: words[87]; detail: words[88]; symbol: "computer"
+                        onClicked: chooseTry()
+                    }
+                    WelcomeAction {
+                        objectName: "installTuxOS"
+                        titleText: words[25]; detail: words[89]; symbol: "system-software-install"
+                        onClicked: chooseInstall()
+                    }
+                }
+                K.Separator { Layout.fillWidth: true }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: K.Units.smallSpacing
+                    C.Button { objectName: "liveShutdown"; text: words[85]; icon.name: "system-shutdown"; onClicked: bridge.poweroff() }
+                    C.Button { objectName: "liveRestart"; text: words[27]; icon.name: "system-reboot"; onClicked: bridge.reboot() }
+                }
             }
             ColumnLayout {
                 visible: pageNo===2
                 Layout.fillWidth: true
                 Note { text: words[48] }
-                Note { text: words[12]; font.bold:true }
-                Choice {
-                    id: region
-                    model: regions.map(code => win.names[code])
-                    currentIndex: win.languageIndex
-                    onActivated: index => {
-                        suggest(index)
-                        if (!manual) keyboardOK=bridge.keyboard(keys.currentText)
-                    }
-                }
                 Note { text: words[13]; font.bold:true }
                 Choice {
                     id: zone
+                    objectName: "timeZone"
                     model: times.map(value => win.zoneLabel(value))
                     currentIndex: times.indexOf(initialZone)
                     onActivated: win.manualZone=true
@@ -577,7 +710,6 @@ K.ApplicationWindow {
                 }
                 SummaryTitle { titleText: words[2]; symbol: "preferences-desktop-locale" }
                 SummaryRow { caption: words[9]; value: win.names[regions[win.languageIndex]] || "" }
-                SummaryRow { caption: words[12]; value: region.currentText }
                 SummaryRow { caption: words[10]; value: keys.displayText }
                 SummaryRow { caption: words[13]; value: zone.currentText }
                 SummaryTitle { titleText: words[4]; symbol: "user-identity" }
@@ -613,15 +745,15 @@ K.ApplicationWindow {
                 anchors.margins: K.Units.smallSpacing
                 C.Button { visible:pageNo!==6 || !!issue; text:words[pageNo===0 || pageNo>=6?28:39]; onClicked:win.close() }
                 Item { Layout.fillWidth:true }
-                C.Button { enabled: !unmounting; visible:pageNo>0 && pageNo<6; text:words[23]; icon.name:"go-previous"; onClicked:pageNo-- }
+                C.Button { enabled: !unmounting; objectName: "backButton"; visible:pageNo>0 && pageNo!==2 && (pageNo<6 || pageNo===8); text:words[23]; icon.name:"go-previous"; onClicked:back() }
                 C.Button {
                     highlighted:true
-                    visible:pageNo!==6
-                    text:words[pageNo===7?27:pageNo===0 || pageNo===5?25:24]
+                    visible:pageNo!==6 && pageNo!==8
+                    text:words[pageNo===7?27:pageNo===5?25:24]
                     icon.name:pageNo===7?"system-reboot":"go-next"
                     objectName: "nextButton"
                     enabled: pageNo === 3 ? diskReady : (pageNo === 4 || pageNo === 5) ?
-                             accountReady : pageNo === 2 ? keyboardOK : true
+                             accountReady : true
                     onClicked:next()
                 }
             }
