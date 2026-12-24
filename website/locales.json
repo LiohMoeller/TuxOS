@@ -31,7 +31,33 @@
     "support_holder": "Kontoinhaber",
     "support_taler": "Mit GNU Taler spenden",
     "support_kde": "Auch KDE unterstützen",
-    "download": "Download"
+    "download": "Download",
+    "programmes_nav": "Programme",
+    "programmes_heading": "Mit Liebe entwickelt",
+    "programmes_intro": "Diese Programme begleiten dich im Alltag mit TuxOS. Sie sind Teil des Systems und machen vieles ein bisschen einfacher.",
+    "programmes_apps": [
+      {
+        "title": "Willkommen & Installation",
+        "description": "Wähle deine Sprache und Tastatur. Entdecke TuxOS in Ruhe oder lass dich Schritt für Schritt durch die Installation begleiten.",
+        "alt": "Willkommensassistent mit Auswahl zum Ausprobieren oder Installieren"
+      },
+      {
+        "title": "Tuxupdate",
+        "description": "Halte dein System einfach auf dem neuesten Stand. Die bisherige Version bleibt als Rückweg erhalten.",
+        "alt": "Tuxupdate mit einer verfügbaren Systemaktualisierung"
+      },
+      {
+        "title": "Datensicherung",
+        "description": "Sichere deine persönlichen Dateien verschlüsselt auf Nextcloud oder einem externen Laufwerk. Hole bei Bedarf einzelne Dateien oder ganze Ordner zurück.",
+        "alt": "Datensicherung mit Einstellungen für automatische Sicherungen und Wiederherstellung"
+      },
+      {
+        "title": "Benutzerverwaltung",
+        "description": "Verwalte deine Benutzerkonten, dein Benutzerbild und dein Passwort. Deine persönlichen Dateien bleiben geschützt.",
+        "alt": "Benutzerverwaltung mit Optionen für Benutzerbild und Passwort"
+      }
+    ],
+    "programmes_restore": "So sieht die Wiederherstellung aus"
   },
   "en": {
     "name": "English",
@@ -65,7 +91,33 @@
     "support_holder": "Account holder",
     "support_taler": "Donate with GNU Taler",
     "support_kde": "Support KDE too",
-    "download": "Download"
+    "download": "Download",
+    "programmes_nav": "Our tools",
+    "programmes_heading": "Made with love",
+    "programmes_intro": "These tools are part of TuxOS and make everyday use a little easier.",
+    "programmes_apps": [
+      {
+        "title": "Welcome & installation",
+        "description": "Choose your language and keyboard. Explore TuxOS at your own pace or let the assistant guide you through installation.",
+        "alt": "Welcome assistant with options to try or install TuxOS"
+      },
+      {
+        "title": "Tuxupdate",
+        "description": "Keep your system up to date with ease. The previous version remains available as a fallback.",
+        "alt": "Tuxupdate showing an available system update"
+      },
+      {
+        "title": "Backup",
+        "description": "Back up your personal files with encryption to Nextcloud or an external drive. Recover individual files or entire folders when you need them.",
+        "alt": "Backup settings for automatic backups and restoring files"
+      },
+      {
+        "title": "User management",
+        "description": "Manage your user accounts, profile picture and password. Your personal files remain protected.",
+        "alt": "User management window with profile picture and password options"
+      }
+    ],
+    "programmes_restore": "See file recovery"
   },
   "fr": {
     "name": "Français",
@@ -99,7 +151,33 @@
     "support_holder": "Titulaire du compte",
     "support_taler": "Faire un don via GNU Taler",
     "support_kde": "Soutenir aussi KDE",
-    "download": "Télécharger"
+    "download": "Télécharger",
+    "programmes_nav": "Nos outils",
+    "programmes_heading": "Développés avec soin",
+    "programmes_intro": "Ces outils font partie de TuxOS et te simplifient la vie au quotidien.",
+    "programmes_apps": [
+      {
+        "title": "Accueil et installation",
+        "description": "Choisis ta langue et ton clavier. Découvre TuxOS à ton rythme ou laisse-toi guider pas à pas pendant l’installation.",
+        "alt": "Assistant d’accueil proposant d’essayer ou d’installer TuxOS"
+      },
+      {
+        "title": "Tuxupdate",
+        "description": "Garde facilement ton système à jour. La version précédente reste disponible si tu as besoin de revenir en arrière.",
+        "alt": "Tuxupdate affichant une mise à jour système disponible"
+      },
+      {
+        "title": "Sauvegarde",
+        "description": "Sauvegarde tes fichiers personnels sous forme chiffrée sur Nextcloud ou un disque externe. Récupère des fichiers ou des dossiers entiers quand tu en as besoin.",
+        "alt": "Paramètres de sauvegarde automatique et de restauration des fichiers"
+      },
+      {
+        "title": "Gestion des utilisateurs",
+        "description": "Gère tes comptes, ta photo de profil et ton mot de passe. Tes fichiers personnels restent protégés.",
+        "alt": "Gestion des utilisateurs avec les options de photo de profil et de mot de passe"
+      }
+    ],
+    "programmes_restore": "Voir la restauration des fichiers"
   },
   "it": {
     "name": "Italiano",
@@ -133,7 +211,33 @@
     "support_holder": "Intestatario del conto",
     "support_taler": "Dona con GNU Taler",
     "support_kde": "Sostieni anche KDE",
-    "download": "Scarica"
+    "download": "Scarica",
+    "programmes_nav": "I nostri strumenti",
+    "programmes_heading": "Sviluppati con cura",
+    "programmes_intro": "Questi strumenti fanno parte di TuxOS e ti semplificano la vita di tutti i giorni.",
+    "programmes_apps": [
+      {
+        "title": "Benvenuto e installazione",
+        "description": "Scegli la lingua e la tastiera. Esplora TuxOS con calma oppure fatti guidare passo dopo passo nell’installazione.",
+        "alt": "Assistente di benvenuto con le opzioni per provare o installare TuxOS"
+      },
+      {
+        "title": "Tuxupdate",
+        "description": "Mantieni il sistema aggiornato con facilità. La versione precedente resta disponibile per tornare indietro se necessario.",
+        "alt": "Tuxupdate mostra un aggiornamento di sistema disponibile"
+      },
+      {
+        "title": "Backup",
+        "description": "Salva i tuoi file personali in forma cifrata su Nextcloud o su un disco esterno. Recupera singoli file o intere cartelle quando ne hai bisogno.",
+        "alt": "Impostazioni dei backup automatici e del ripristino dei file"
+      },
+      {
+        "title": "Gestione utenti",
+        "description": "Gestisci i tuoi account, l’immagine del profilo e la password. I tuoi file personali restano protetti.",
+        "alt": "Gestione utenti con le opzioni per l’immagine del profilo e la password"
+      }
+    ],
+    "programmes_restore": "Guarda il ripristino dei file"
   },
   "es": {
     "name": "Español",
@@ -167,7 +271,33 @@
     "support_holder": "Titular de la cuenta",
     "support_taler": "Dona con GNU Taler",
     "support_kde": "Apoya también a KDE",
-    "download": "Descargar"
+    "download": "Descargar",
+    "programmes_nav": "Nuestras herramientas",
+    "programmes_heading": "Desarrollados con cariño",
+    "programmes_intro": "Estas herramientas forman parte de TuxOS y te facilitan un poco el día a día.",
+    "programmes_apps": [
+      {
+        "title": "Bienvenida e instalación",
+        "description": "Elige tu idioma y teclado. Explora TuxOS a tu ritmo o deja que el asistente te guíe paso a paso durante la instalación.",
+        "alt": "Asistente de bienvenida con opciones para probar o instalar TuxOS"
+      },
+      {
+        "title": "Tuxupdate",
+        "description": "Mantén tu sistema actualizado fácilmente. La versión anterior sigue disponible si necesitas volver atrás.",
+        "alt": "Tuxupdate muestra una actualización del sistema disponible"
+      },
+      {
+        "title": "Copias de seguridad",
+        "description": "Guarda tus archivos personales cifrados en Nextcloud o en una unidad externa. Recupera archivos sueltos o carpetas completas cuando los necesites.",
+        "alt": "Ajustes de copias automáticas y restauración de archivos"
+      },
+      {
+        "title": "Gestión de usuarios",
+        "description": "Gestiona tus cuentas, tu imagen de perfil y tu contraseña. Tus archivos personales siguen protegidos.",
+        "alt": "Gestión de usuarios con opciones de imagen de perfil y contraseña"
+      }
+    ],
+    "programmes_restore": "Ver la restauración de archivos"
   },
   "nl": {
     "name": "Nederlands",
@@ -201,7 +331,33 @@
     "support_holder": "Rekeninghouder",
     "support_taler": "Doneer met GNU Taler",
     "support_kde": "Steun ook KDE",
-    "download": "Downloaden"
+    "download": "Downloaden",
+    "programmes_nav": "Onze hulpmiddelen",
+    "programmes_heading": "Met liefde ontwikkeld",
+    "programmes_intro": "Deze programma’s horen bij TuxOS en maken het dagelijks gebruik net iets makkelijker.",
+    "programmes_apps": [
+      {
+        "title": "Welkom en installatie",
+        "description": "Kies je taal en toetsenbord. Ontdek TuxOS op je eigen tempo of laat de assistent je stap voor stap door de installatie leiden.",
+        "alt": "Welkomstassistent met opties om TuxOS te proberen of te installeren"
+      },
+      {
+        "title": "Tuxupdate",
+        "description": "Houd je systeem eenvoudig up-to-date. De vorige versie blijft beschikbaar als je terug wilt.",
+        "alt": "Tuxupdate toont een beschikbare systeemupdate"
+      },
+      {
+        "title": "Back-up",
+        "description": "Maak versleutelde back-ups van je persoonlijke bestanden op Nextcloud of een externe schijf. Haal losse bestanden of hele mappen terug wanneer je ze nodig hebt.",
+        "alt": "Instellingen voor automatische back-ups en bestandsherstel"
+      },
+      {
+        "title": "Gebruikersbeheer",
+        "description": "Beheer je gebruikersaccounts, profielafbeelding en wachtwoord. Je persoonlijke bestanden blijven beschermd.",
+        "alt": "Gebruikersbeheer met opties voor profielafbeelding en wachtwoord"
+      }
+    ],
+    "programmes_restore": "Bekijk bestandsherstel"
   },
   "pt": {
     "name": "Português",
@@ -235,7 +391,33 @@
     "support_holder": "Titular da conta",
     "support_taler": "Doe via GNU Taler",
     "support_kde": "Apoie também o KDE",
-    "download": "Baixar"
+    "download": "Baixar",
+    "programmes_nav": "Nossas ferramentas",
+    "programmes_heading": "Desenvolvidos com carinho",
+    "programmes_intro": "Estas ferramentas fazem parte do TuxOS e deixam o seu dia a dia um pouco mais simples.",
+    "programmes_apps": [
+      {
+        "title": "Boas-vindas e instalação",
+        "description": "Escolha seu idioma e teclado. Explore o TuxOS no seu ritmo ou deixe o assistente guiar você durante a instalação.",
+        "alt": "Assistente de boas-vindas com opções para experimentar ou instalar o TuxOS"
+      },
+      {
+        "title": "Tuxupdate",
+        "description": "Mantenha seu sistema atualizado com facilidade. A versão anterior continua disponível caso você precise voltar.",
+        "alt": "Tuxupdate mostrando uma atualização do sistema disponível"
+      },
+      {
+        "title": "Backup",
+        "description": "Faça backups criptografados dos seus arquivos pessoais no Nextcloud ou em um disco externo. Recupere arquivos individuais ou pastas inteiras quando precisar.",
+        "alt": "Configurações de backups automáticos e restauração de arquivos"
+      },
+      {
+        "title": "Gerenciamento de usuários",
+        "description": "Gerencie suas contas de usuário, sua foto de perfil e sua senha. Seus arquivos pessoais continuam protegidos.",
+        "alt": "Gerenciamento de usuários com opções de foto de perfil e senha"
+      }
+    ],
+    "programmes_restore": "Veja como restaurar arquivos"
   },
   "ja": {
     "name": "日本語",
@@ -269,6 +451,32 @@
     "support_holder": "口座名義",
     "support_taler": "GNU Taler で寄付",
     "support_kde": "KDE も支援する",
-    "download": "ダウンロード"
+    "download": "ダウンロード",
+    "programmes_nav": "専用ツール",
+    "programmes_heading": "心を込めて開発",
+    "programmes_intro": "TuxOS に備わっているこれらのツールが、毎日の使い心地を少しずつ快適にします。",
+    "programmes_apps": [
+      {
+        "title": "ようこそ・インストール",
+        "description": "言語とキーボードを選びましょう。TuxOS をゆっくり試すことも、アシスタントに従って一つずつインストールを進めることもできます。",
+        "alt": "TuxOS を試すかインストールするかを選べるウェルカムアシスタント"
+      },
+      {
+        "title": "Tuxupdate",
+        "description": "システムを簡単に最新の状態に保てます。必要なときには以前のバージョンに戻すこともできます。",
+        "alt": "利用可能なシステムアップデートを表示する Tuxupdate"
+      },
+      {
+        "title": "バックアップ",
+        "description": "個人ファイルを暗号化して Nextcloud や外付けドライブに保存できます。必要に応じてファイルやフォルダーを復元しましょう。",
+        "alt": "自動バックアップとファイル復元の設定画面"
+      },
+      {
+        "title": "ユーザー管理",
+        "description": "ユーザーアカウント、プロフィール画像、パスワードを管理できます。個人ファイルも引き続き保護されます。",
+        "alt": "プロフィール画像とパスワードの設定があるユーザー管理画面"
+      }
+    ],
+    "programmes_restore": "ファイルの復元画面を見る"
   }
 }

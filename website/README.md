@@ -33,3 +33,11 @@ The download section links to GitHub Releases and must only advertise a publishe
 
 The installer walkthrough displays the eight real screenshots inline beside the relevant instructions. The installer build linked in each README provides the localized welcome screens and English examples for the remaining steps. Other desktop screenshots appear in a separate gallery. Developer QEMU instructions are at the end of the page, in a collapsed section. Original screenshots are copied without resampling. Never use mockups as test evidence. The monitor icon is copied
 from the existing 256x256 Hicolor asset without modification.
+
+The included-programmes section is translated in `locales.json` and uses
+original VM screenshots. The Welcome choice, Backup, Restore and Users
+screenshots were copied byte-for-byte from the successful signed production
+run [51576843066](https://github.com/LiohMoeller/TuxOS/actions/runs/51576843066),
+artifact `vm-evidence-secure-installed` (SHA-256
+`a27b1b3a7a215f225120931bf6537c3c710f2959870804b6622204b8654cc16e`).
+Tuxupdate uses the existing automatically refreshed desktop screenshot.

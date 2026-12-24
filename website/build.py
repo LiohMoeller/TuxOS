@@ -25,6 +25,13 @@ BASE = "https://liohmoeller.github.io/TuxOS/"
 LOCALES = json.loads((ROOT / "website/locales.json").read_text())
 ICON = "branding/icons/256x256/tuxos.png"
 WALLPAPER = "branding/wallpaper/tuxos-saturn-4k.jpg"
+PROGRAMME_IMAGES = (
+    "website/screenshots/programmes/welcome.png",
+    "docs/screenshots/desktop-current/tuxupdate.png",
+    "website/screenshots/programmes/backup.png",
+    "website/screenshots/programmes/users.png",
+)
+RESTORE_IMAGE = "website/screenshots/programmes/restore.png"
 SCREENSHOT_LINK = re.compile(r"!?\[([^\]]+)\]\((docs/screenshots/[^)]+)\)")
 
 def esc(value):
@@ -61,6 +68,9 @@ def overview(lang):
     d["images"] = [(path, caption) for caption, path in SCREENSHOT_LINK.findall(readme)]
     d["gallery"] = [(path, caption) for path, caption in d["images"] if not path.startswith("docs/screenshots/installer-")]
     assert len(d["gallery"]) >= 3 and d["warning"] and d["intro"] and d["tagline"]
+    # Tuxupdate is highlighted in the programme section instead of appearing twice.
+    d["gallery"] = [(path, caption) for path, caption in d["gallery"] if path not in PROGRAMME_IMAGES]
+    assert len(d["programmes_apps"]) == len(PROGRAMME_IMAGES)
     return d
 
 def page(lang, prefix, auto=False):
@@ -93,6 +103,16 @@ def page(lang, prefix, auto=False):
     gallery = ""
     for path, caption in d["gallery"]:
         gallery += f'<figure><a href="{prefix}{path}"><img src="{prefix}{path}" alt="{esc(caption)}" width="1280" height="800" loading="lazy"></a><figcaption>{esc(caption)}</figcaption></figure>'
+    programmes = ""
+    for app, path in zip(d["programmes_apps"], PROGRAMME_IMAGES):
+        extra = ""
+        if path == PROGRAMME_IMAGES[2]:
+            extra = f'<p class="programme-extra"><a href="{prefix}{RESTORE_IMAGE}">{esc(d["programmes_restore"])} ↗</a></p>'
+        programmes += (
+            f'<article class="programme"><a href="{prefix}{path}">'
+            f'<img src="{prefix}{path}" alt="{esc(app["alt"])}" width="1280" height="800" loading="lazy"></a>'
+            f'<div class="programme-copy"><h3>{esc(app["title"])}</h3>'
+            f'<p>{esc(app["description"])}</p>{extra}</div></article>')
     details = ""
     arrow = ('<svg class="download-arrow" width="20" height="20" viewBox="0 0 20 20" '
              'aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" '
@@ -164,7 +184,7 @@ def page(lang, prefix, auto=False):
 <header class="shell">
 <a class="brand" href="{prefix}{lang}/"><img src="{prefix}{ICON}" width="52" height="52" alt=""><span class="brand-label"><span>TUXOS</span><span class="brand-credit">{esc(AUTHOR_CREDIT[lang])}</span></span></a>
 <nav class="nav" aria-label="{esc(d['discover'])}">
-<a href="#detail-0">{esc(d['download'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="#support">{esc(d['support'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
+<a href="#detail-0">{esc(d['download'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="#programmes">{esc(d['programmes_nav'])}</a><a href="#support">{esc(d['support'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
 <details class="languages"><summary>{esc(d['name'])}<span class="sr-only"> · {esc(d['language'])}</span></summary><div class="language-menu">{nav}</div></details>
 </header>
 <dialog id="tour" aria-labelledby="tour-title">
@@ -187,6 +207,11 @@ def page(lang, prefix, auto=False):
 <section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p></section>
 {download}
 <p class="overview">{overview_html}</p>
+<section class="programmes" id="programmes" aria-labelledby="programmes-title">
+<h2 id="programmes-title">{esc(d['programmes_heading'])}</h2>
+<p class="programmes-intro">{esc(d['programmes_intro'])}</p>
+<div class="programme-grid">{programmes}</div>
+</section>
 <section class="screens" id="screenshots"><div class="section-title"><h2>{esc(d['screens'])}</h2></div><div class="gallery">{gallery}</div></section>
 <div class="documentation">{details}
 <section class="support prose" id="support" aria-labelledby="support-title">
@@ -212,7 +237,8 @@ def build():
     OUT.mkdir()
     for asset in ["site.css", "site.js", "social.jpg"]:
         shutil.copy2(ROOT / "website" / asset, OUT / asset)
-    for asset in {ICON, WALLPAPER, *(path for lang in LOCALES for path, _ in overview(lang)["images"])}:
+    for asset in {ICON, WALLPAPER, *PROGRAMME_IMAGES, RESTORE_IMAGE,
+                  *(path for lang in LOCALES for path, _ in overview(lang)["images"])}:
         target = OUT / asset
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / asset, target)
