@@ -57,7 +57,9 @@
         "alt": "Benutzerverwaltung mit Optionen für Benutzerbild und Passwort"
       }
     ],
-    "programmes_restore": "So sieht die Wiederherstellung aus"
+    "programmes_restore": "So sieht die Wiederherstellung aus",
+    "image_viewer_title": "Screenshot ansehen",
+    "programmes_restore_alt": "Dateiauswahl zur Wiederherstellung von Dateien und Ordnern"
   },
   "en": {
     "name": "English",
@@ -117,7 +119,9 @@
         "alt": "User management window with profile picture and password options"
       }
     ],
-    "programmes_restore": "See file recovery"
+    "programmes_restore": "See file recovery",
+    "image_viewer_title": "View screenshot",
+    "programmes_restore_alt": "File and folder selection for restoring a backup"
   },
   "fr": {
     "name": "Français",
@@ -177,7 +181,9 @@
         "alt": "Gestion des utilisateurs avec les options de photo de profil et de mot de passe"
       }
     ],
-    "programmes_restore": "Voir la restauration des fichiers"
+    "programmes_restore": "Voir la restauration des fichiers",
+    "image_viewer_title": "Voir la capture d’écran",
+    "programmes_restore_alt": "Choix des fichiers et dossiers à restaurer"
   },
   "it": {
     "name": "Italiano",
@@ -237,7 +243,9 @@
         "alt": "Gestione utenti con le opzioni per l’immagine del profilo e la password"
       }
     ],
-    "programmes_restore": "Guarda il ripristino dei file"
+    "programmes_restore": "Guarda il ripristino dei file",
+    "image_viewer_title": "Visualizza screenshot",
+    "programmes_restore_alt": "Selezione di file e cartelle da ripristinare"
   },
   "es": {
     "name": "Español",
@@ -297,7 +305,9 @@
         "alt": "Gestión de usuarios con opciones de imagen de perfil y contraseña"
       }
     ],
-    "programmes_restore": "Ver la restauración de archivos"
+    "programmes_restore": "Ver la restauración de archivos",
+    "image_viewer_title": "Ver captura de pantalla",
+    "programmes_restore_alt": "Selección de archivos y carpetas que se restaurarán"
   },
   "nl": {
     "name": "Nederlands",
@@ -357,7 +367,9 @@
         "alt": "Gebruikersbeheer met opties voor profielafbeelding en wachtwoord"
       }
     ],
-    "programmes_restore": "Bekijk bestandsherstel"
+    "programmes_restore": "Bekijk bestandsherstel",
+    "image_viewer_title": "Schermafbeelding bekijken",
+    "programmes_restore_alt": "Selectie van bestanden en mappen om te herstellen"
   },
   "pt": {
     "name": "Português",
@@ -417,7 +429,9 @@
         "alt": "Gerenciamento de usuários com opções de foto de perfil e senha"
       }
     ],
-    "programmes_restore": "Veja como restaurar arquivos"
+    "programmes_restore": "Veja como restaurar arquivos",
+    "image_viewer_title": "Ver captura de tela",
+    "programmes_restore_alt": "Seleção dos arquivos e pastas a restaurar"
   },
   "ja": {
     "name": "日本語",
@@ -477,6 +491,8 @@
         "alt": "プロフィール画像とパスワードの設定があるユーザー管理画面"
       }
     ],
-    "programmes_restore": "ファイルの復元画面を見る"
+    "programmes_restore": "ファイルの復元画面を見る",
+    "image_viewer_title": "スクリーンショットを見る",
+    "programmes_restore_alt": "復元するファイルとフォルダーの選択画面"
   }
 }

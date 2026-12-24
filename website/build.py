@@ -32,6 +32,7 @@ PROGRAMME_IMAGES = (
     "website/screenshots/programmes/users.png",
 )
 RESTORE_IMAGE = "website/screenshots/programmes/restore.png"
+LIGHTBOX_ATTRS = 'aria-haspopup="dialog" aria-controls="image-viewer"'
 SCREENSHOT_LINK = re.compile(r"!?\[([^\]]+)\]\((docs/screenshots/[^)]+)\)")
 
 def esc(value):
@@ -49,8 +50,12 @@ def render(markdown, prefix):
             raise ValueError(f"Missing relative link: {target}")
         return "](" + REPO + "/blob/main/" + target + ")"
     markdown = re.sub(r"\]\(([^)]+)\)", link, markdown)
-    return subprocess.run(["pandoc", "--from=gfm", "--to=html5", "--wrap=none"],
+    rendered = subprocess.run(["pandoc", "--from=gfm", "--to=html5", "--wrap=none"],
                           input=markdown, text=True, capture_output=True, check=True).stdout.replace("<img ", '<img loading="lazy" width="1280" height="800" ')
+    # Give the actual installer screenshots the same original-image fallback
+    # as the gallery, without turning branding or decorative images into links.
+    return re.sub(r'<img [^>]*src="([^"]*docs/screenshots/installer-[^"]+)"[^>]*>',
+                  lambda m: f'<a href="{m.group(1)}" {LIGHTBOX_ATTRS}>{m.group(0)}</a>', rendered)
 
 def overview(lang):
     """Read the short visitor-facing introduction directly from the README."""
@@ -102,14 +107,14 @@ def page(lang, prefix, auto=False):
     overview_html = esc(d["intro"]).replace("Tuxphone", '<a href="https://tuxphone.spacefun.ch/">Tuxphone</a>', 1)
     gallery = ""
     for path, caption in d["gallery"]:
-        gallery += f'<figure><a href="{prefix}{path}"><img src="{prefix}{path}" alt="{esc(caption)}" width="1280" height="800" loading="lazy"></a><figcaption>{esc(caption)}</figcaption></figure>'
+        gallery += f'<figure><a href="{prefix}{path}" {LIGHTBOX_ATTRS}><img src="{prefix}{path}" alt="{esc(caption)}" width="1280" height="800" loading="lazy"></a><figcaption>{esc(caption)}</figcaption></figure>'
     programmes = ""
     for app, path in zip(d["programmes_apps"], PROGRAMME_IMAGES):
         extra = ""
         if path == PROGRAMME_IMAGES[2]:
-            extra = f'<p class="programme-extra"><a href="{prefix}{RESTORE_IMAGE}">{esc(d["programmes_restore"])} ↗</a></p>'
+            extra = f'<p class="programme-extra"><a href="{prefix}{RESTORE_IMAGE}" {LIGHTBOX_ATTRS} data-image-alt="{esc(d["programmes_restore_alt"])}">{esc(d["programmes_restore"])} ↗</a></p>'
         programmes += (
-            f'<article class="programme"><a href="{prefix}{path}">'
+            f'<article class="programme"><a href="{prefix}{path}" {LIGHTBOX_ATTRS}>'
             f'<img src="{prefix}{path}" alt="{esc(app["alt"])}" width="1280" height="800" loading="lazy"></a>'
             f'<div class="programme-copy"><h3>{esc(app["title"])}</h3>'
             f'<p>{esc(app["description"])}</p>{extra}</div></article>')
@@ -184,12 +189,16 @@ def page(lang, prefix, auto=False):
 <header class="shell">
 <a class="brand" href="{prefix}{lang}/"><img src="{prefix}{ICON}" width="52" height="52" alt=""><span class="brand-label"><span>TUXOS</span><span class="brand-credit">{esc(AUTHOR_CREDIT[lang])}</span></span></a>
 <nav class="nav" aria-label="{esc(d['discover'])}">
-<a href="#detail-0">{esc(d['download'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="#programmes">{esc(d['programmes_nav'])}</a><a href="#support">{esc(d['support'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
+<a href="#detail-0">{esc(d['download'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="#apps">{esc(d['programmes_nav'])}</a><a href="#support">{esc(d['support'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
 <details class="languages"><summary>{esc(d['name'])}<span class="sr-only"> · {esc(d['language'])}</span></summary><div class="language-menu">{nav}</div></details>
 </header>
 <dialog id="tour" aria-labelledby="tour-title">
 <form method="dialog"><strong id="tour-title">TuxOS · {watch}</strong><button aria-label="{close}" autofocus>×</button></form>
 <video controls playsinline preload="none" aria-labelledby="tour-title"></video>
+</dialog>
+<dialog id="image-viewer" aria-labelledby="image-viewer-title">
+<form method="dialog"><strong id="image-viewer-title">{esc(d['image_viewer_title'])}</strong><button aria-label="{esc(close)}" autofocus>×</button></form>
+<div class="image-viewer-body"></div>
 </dialog>
 <main>
 <section class="hero shell" aria-labelledby="title">
@@ -207,7 +216,8 @@ def page(lang, prefix, auto=False):
 <section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p></section>
 {download}
 <p class="overview">{overview_html}</p>
-<section class="programmes" id="programmes" aria-labelledby="programmes-title">
+<section class="programmes" id="apps" aria-labelledby="programmes-title">
+<span id="programmes" class="anchor-alias" aria-hidden="true"></span>
 <h2 id="programmes-title">{esc(d['programmes_heading'])}</h2>
 <p class="programmes-intro">{esc(d['programmes_intro'])}</p>
 <div class="programme-grid">{programmes}</div>
