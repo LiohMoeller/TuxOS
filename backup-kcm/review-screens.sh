@@ -95,5 +95,7 @@ click_text "$out/04-restore-snapshot.png" "Dokumente"
 sleep 3
 capture 05-restore-browse
 ! cmp -s "$out/04-restore-snapshot.png" "$out/05-restore-browse.png"
-tesseract "$out/05-restore-browse.png" stdout -l deu --psm 11 2>/dev/null | grep -Fi "Willkommen"
+tree_text=$(tesseract "$out/05-restore-browse.png" stdout -l deu --psm 11 2>/dev/null)
+grep -Fi "Dokumente" <<<"$tree_text"
+grep -Fi "Willkommen" <<<"$tree_text"
 stop

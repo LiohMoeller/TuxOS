@@ -421,7 +421,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     # Verify real files from the snapshot appear in the live module.
                     text=subprocess.check_output(["tesseract",str(out/"backup-kcm-browse.ppm"),"stdout","--psm","11"],
                                                  text=True,stderr=subprocess.DEVNULL).lower()
-                    if not all(word in text for word in ("documents","restore")):
+                    if not all(word in text for word in ("documents","welcome.txt","restore")):
                         raise RuntimeError("Actual backup snapshot browser did not render")
                     qmp("send-key",keys=[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f4"}],**{"hold-time":60})
                     wait_for("BACKUP_REVIEWED",30)

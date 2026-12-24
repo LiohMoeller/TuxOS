@@ -23,6 +23,8 @@ KCM.SimpleKCM {
     property string snapshot: ""
     property string backupRoot: "/"
     property bool showHidden: false
+    readonly property var displayedRows: visibleRows(backupRoot,0)
+    onDisplayedRowsChanged: syncRows()
     property bool fetchAppsAfterListing: false
     property string recovered: ""
     property string error: ""
@@ -109,6 +111,25 @@ KCM.SimpleKCM {
             if (entry.directory && expandedPaths[entry.path]) rows=rows.concat(visibleRows(entry.path,depth+1))
         }
         return rows
+    }
+    // Incremental changes preserve the folder delegate and scroll position
+    // when its children arrive from the asynchronous backup listing.
+    function syncRows() {
+        if (!fileRows) return
+        const rows=displayedRows.map(row => ({entryPath:row.path,entryName:row.name,
+            isDirectory:row.directory,entryDepth:row.depth}))
+        function same(a,b) {
+            return a.entryPath===b.entryPath && a.entryName===b.entryName &&
+                a.isDirectory===b.isDirectory && a.entryDepth===b.entryDepth
+        }
+        let prefix=0, suffix=0
+        while (prefix<fileRows.count && prefix<rows.length &&
+               same(fileRows.get(prefix),rows[prefix])) prefix++
+        while (suffix<fileRows.count-prefix && suffix<rows.length-prefix &&
+               same(fileRows.get(fileRows.count-1-suffix), rows[rows.length-1-suffix])) suffix++
+        const removed=fileRows.count-prefix-suffix
+        if (removed) fileRows.remove(prefix,removed)
+        for (let i=prefix;i<rows.length-suffix;i++) fileRows.insert(i,rows[i])
     }
     function selectedFrontier(path) {
         const state=stateFor(path)
@@ -417,33 +438,38 @@ KCM.SimpleKCM {
                 ListView {
                     id: fileList
                     clip: true
-                    model: root.visibleRows(root.backupRoot,0)
+                    model: ListModel { id: fileRows }
+                    currentIndex: -1
+                    Component.onCompleted: root.syncRows()
                     delegate: QQC.ItemDelegate {
-                        required property var modelData
+                        required property string entryPath
+                        required property string entryName
+                        required property bool isDirectory
+                        required property int entryDepth
                         width: fileList.width
                         enabled: !kcm.interactiveBusy && !backupStatus.running
                         onClicked: {
-                            if (modelData.directory) root.toggleExpanded(modelData.path)
-                            else root.setSelection(modelData.path,root.stateFor(modelData.path)!==Qt.Checked)
+                            if (isDirectory) root.toggleExpanded(entryPath)
+                            else root.setSelection(entryPath,root.stateFor(entryPath)!==Qt.Checked)
                         }
                         contentItem: RowLayout {
-                            Item { Layout.preferredWidth: Math.min(modelData.depth,4)*Kirigami.Units.largeSpacing }
+                            Item { Layout.preferredWidth: Math.min(entryDepth,4)*Kirigami.Units.largeSpacing }
                             QQC.ToolButton {
-                                visible: modelData.directory
-                                icon.name: root.expandedPaths[modelData.path] ? "go-down" : "go-next"
-                                Accessible.name: modelData.name
-                                onClicked: root.toggleExpanded(modelData.path)
+                                visible: isDirectory
+                                icon.name: root.expandedPaths[entryPath] ? "go-down" : "go-next"
+                                Accessible.name: entryName
+                                onClicked: root.toggleExpanded(entryPath)
                             }
-                            Item { visible: !modelData.directory; Layout.preferredWidth: Kirigami.Units.gridUnit }
+                            Item { visible: !isDirectory; Layout.preferredWidth: Kirigami.Units.gridUnit }
                             QQC.CheckBox {
                                 tristate: true
-                                checkState: root.stateFor(modelData.path)
-                                Accessible.name: modelData.name
+                                checkState: root.stateFor(entryPath)
+                                Accessible.name: entryName
                                 nextCheckState: function() { return checkState===Qt.Checked ? Qt.Unchecked : Qt.Checked }
-                                onClicked: root.setSelection(modelData.path,checkState===Qt.Checked)
+                                onClicked: root.setSelection(entryPath,checkState===Qt.Checked)
                             }
-                            Kirigami.Icon { source: modelData.directory ? "folder" : "text-x-generic"; Layout.preferredWidth: 24; Layout.preferredHeight: 24 }
-                            QQC.Label { text: modelData.name; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Kirigami.Icon { source: isDirectory ? "folder" : "text-x-generic"; Layout.preferredWidth: 24; Layout.preferredHeight: 24 }
+                            QQC.Label { text: entryName; elide: Text.ElideRight; Layout.fillWidth: true }
                         }
                     }
                 }
