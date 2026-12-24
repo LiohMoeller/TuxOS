@@ -13,7 +13,7 @@ import shutil
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-from build import ISO, SUMS, LOCALES, WALLPAPER, overview
+from build import ISO, SUMS, LOCALES, WALLPAPER, PROGRAMME_IMAGES, RESTORE_IMAGE, overview
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *_args):
@@ -53,6 +53,12 @@ def main():
                     assert page.locator(".laptop-screen img").get_attribute("src") == "../" + WALLPAPER
                     assert d["warning"] in page.locator(".status").inner_text()
                     assert page.locator(".gallery img").count() == len(d["gallery"])
+                    programme_section = page.locator("#programmes")
+                    assert programme_section.locator("h2").inner_text() == d["programmes_heading"]
+                    assert programme_section.locator("article h3").all_text_contents() == [a["title"] for a in d["programmes_apps"]]
+                    assert [img.get_attribute("src") for img in programme_section.locator("img").all()] == ["../" + path for path in PROGRAMME_IMAGES]
+                    assert [img.get_attribute("alt") for img in programme_section.locator("img").all()] == [a["alt"] for a in d["programmes_apps"]]
+                    assert programme_section.locator(".programme-extra a").get_attribute("href") == "../" + RESTORE_IMAGE
                     assert page.locator("#installation img").count() == 8
                     assert page.locator(".technical").count() == 1
                     assert not page.locator(".technical").evaluate("el => el.open")
@@ -70,6 +76,7 @@ def main():
                     for size in (1440, 1024, 390, 320):
                         page.set_viewport_size({"width": size, "height": 900})
                         page.evaluate("document.fonts.ready")
+                        assert programme_section.locator(".programme-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == (1 if size <= 740 else 2), (locale, size)
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (locale, size)
                         for img in page.locator("img").all():
                             img.scroll_into_view_if_needed()

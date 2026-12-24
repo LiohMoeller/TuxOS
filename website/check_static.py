@@ -3,6 +3,7 @@
 from pathlib import Path
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, unquote
+from build import PROGRAMME_IMAGES, RESTORE_IMAGE
 import json
 import re
 
@@ -38,9 +39,17 @@ for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") f
     assert doc.lang == locale
     assert {'de': 'Von Lioh Möller', 'en': 'By Lioh Möller', 'fr': 'Par Lioh Möller', 'it': 'Di Lioh Möller', 'es': 'De Lioh Möller', 'nl': 'Door Lioh Möller', 'pt': 'Por Lioh Möller', 'ja': '制作：Lioh Möller'}[locale] in page.read_text()
     assert page.read_text().count('class="brand-credit"') == 1
-    assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title"} <= doc.ids
+    assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title", "programmes", "programmes-title"} <= doc.ids
     assert {"#support", "https://liberapay.com/Lioh/", "https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS", "taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate", "https://kde.org/donate/"} <= set(doc.links)
     assert len(doc.images) >= 13
+    assert page.read_text().count('class="programme"') == len(PROGRAMME_IMAGES)
+    assert LOCALES[locale]["programmes_heading"] in page.read_text()
+    assert "#programmes" in doc.links
+    images = [(page.parent / src).resolve().relative_to(OUT).as_posix() for src in doc.images]
+    for asset in PROGRAMME_IMAGES:
+        assert images.count(asset) == 1, (locale, asset)
+    assert sum((page.parent / src).resolve() == OUT / RESTORE_IMAGE
+               for src in doc.links if not urlsplit(src).scheme and urlsplit(src).path) == 1
     for url in doc.links:
         ref = urlsplit(url)
         if ref.scheme:
