@@ -74,8 +74,9 @@ fi
 stop
 # Real repository and snapshot, not a mocked UI. The QA account is disposable.
 repo=$(mktemp -d /tmp/TuxOS-Backup-XXXXXX)
-mkdir -p "$HOME/Dokumente"
+mkdir -p "$HOME/Dokumente" "$HOME/Bilder"
 printf 'Beispieldokument\n' >"$HOME/Dokumente/Willkommen.txt"
+printf 'Other folder\n' >"$HOME/Bilder/Beispiel.txt"
 printf '{"action":"configure","mode":"new","kind":"local","local":"%s","password":"disposable-qa-only"}\n' "$repo" | /usr/bin/python3 -I /usr/lib/tuxos/backupctl.py
 printf '{"action":"backup"}\n' | /usr/bin/python3 -I /usr/lib/tuxos/backupctl.py
 start
@@ -98,4 +99,5 @@ capture 05-restore-browse
 tree_text=$(tesseract "$out/05-restore-browse.png" stdout -l deu --psm 11 2>/dev/null)
 grep -Fi "Dokumente" <<<"$tree_text"
 grep -Fi "Willkommen" <<<"$tree_text"
+grep -Fi "Bilder" <<<"$tree_text"
 stop

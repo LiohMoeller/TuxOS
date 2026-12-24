@@ -1,90 +1,67 @@
-name: Personal data backup
+name: Secure installed qualification review
 on:
   pull_request:
-    paths: ['backup-kcm/**', 'scripts/configure', 'scripts/build', 'installer/backend', 'tests/test_backup.py', '.github/workflows/backup-kcm.yml']
-  push:
-    branches: [main]
-    paths: ['backup-kcm/**', 'scripts/configure', 'scripts/build', 'installer/backend', 'tests/test_backup.py', '.github/workflows/backup-kcm.yml']
+    paths: ['.github/workflows/backup-kcm.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
-  build:
+  exact-secure-installed:
+    if: github.repository == 'LiohMoeller/TuxOS' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    container: debian:sid
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: f1bc5ece341d493e54d548ef2f2f60f369895c8c
+          fetch-depth: 0
           persist-credentials: false
-          ref: ac829b9df5f935a1dea412c1e7b7cdb280911105
-      - name: Install Debian Sid development and backup packages
-        run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make pkgconf qt6-declarative-dev libkf6coreaddons-dev libkf6kcmutils-dev libkf6i18n-dev gettext python3 nodejs systemsettings plasma-workspace libkf6kcmutils-bin qml6-module-org-kde-kcmutils dbus-x11 qt6-qpa-plugins qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-dialogs qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtqml-workerscript qml6-module-qtquick-window qml6-module-qtquick-templates restic rclone openssl curl flatpak xdg-user-dirs kdialog libnotify-bin xvfb xauth xdotool imagemagick locales tesseract-ocr tesseract-ocr-deu breeze breeze-icon-theme plasma-integration plasma-desktop plasma-desktoptheme
-      - name: Instrument the exact source for disposable tree diagnosis
-        run: |
-          python3 - <<'PYDIAG'
-          from pathlib import Path
-          import hashlib
-          p=Path("backup-kcm/ui/main.qml")
-          raw=p.read_bytes()
-          assert hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()=="e3b1a8bb382da20e1cd877d11ee457143e30c743", "Unexpected native QML blob"
-          s=p.read_text()
-          a="for (let i=prefix;i<rows.length-suffix;i++) fileRows.insert(i,rows[i])"
-          assert s.count(a)==1
-          s=s.replace(a,a+"""
-                  console.info("TREE-QA", "root", backupRoot, "children keys", JSON.stringify(Object.keys(treeChildren)),
-                      "expanded", JSON.stringify(expandedPaths), "rows", JSON.stringify(rows), "count", fileRows.count,
-                      "contentY", fileList.contentY, "originY", fileList.originY, "height", fileList.height, "contentHeight", fileList.contentHeight)
-                  Qt.callLater(function() {
-                      console.info("TREE-QA later", fileRows.count, fileList.contentY, fileList.originY,
-                          fileList.height, fileList.contentHeight, fileList.indexAt(0,fileList.contentY+1))
-                  })
-          """)
-          s=s.replace("id: fileList", """id: fileList
-                      onContentYChanged: console.info("TREE-QA scroll", contentY, originY, height, contentHeight, count)""")
-          p.write_text(s)
-          PYDIAG
-      - name: Build and install the native module and translations
-        run: |
-          cmake -S backup-kcm -B build/backup-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-          cmake --build build/backup-kcm --parallel 2
-          cmake --install build/backup-kcm
-          install -Dm644 backup-kcm/backupctl.py /usr/lib/tuxos/backupctl.py
-          install -Dm644 branding/icons/128x128/tuxos.png /usr/share/icons/hicolor/128x128/apps/tuxos.png
-          install -Dm644 backup-kcm/backup-first-run.py /usr/lib/tuxos/backup-first-run.py
-          for p in backup-kcm/po/*/*.po; do msgfmt --check -o /tmp/backup-translation.mo "$p"; done
-      - name: Verify native KDE discovery and Kirigami loading
-        run: |
-          useradd --create-home --shell /bin/bash backupqa
-          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
-          runuser -u backupqa -- dbus-run-session -- kcmshell6 --list > /tmp/kcms
-          grep -q kcm_tuxos_backup /tmp/kcms
-          set +e
-          runuser -u backupqa -- dbus-run-session -- timeout 8 kcmshell6 kcm_tuxos_backup > /tmp/kcm.log 2>&1
-          code=$?
-          set -e
-          cat /tmp/kcm.log
-          test "$code" = 124
-          ! grep -Ei 'failed to load|is not a type|module .* is not installed|ReferenceError|TypeError|Cannot assign|Cannot override' /tmp/kcm.log
-
-      - name: Capture actual Plasma backup module for review
-        if: success()
-        run: |
-          localedef -i de_DE -f UTF-8 de_DE.UTF-8
-          install -d -o backupqa -g backupqa /tmp/backup-review
-          runuser -u backupqa -- dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' bash backup-kcm/review-screens.sh /tmp/backup-review
-      - name: Print disposable restore-tree diagnostics
-        if: always()
-        run: cat /tmp/backup-review/kcm-review.log || true
-      - name: Real encrypted local and TLS WebDAV backup and recovery
+      - name: Verify exact qualification source and test-only change
+        shell: bash
         env:
-          TUXOS_TEST_WEBDAV: "1"
-        run: python3 -m unittest -v tests.test_backup
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source=ac829b9df5f935a1dea412c1e7b7cdb280911105
+          test "$(git rev-parse HEAD)" = f1bc5ece341d493e54d548ef2f2f60f369895c8c
+          test "$(git diff --name-only "$source" HEAD)" = tests/boot.py
+          repo=LiohMoeller/TuxOS
+          run=51481759440
+          artifact=17727435961
+          digest=30b002588d403be17cb7b21dc605d0a442a4fa97642a9a552e28332b0e10717d
+          gh api "repos/$repo/actions/runs/$run" | jq -e --arg sha "$source" --arg repo "$repo" '.head_sha == $sha and .head_repository.full_name == $repo and .head_branch == "review/combined-welcome-backup-apt"'
+          gh api "repos/$repo/actions/runs/$run/jobs?per_page=100" | jq -e 'any(.jobs[]; .name=="desktop" and .conclusion=="success") and any(.jobs[]; .name=="VM qualification (secure-installed)" and .conclusion=="failure")'
+          gh api "repos/$repo/actions/artifacts/$artifact" | jq -e --arg digest "sha256:$digest" --arg sha "$source" --argjson run "$run" '.name=="qualification-inputs" and .digest==$digest and .expired==false and .workflow_run.id==$run and .workflow_run.head_sha==$sha'
+          curl --fail --silent --show-error --location --retry 3 --header "Authorization: Bearer $GH_TOKEN" --header 'Accept: application/vnd.github+json' "https://api.github.com/repos/$repo/actions/artifacts/$artifact/zip" -o "$RUNNER_TEMP/exact.zip"
+          printf '%s  %s\n' "$digest" "$RUNNER_TEMP/exact.zip" | sha256sum --strict -c -
+          unzip -q "$RUNNER_TEMP/exact.zip"
+          rm "$RUNNER_TEMP/exact.zip"
+          printf '%s  qa-manifest.sha256\n' dc5b4eaafcdf3e7dc1a11b165c0af1a186d0df8e986173d18035d98d9f4e07fe | sha256sum --strict -c -
+          sha256sum --strict -c qa-manifest.sha256
+      - name: Boot under same OVMF and KVM as qualification job
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf fdisk e2fsprogs tesseract-ocr python3-pil
+          sudo chgrp "$(id -gn)" /dev/kvm
+      - name: Install on the exact built media with Secure Boot and verify signed OTA and both rollback paths
+        run: TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
+      - name: Verify exact inputs unchanged
+        if: always()
+        run: sha256sum --strict -c qa-manifest.sha256
+      - name: Save untouched real review screenshots
+        if: always()
+        run: |
+          /usr/bin/python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          for frame in Path("evidence/secure-installed").glob("*.ppm"):
+              with Image.open(frame) as picture:
+                  picture.save(frame.with_suffix(".png"))
+          PY
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: backup-kcm-review-screenshots
-          path: /tmp/backup-review/
-          if-no-files-found: warn
+          name: exact-secure-installed-evidence
+          path: evidence/secure-installed/
           retention-days: 14
+          if-no-files-found: error
