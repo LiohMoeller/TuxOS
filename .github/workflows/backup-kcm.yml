@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          ref: 3ad67f948aef9b1cda792df8b3905dead4e9f0d3
+          ref: ac829b9df5f935a1dea412c1e7b7cdb280911105
       - name: Install Debian Sid development and backup packages
         run: |
           apt-get update
@@ -28,7 +28,7 @@ jobs:
           import hashlib
           p=Path("backup-kcm/ui/main.qml")
           raw=p.read_bytes()
-          assert hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()=="3646bd5ebf2db2646b771cde3b321edd299c4320", "Unexpected native QML blob"
+          assert hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()=="e3b1a8bb382da20e1cd877d11ee457143e30c743", "Unexpected native QML blob"
           s=p.read_text()
           a="for (let i=prefix;i<rows.length-suffix;i++) fileRows.insert(i,rows[i])"
           assert s.count(a)==1
