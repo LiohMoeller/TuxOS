@@ -3,6 +3,37 @@ import pathlib, tempfile, time, subprocess, socket, json, sys, os
 from pathlib import Path
 import secrets, string, re
 
+def restore_tree_visible(frame, anchor):
+    """Read parent, child and Restore from the real frame, not synthetic UI."""
+    from PIL import Image, ImageOps
+    import io
+    required = ("documents", "welcome.txt", "restore")
+    def contains(raw):
+        return all(word in raw.lower() for word in required)
+    full = subprocess.check_output(["tesseract", str(frame), "stdout", "--psm", "11"],
+                                   text=True, stderr=subprocess.DEVNULL)
+    if contains(full):
+        return True
+    # Sparse full-screen OCR can skip the highlighted Documents row. Read
+    # the real restore pane around the previously located folder text,
+    # enlarging and inverting only the OCR input; retain original evidence.
+    x, y = anchor
+    with Image.open(frame) as im:
+        w, h = im.size
+        bounds = (max(0, int(x-w*.13)), max(0, int(y-h*.20)),
+                  min(w, int(x+w*.40)), min(h, int(y+h*.27)))
+        area = im.convert("L").crop(bounds)
+        area = ImageOps.invert(area.resize((area.width*2, area.height*2),
+                                         Image.Resampling.LANCZOS))
+        data = io.BytesIO()
+        area.save(data, format="PNG")
+    for psm in ("11", "6"):
+        text = subprocess.check_output(["tesseract", "stdin", "stdout", "--psm", psm],
+                                       input=data.getvalue(), stderr=subprocess.DEVNULL).decode()
+        if contains(text):
+            return True
+    return False
+
 out = Path(os.environ.get("TUXOS_EVIDENCE", "evidence"))
 out.mkdir(parents=True, exist_ok=True)
 clean_smoke = os.environ.get("TUXOS_SMOKE_CLEAN") == "1"
@@ -203,7 +234,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":True}}])
                     time.sleep(.14)
                     qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":False}}])
-                    return
+                    return x, y
                 time.sleep(.5)
             raise RuntimeError("Could not locate native UI button "+label)
 
@@ -425,15 +456,13 @@ with tempfile.TemporaryDirectory() as tmp:
                     click_label(out/"backup-kcm.ppm","Restore files")
                     # The selected backup opens directly to its personal files.
                     time.sleep(3)
-                    click_label(out/"backup-kcm-restore.ppm","Documents",timeout=60,require_enabled=True)
+                    folder_anchor=click_label(out/"backup-kcm-restore.ppm","Documents",timeout=60,require_enabled=True)
                     # Verify real child AND parent are simultaneously visible.
                     # Allow the real Restic listing to complete; do not tap again,
                     # since that might collapse a successfully expanded folder.
                     for _ in range(45):
                         qmp("screendump",filename=str((out/"backup-kcm-browse.ppm").absolute()))
-                        text=subprocess.check_output(["tesseract",str(out/"backup-kcm-browse.ppm"),"stdout","--psm","11"],
-                                                     text=True,stderr=subprocess.DEVNULL).lower()
-                        if all(word in text for word in ("documents","welcome.txt","restore")):
+                        if restore_tree_visible(out/"backup-kcm-browse.ppm",folder_anchor):
                             break
                         time.sleep(1)
                     else:
