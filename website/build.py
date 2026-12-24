@@ -9,6 +9,8 @@ import re
 import shutil
 import subprocess
 
+AUTHOR_CREDIT = {'de': 'Von Lioh Möller', 'en': 'By Lioh Möller', 'fr': 'Par Lioh Möller', 'it': 'Di Lioh Möller', 'es': 'De Lioh Möller', 'nl': 'Door Lioh Möller', 'pt': 'Por Lioh Möller', 'ja': '制作：Lioh Möller'}
+
 ROOT = Path(__file__).resolve().parents[1]
 CSS_VERSION = hashlib.sha256((ROOT / "website/site.css").read_bytes()).hexdigest()[:12]
 OUT = ROOT / "_site"
@@ -160,7 +162,7 @@ def page(lang, prefix, auto=False):
 </head>
 <body>
 <header class="shell">
-<a class="brand" href="{prefix}{lang}/"><img src="{prefix}{ICON}" width="52" height="52" alt=""><span>TUXOS</span></a>
+<a class="brand" href="{prefix}{lang}/"><img src="{prefix}{ICON}" width="52" height="52" alt=""><span class="brand-label"><span>TUXOS</span><span class="brand-credit">{esc(AUTHOR_CREDIT[lang])}</span></span></a>
 <nav class="nav" aria-label="{esc(d['discover'])}">
 <a href="#detail-0">{esc(d['download'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="#support">{esc(d['support'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
 <details class="languages"><summary>{esc(d['name'])}<span class="sr-only"> · {esc(d['language'])}</span></summary><div class="language-menu">{nav}</div></details>

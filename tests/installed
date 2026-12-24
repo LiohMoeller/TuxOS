@@ -49,6 +49,25 @@ if lsblk -dnro SERIAL | grep -qx TUXOSGUARD; then
     echo QA_USB_MOUNTS_OK
 fi
 findmnt -rn -M /usr -O ro
+# Real package inspection remains available, but an accidental package
+# transaction cannot reach Debian's original APT or modify the package state.
+test -x /usr/lib/tuxos/debian-apt/apt
+test -x /usr/lib/tuxos/debian-apt/apt-get
+apt --version
+apt-get --version
+apt list --installed apt | grep -q '^apt/'
+status_before=$(sha256sum /var/lib/dpkg/status)
+set +e
+LANGUAGE=de apt install --no-download tuxos-qa-no-such-package >/run/tuxos-apt-qa.log 2>&1
+apt_result=$?
+LANGUAGE=fr apt-get upgrade --simulate >/run/tuxos-apt-fr-qa.log 2>&1
+aptget_result=$?
+set -e
+test "$apt_result" = 100
+test "$aptget_result" = 100
+grep -q 'Installiere Apps über Discover' /run/tuxos-apt-qa.log
+grep -q 'Installe tes applications avec Discover' /run/tuxos-apt-fr-qa.log
+test "$status_before" = "$(sha256sum /var/lib/dpkg/status)"
 veritysetup status tuxos-usr
 /usr/lib/tuxos/verify-home /home/astronaut.home
 test ! -e /home/astronaut/.local/share

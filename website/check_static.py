@@ -36,6 +36,8 @@ class Document(HTMLParser):
 for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") for l in LOCALES)]:
     doc = Document(page)
     assert doc.lang == locale
+    assert {'de': 'Von Lioh Möller', 'en': 'By Lioh Möller', 'fr': 'Par Lioh Möller', 'it': 'Di Lioh Möller', 'es': 'De Lioh Möller', 'nl': 'Door Lioh Möller', 'pt': 'Por Lioh Möller', 'ja': '制作：Lioh Möller'}[locale] in page.read_text()
+    assert page.read_text().count('class="brand-credit"') == 1
     assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title"} <= doc.ids
     assert {"#support", "https://liberapay.com/Lioh/", "https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS", "taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate", "https://kde.org/donate/"} <= set(doc.links)
     assert len(doc.images) >= 13

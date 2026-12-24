@@ -11,7 +11,7 @@ test -s "$root/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/k
 install -Dm644 backup-kcm/backupctl.py "$root/usr/lib/tuxos/backupctl.py"
 install -Dm644 backup-kcm/backup-first-run.py "$root/usr/lib/tuxos/backup-first-run.py"
 install -Dm644 backup-kcm/tuxos-backup-first-run.desktop "$root/etc/xdg/autostart/tuxos-backup-first-run.desktop"
-for unit in backup-kcm/tuxos-backup.service backup-kcm/tuxos-backup-*.timer; do
+for unit in backup-kcm/tuxos-backup*.service backup-kcm/tuxos-backup-*.timer; do
     install -Dm644 "$unit" "$root/usr/lib/systemd/user/${unit##*/}"
 done
 test -s "$root/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/kcm_tuxos_users.so"
@@ -66,3 +66,6 @@ bash scripts/sid-index > "$root/tmp/sid.index"
 cp scripts/audit-packages.py config/package-exceptions "$root/tmp/"
 chroot "$root" python3 /tmp/audit-packages.py /tmp/sid.index /tmp/package-exceptions | tee dist/package-origins.tsv | awk '$NF != "sid-match" || $4 == "systemd"'
 rm "$root/tmp/"{sid.index,audit-packages.py,package-exceptions}
+# Install only after the authenticated Debian package audit; the wrapper
+# belongs to the immutable /usr image and therefore also reaches OTA installs.
+bash scripts/install-apt-guard "$root"

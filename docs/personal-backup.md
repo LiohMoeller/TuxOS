@@ -16,9 +16,21 @@ Settings at any time.
 
 You can start a backup manually or opt in to daily or weekly automatic backups.
 Missed calendar timer runs are caught up when the user session starts again.
+Cloud backups default to unmetered connections only. An automatic backup
+deferred because the connection is unavailable or metered is retried at
+15-minute intervals while the schedule is enabled. Local backups never require a
+network connection. A manual cloud backup respects the same connection setting.
+
 The backup contains the personal home, excluding the cache, trash, active
-homed identity metadata, recovered copies and backup credentials. It keeps
-versions; there is no automatic deletion or pruning in this release.
+homed identity metadata, recovered copies and backup credentials. Installed
+Flatpak programs, runtimes and repository objects are excluded; personal
+Flatpak app data and overrides are kept. Downloads can be excluded explicitly
+using the localised XDG Downloads directory. Versions are kept without limit
+by default. You can explicitly choose 7, 14, 30 or 90 days. Restic removes old
+snapshots of this product, host and home only after a new successful backup,
+preserving at least the newest snapshot, and then prunes unreferenced data.
+Changing the setting never deletes anything immediately. Nextcloud may retain
+its own trash according to the server’s policy; TuxOS never empties it.
 
 ## Restore
 
@@ -27,7 +39,13 @@ for Nextcloud, the correct server/account/app-password and folder). Select a
 snapshot date, browse its folders, or select the complete backup. Restic
 verifies the restored files and writes each restoration to a **new** directory
 under `~/TuxOS-Recovered/`. Nothing in the active home is overwritten.
-You can review and copy the restored files using Dolphin.
+You can review and copy the restored files using Dolphin. For a complete
+backup, an optional checkbox reinstalls the saved Flatpak apps. The backup
+records app references and their public repository origins rather than copying
+programs. Only missing apps from already configured, signed HTTPS sources
+matching the saved origin are installed; unavailable or changed sources are
+reported and are never silently added. App data remains in the separate recovery
+directory until you choose to copy it back.
 
 The local access credentials are stored in a private 0600 configuration file in
 the user's encrypted home so unattended user-session backups can run. They are

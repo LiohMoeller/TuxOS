@@ -59,12 +59,102 @@ class Backend(unittest.TestCase):
         self.assertEqual(env["RCLONE_CONFIG_TUXOS_VENDOR"],"other")
         self.assertNotIn("disposable-token",str(env))
 
+    def test_restore_tree_selection(self):
+        import re, subprocess
+        node=shutil.which("node")
+        if not node: self.skipTest("Node.js not installed")
+        qml=(Path(__file__).resolve().parents[1]/"backup-kcm/ui/main.qml").read_text()
+        methods=[]
+        for name in ("ancestor","ruleFor","stateFor","setSelection","visibleRows","syncRows","selectedFrontier"):
+            match=re.search(r"^    function "+name+r"\(.*?^    }",qml,re.M|re.S)
+            self.assertIsNotNone(match,name)
+            methods.append(match.group(0))
+        script="""
+const assert=require("node:assert/strict")
+const Qt={Unchecked:0,PartiallyChecked:1,Checked:2}
+const backupRoot="/home/user", reinstall={checked:false}
+let selectionRules={[backupRoot]:true}, showHidden=false
+let treeChildren={
+ [backupRoot]:[{path:backupRoot+"/Documents",name:"Documents",directory:true},{path:backupRoot+"/Pictures",name:"Pictures",directory:true},{path:backupRoot+"/.config",name:".config",directory:true}],
+ [backupRoot+"/Documents"]:[{path:backupRoot+"/Documents/a",name:"a",directory:false},{path:backupRoot+"/Documents/b",name:"b",directory:false}],
+}
+let expandedPaths={[backupRoot+"/Documents"]:true}
+let displayedRows=[]
+const entries=[], mutations=[]
+const fileRows={get count(){return entries.length},get(i){return entries[i]},
+ insert(i,v){entries.splice(i,0,v); mutations.push(["insert",i,v.entryName])},
+ remove(i,n){entries.splice(i,n); mutations.push(["remove",i,n])}}
+"""+"\n".join(methods)+"""
+assert.equal(stateFor(backupRoot),Qt.Checked)
+assert.equal(visibleRows(backupRoot,0).length,4)
+expandedPaths={}
+displayedRows=visibleRows(backupRoot,0); syncRows()
+assert.deepEqual(entries.map(row=>row.entryName),["Documents","Pictures"])
+mutations.length=0
+expandedPaths={[backupRoot+"/Documents"]:true}
+displayedRows=visibleRows(backupRoot,0); syncRows()
+assert.deepEqual(entries.map(row=>row.entryName),["Documents","a","b","Pictures"])
+assert.deepEqual(mutations,[["insert",1,"a"],["insert",2,"b"]])
+mutations.length=0
+expandedPaths={}
+displayedRows=visibleRows(backupRoot,0); syncRows()
+assert.deepEqual(entries.map(row=>row.entryName),["Documents","Pictures"])
+assert.deepEqual(mutations,[["remove",1,2]])
+expandedPaths={[backupRoot+"/Documents"]:true}
+setSelection(backupRoot+"/Documents/a",false)
+assert.equal(stateFor(backupRoot),Qt.PartiallyChecked)
+assert.equal(stateFor(backupRoot+"/Documents"),Qt.PartiallyChecked)
+assert.deepEqual(selectedFrontier(backupRoot),[backupRoot+"/Documents/b",backupRoot+"/Pictures",backupRoot+"/.config"])
+setSelection(backupRoot,false)
+assert.equal(stateFor(backupRoot),Qt.Unchecked)
+assert.deepEqual(selectedFrontier(backupRoot),[])
+setSelection(backupRoot+"/Documents",true)
+assert.equal(stateFor(backupRoot),Qt.PartiallyChecked)
+assert.deepEqual(selectedFrontier(backupRoot),[backupRoot+"/Documents"])
+setSelection(backupRoot,true)
+assert.equal(stateFor(backupRoot),Qt.Checked)
+assert.deepEqual(selectedFrontier(backupRoot),[backupRoot])
+setSelection(backupRoot+"/Documents",false)
+setSelection(backupRoot+"/Documents/a",true)
+assert.deepEqual(selectedFrontier(backupRoot),[backupRoot+"/Documents/a",backupRoot+"/Pictures",backupRoot+"/.config"])
+"""
+        subprocess.run([node,"-e",script],check=True)
+
+    def test_selected_restore_arguments(self):
+        fake_id="a"*64
+        with patch.object(b,"require_config",return_value={}),patch.object(b,"restic") as restic:
+            result=b.restore({"id":fake_id,"paths":["/home/user/Documents/a [*?].txt","/home/user/Pictures","/home/user/Pictures"]})
+            args=restic.call_args.args[1:]
+            self.assertIn("--verify",args)
+            self.assertIn("--overwrite",args)
+            self.assertIn("never",args)
+            self.assertIn("--include="+b.pattern("/home/user/Documents/a [*?].txt"),args)
+            self.assertEqual(args.count("--include=/home/user/Pictures"),1)
+            self.assertTrue(Path(result["target"]).is_dir())
+            for data in ({"paths":[]},{"paths":["/"]},{"paths":["/home/../etc"]},{"paths":["/home/user"],"path":"/"},{"paths":["/home/user"],"installApps":True},{"paths":"bad"}):
+                with self.assertRaisesRegex(b.Error,"invalid"):
+                    b.restore(dict(data,id=fake_id))
+
     def test_real_roundtrip(self):
         restic=os.environ.get("TEST_RESTIC") or shutil.which(b.RESTIC)
         if not restic: self.skipTest("restic not installed")
         with patch.object(b,"RESTIC",restic),patch.object(b,"set_schedule"):
-            data={"kind":"local","mode":"new","local":str(self.repo),"password":"disposable-test-only"}
+            data={"kind":"local","mode":"new","local":str(self.repo),"password":"disposable-test-only","excludeDownloads":True}
             b.configure(data)
+            downloaded=self.home/"Downloads/large.iso"
+            downloaded.parent.mkdir()
+            downloaded.write_text("excluded download")
+            binary=self.home/".local/share/flatpak/app/org.example.App/binary"
+            binary.parent.mkdir(parents=True)
+            binary.write_text("excluded program")
+            appdata=self.home/".var/app/org.example.App/data/settings"
+            appdata.parent.mkdir(parents=True)
+            appdata.write_text("personal app data")
+            sample={"ref":"app/org.example.App/"+__import__("platform").machine()+"/stable","remote":"flathub","url":"https://dl.flathub.org/repo"}
+            manifest=patch.object(b,"flatpak_inventory",return_value=[sample])
+            manifest.start(); self.addCleanup(manifest.stop)
+            dl=patch.object(b,"download_folder",return_value=downloaded.parent)
+            dl.start(); self.addCleanup(dl.stop)
             f=self.home/"Documents/example [*?].txt"
             f.parent.mkdir()
             f.write_text("first version")
@@ -81,10 +171,24 @@ class Backend(unittest.TestCase):
             restored=Path(result["target"])/str(f).lstrip("/")
             self.assertEqual(restored.read_text(),"first version")
             self.assertEqual(f.read_text(),"second version")
+            selected=Path(b.restore({"id":original,"paths":[str(f),str(appdata)]})["target"])
+            self.assertEqual((selected/str(f).lstrip("/")).read_text(),"first version")
+            self.assertEqual((selected/str(appdata).lstrip("/")).read_text(),"personal app data")
+            self.assertFalse((selected/str(downloaded).lstrip("/")).exists())
             whole=Path(b.restore({"id":original,"path":"/"})["target"])
             self.assertEqual((whole/str(f).lstrip("/")).read_text(),"first version")
             self.assertFalse((whole/str(b.ROOT).lstrip("/")).exists())
             self.assertFalse((whole/str(self.home/".cache").lstrip("/")).exists())
+            self.assertFalse((whole/str(downloaded).lstrip("/")).exists())
+            self.assertFalse((whole/str(binary).lstrip("/")).exists())
+            self.assertEqual((whole/str(appdata).lstrip("/")).read_text(),"personal app data")
+            self.assertEqual(b.snapshot_apps(b.require_config(),original),[sample])
+            with patch.object(b,"reinstall_apps",return_value={"appsInstalled":1}) as reinstall:
+                out=b.restore({"id":original,"path":"/","installApps":True})
+                self.assertEqual(out["appsInstalled"],1)
+                reinstall.assert_called_once_with([sample])
+            with self.assertRaisesRegex(b.Error,"invalid"):
+                b.restore({"id":original,"path":str(f),"installApps":True})
             self.assertNotEqual(whole,Path(result["target"]))
             b.configure(dict(data,mode="existing"))
             self.assertEqual(len(b.snapshots()["snapshots"]),2)
@@ -128,7 +232,7 @@ class Backend(unittest.TestCase):
                 raise
             except OSError: time.sleep(.1)
         else: self.fail("Disposable TLS WebDAV server did not start")
-        with patch.object(b,"RESTIC",restic),patch.dict(os.environ,{"SSL_CERT_FILE":str(cert),"NO_PROXY":"127.0.0.1,localhost","no_proxy":"127.0.0.1,localhost","PATH":str(Path(b.RCLONE).parent)+":"+os.environ["PATH"]}):
+        with patch.object(b,"RESTIC",restic),patch.object(b,"unmetered",return_value=True),patch.dict(os.environ,{"SSL_CERT_FILE":str(cert),"CURL_CA_BUNDLE":str(cert),"NO_PROXY":"127.0.0.1,localhost","no_proxy":"127.0.0.1,localhost","PATH":str(Path(b.RCLONE).parent)+":"+os.environ["PATH"]}):
             data={"kind":"nextcloud","server":url,"username":"test","token":"disposable-webdav-token",
                   "folder":"TuxOS-Backup","password":"disposable-test-only","mode":"new"}
             try:
@@ -144,6 +248,61 @@ class Backend(unittest.TestCase):
             snapshot=b.snapshots()["snapshots"][0]["id"]
             restored=Path(b.restore({"id":snapshot,"path":str(file)})["target"])/str(file).lstrip("/")
             self.assertEqual(restored.read_text(),"encrypted remote backup")
+
+    def test_unmetered_pending_and_app_sources(self):
+        b.write("config.json",{"kind":"nextcloud","unmeteredOnly":True})
+        with patch.object(b,"unmetered",return_value=False),patch.object(b,"restic") as restic:
+            with self.assertRaisesRegex(b.Error,"metered"): b.save_backup(defer=True)
+            restic.assert_not_called()
+            self.assertEqual(b.read("pending.json")["waiting"],"metered")
+        import platform
+        good={"ref":"app/org.example.App/"+platform.machine()+"/stable","remote":"flathub","url":"https://flathub.org/repo"}
+        changed={"ref":"app/org.example.Other/"+platform.machine()+"/stable","remote":"flathub","url":"https://other.example.org"}
+        with patch.object(b,"flatpak_remotes",return_value={"flathub":good["url"]}),patch.object(b,"flatpak_inventory",return_value=[]),patch.object(b,"check_https"),patch.object(b,"execute") as run:
+            result=b.reinstall_apps([good,changed])
+            self.assertEqual(result["appsInstalled"],1)
+            self.assertEqual(result["appsMissing"],[changed["ref"]])
+            run.assert_called_once_with([b.FLATPAK,"install","--user","--noninteractive","--assumeyes","--","flathub",good["ref"]],timeout=1800)
+        with patch.object(b,"execute",return_value="u 3"):
+            self.assertFalse(b.unmetered())
+        with patch.object(b,"execute",return_value="u 4"):
+            self.assertTrue(b.unmetered())
+
+    def test_retention_rejects_invalid_and_phone_local(self):
+        for bad in (-1, 1, 3, True, "7", 365):
+            with self.assertRaisesRegex(b.Error,"invalid"):
+                b.options({"retentionDays":bad})
+        self.assertEqual(b.options({})["retentionDays"],0)
+        self.assertEqual(b.options({"excludeDownloads":True},{"retentionDays":14})["retentionDays"],14)
+        with patch.object(b,"PHONE",True):
+            with self.assertRaisesRegex(b.Error,"invalid"):
+                b.configure_data({"kind":"local","local":str(self.repo),"password":"disposable-test-only"})
+
+    def test_retention_only_current_device(self):
+        restic=os.environ.get("TEST_RESTIC") or shutil.which(b.RESTIC)
+        if not restic: self.skipTest("restic not installed")
+        import datetime as dt
+        with patch.object(b,"RESTIC",restic):
+            b.configure({"kind":"local","mode":"new","local":str(self.repo),"password":"disposable-test-only"})
+            config=b.require_config()
+            old=(dt.datetime.now()-dt.timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
+            f=self.home/"sample.txt"
+            f.write_text("old version")
+            b.restic(config,"backup","--quiet","--time",old,"--tag",b.TAG,str(self.home))
+            matching=b.snapshots()["snapshots"][0]["id"]
+            b.restic(config,"backup","--quiet","--time",old,"--tag",b.TAG,"--host","other-device",str(self.home))
+            b.restic(config,"backup","--quiet","--time",old,"--tag","unrelated",str(self.home))
+            before={x["id"] for x in b.snapshots()["snapshots"]}
+            self.assertEqual(len(before),3)
+            b.set_options({"retentionDays":7})
+            self.assertEqual(len(b.snapshots()["snapshots"]),3)  # changing settings does not delete
+            f.write_text("new version")
+            b.save_backup()
+            after={x["id"] for x in b.snapshots()["snapshots"]}
+            self.assertEqual(len(after),3)
+            self.assertNotIn(matching,after)
+            self.assertTrue(before-{matching} <= after)
+            self.assertEqual(b.read("status.json")["lastError"],"")
 
 if __name__ == "__main__":
     unittest.main()

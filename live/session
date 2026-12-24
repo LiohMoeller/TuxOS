@@ -49,7 +49,9 @@ Autolock=false
 LockOnResume=false
 LockOnStart=false
 LOCKER
-printf '\n[Autologin]\nUser=live\nSession=plasma.desktop\n' >>/etc/plasmalogin.conf
+# Never restore a second copy of the welcome window or other live apps.
+printf "[General]\nloginMode=emptySession\n" >/var/lib/tuxos-live/.config/ksmserverrc
+printf '\n[Autologin]\nUser=live\nSession=plasma.desktop\nRelogin=true\n' >>/etc/plasmalogin.conf
 test ! -f /opt/installer/backend || chmod 755 /opt/installer/backend
 if test -f /opt/installer/install.desktop; then
     install -m755 /opt/installer/install.desktop /var/lib/tuxos-live/Desktop/
@@ -70,9 +72,9 @@ fi
 # The original Kirigami welcome page opens in the live session only.
 # Keep the desktop shortcut for users who close it to explore Plasma.
 if test -e /opt/installer/guest.py && test -e /opt/installer/ci; then
-    sed "s/main.py$/main.py --exercise/" /opt/installer/install.desktop >/etc/xdg/autostart/tuxos-welcome.desktop
+    sed "s/main.py$/main.py --exercise --autostart/" /opt/installer/install.desktop >/etc/xdg/autostart/tuxos-welcome.desktop
 else
-    install -Dm644 /opt/installer/install.desktop /etc/xdg/autostart/tuxos-welcome.desktop
+    sed "s/main.py$/main.py --autostart/" /opt/installer/install.desktop >/etc/xdg/autostart/tuxos-welcome.desktop
 fi
 chown -R live:live /var/lib/tuxos-live
 LIVE

@@ -40,6 +40,8 @@ jobs:
   desktop:
     outputs:
       fingerprint: ${{ steps.cert.outputs.fp }}
+      qa_manifest_digest: ${{ steps.qa.outputs.manifest_digest }}
+      reject_digest: ${{ steps.qa.outputs.reject_digest }}
     needs: bridge
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -90,55 +92,181 @@ jobs:
         with:
           path: cache/base.tar
           key: ${{ steps.base.outputs.cache-primary-key }}
+      - id: qa
+        name: Record exact VM qualification inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cut -d' ' -f1 dist/commit.txt)" = "$GITHUB_SHA"
+          (cd dist && sha256sum --strict -c SHA256SUMS)
+          mapfile -t images < <(find work/qa -maxdepth 1 -type f -name '*.iso')
+          test "${#images[@]}" -eq 1
+          sha256sum "${images[0]}" work/test-update.raw > qa-manifest.sha256
+          echo "manifest_digest=$(sha256sum qa-manifest.sha256 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "reject_digest=$(sha256sum work/qa/untrusted.img | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: qualification-inputs
+          path: |
+            work/qa/*.iso
+            work/test-update.raw
+            qa-manifest.sha256
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: unsigned-efi-control
+          path: work/qa/untrusted.img
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - id: cert
+        run: echo "fp=$(openssl x509 -in dist/test.pem -noout -fingerprint -sha256 | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: unqualified-ci-media
+          path: dist/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-ota-test-set
+          path: |
+            work/ota/
+            work/update-key.gpg
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+
+  qualify:
+    name: VM qualification (${{ matrix.case }})
+    needs: desktop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        case: [public-media, welcome, secure-installed, usb, virtio, sata, nvme, secure-external, secure-after-install]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        if: matrix.case == 'public-media'
+        with:
+          name: unqualified-ci-media
+          path: dist
+      - uses: actions/download-artifact@v5
+        if: matrix.case == 'public-media'
+        with:
+          name: unsigned-efi-control
+          path: work/qa
+      - name: Verify the exact built public media and rejection fixture
+        if: matrix.case == 'public-media'
+        env:
+          REJECT_DIGEST: ${{ needs.desktop.outputs.reject_digest }}
+        run: |
+          set -euo pipefail
+          test "$(cut -d' ' -f1 dist/commit.txt)" = "$GITHUB_SHA"
+          (cd dist && sha256sum --strict -c SHA256SUMS)
+          [[ "$REJECT_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  work/qa/untrusted.img\n' "$REJECT_DIGEST" | sha256sum --strict -c -
+      - uses: actions/download-artifact@v5
+        if: matrix.case != 'public-media'
+        with:
+          name: qualification-inputs
+          path: .
+      - name: Verify the exact built installation and signed update fixtures
+        if: matrix.case != 'public-media'
+        env:
+          MANIFEST_DIGEST: ${{ needs.desktop.outputs.qa_manifest_digest }}
+        run: |
+          set -euo pipefail
+          [[ "$MANIFEST_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  qa-manifest.sha256\n' "$MANIFEST_DIGEST" | sha256sum --strict -c -
+          sha256sum --strict -c qa-manifest.sha256
       - name: Boot under OVMF
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf fdisk e2fsprogs tesseract-ocr python3-pil
           sudo chgrp "$(id -gn)" /dev/kvm
-      - name: Start public ISO from optical media and USB
-        run: |
-          TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/clean-public-media python3 tests/boot.py
-          TUXOS_SMOKE_CLEAN=1 TUXOS_SMOKE_USB=1 TUXOS_EVIDENCE=evidence/clean-usb-media python3 tests/boot.py
-      - name: Require explicit rejection of unsigned EFI boot manager
-        run: |
-          TUXOS_SECURE_BOOT=1 TUXOS_SECURE_REJECT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/secure-untrusted python3 tests/boot.py
-      - name: Start public ISO with Secure Boot from optical media and USB
-        run: |
-          TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/secure-optical python3 tests/boot.py
-          TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_SMOKE_USB=1 TUXOS_EVIDENCE=evidence/secure-usb python3 tests/boot.py
-      - name: Install with Secure Boot and verify signed OTA and both rollback paths
-        run: |
-          TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
-      - name: Save KCM review screenshots
-        if: always() && hashFiles('evidence/secure-installed/users-kcm*.ppm') != ''
+      - name: Verify Live welcome language transition and Try
+        if: matrix.case == 'welcome'
+        run: TUXOS_WELCOME_ONLY=1 TUXOS_EVIDENCE=evidence/welcome-transition python3 tests/boot.py
+      - name: Save original welcome screenshots
+        if: always() && matrix.case == 'welcome' && hashFiles('evidence/welcome-transition/*.ppm') != ''
         run: |
           /usr/bin/python3 - <<'PYTHON'
           from PIL import Image
           from pathlib import Path
-          for frame in Path("evidence/secure-installed").glob("users-kcm*.ppm"):
+          for frame in Path("evidence/welcome-transition").glob("*.ppm"):
               with Image.open(frame) as picture:
                   picture.save(frame.with_suffix(".png"))
           PYTHON
       - uses: actions/upload-artifact@v6
-        if: always() && hashFiles('evidence/secure-installed/users-kcm*.png') != ''
+        if: always() && matrix.case == 'welcome' && hashFiles('evidence/welcome-transition/*.png') != ''
+        with:
+          name: welcome-review-screenshots
+          path: evidence/welcome-transition/*.png
+          retention-days: 7
+          if-no-files-found: error
+      - name: Start public ISO from optical media and USB
+        if: matrix.case == 'public-media'
+        run: |
+          TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/clean-public-media python3 tests/boot.py
+          TUXOS_SMOKE_CLEAN=1 TUXOS_SMOKE_USB=1 TUXOS_EVIDENCE=evidence/clean-usb-media python3 tests/boot.py
+      - name: Require explicit rejection of unsigned EFI boot manager
+        if: matrix.case == 'public-media'
+        run: |
+          TUXOS_SECURE_BOOT=1 TUXOS_SECURE_REJECT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/secure-untrusted python3 tests/boot.py
+      - name: Start public ISO with Secure Boot from optical media and USB
+        if: matrix.case == 'public-media'
+        run: |
+          TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_EVIDENCE=evidence/secure-optical python3 tests/boot.py
+          TUXOS_SECURE_BOOT=1 TUXOS_SMOKE_CLEAN=1 TUXOS_SMOKE_USB=1 TUXOS_EVIDENCE=evidence/secure-usb python3 tests/boot.py
+      - name: Install with Secure Boot and verify signed OTA and both rollback paths
+        if: matrix.case == 'secure-installed'
+        run: |
+          TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
+      - name: Save KCM review screenshots
+        if: always() && matrix.case == 'secure-installed' && hashFiles('evidence/secure-installed/users-kcm*.ppm') != ''
+        run: |
+          /usr/bin/python3 - <<'PYTHON'
+          from PIL import Image
+          from pathlib import Path
+          for frame in list(Path("evidence/secure-installed").glob("users-kcm*.ppm")) + list(Path("evidence/secure-installed").glob("backup-*.ppm")):
+              with Image.open(frame) as picture:
+                  picture.save(frame.with_suffix(".png"))
+          PYTHON
+      - uses: actions/upload-artifact@v6
+        if: always() && matrix.case == 'secure-installed' && hashFiles('evidence/secure-installed/users-kcm*.png') != ''
         with:
           name: kcm-review-screenshots
-          path: evidence/secure-installed/users-kcm*.png
+          path: |
+            evidence/secure-installed/users-kcm*.png
+            evidence/secure-installed/backup-*.png
           if-no-files-found: error
           retention-days: 7
-      - name: Verify updates on USB, VirtIO, SATA and NVMe without Secure Boot
+      - name: Verify signed updates on the selected drive controller without Secure Boot
+        if: contains(fromJSON('["usb","virtio","sata","nvme"]'), matrix.case)
+        env:
+          DISK: ${{ matrix.case }}
         run: |
-          for disk in usb virtio sata nvme; do
-            echo "Testing installer with $disk target controller"
-            TUXOS_QEMU_DISK="$disk" TUXOS_EVIDENCE="evidence/$disk" python3 tests/boot.py || {
-              for f in evidence/"$disk"/*.txt; do test ! -f "$f" || tail -50 "$f"; done
-              for f in evidence/"$disk"/*.ppm; do test ! -f "$f" || tesseract "$f" stdout || true; done
-              exit 1
-            }
-          done
+          set -euo pipefail
+          echo "Testing installer with $DISK target controller"
+          TUXOS_QEMU_DISK="$DISK" TUXOS_EVIDENCE="evidence/$DISK" python3 tests/boot.py || {
+            for f in evidence/"$DISK"/*.txt; do test ! -f "$f" || tail -50 "$f"; done
+            for f in evidence/"$DISK"/*.ppm; do test ! -f "$f" || tesseract "$f" stdout || true; done
+            exit 1
+          }
       - name: Verify portable EFI migration and rollback with Secure Boot
+        if: matrix.case == 'secure-external'
         run: TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=usb TUXOS_EVIDENCE=evidence/secure-external python3 tests/boot.py
       - name: Enable Secure Boot after installation on SATA and exercise rollback
+        if: matrix.case == 'secure-after-install'
         run: |
           TUXOS_SECURE_AFTER_INSTALL=1 TUXOS_QEMU_DISK=sata TUXOS_EVIDENCE=evidence/secure-after-install python3 tests/boot.py
       - name: Save original QEMU frames as PNG
@@ -154,29 +282,30 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
+          name: vm-evidence-${{ matrix.case }}
+          path: evidence/
+          if-no-files-found: ignore
+          retention-days: 2
+
+  evidence:
+    needs: [desktop, qualify]
+    if: always() && needs.desktop.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: vm-evidence-*
+          merge-multiple: true
+          path: evidence
+      - uses: actions/upload-artifact@v6
+        with:
           name: vm-evidence
           path: evidence/
           if-no-files-found: ignore
           retention-days: 7
-      - id: cert
-        run: echo "fp=$(openssl x509 -in dist/test.pem -noout -fingerprint -sha256 | cut -d= -f2)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: unqualified-ci-media
-          path: dist/
-          retention-days: 2
-          compression-level: 0
-      - uses: actions/upload-artifact@v6
-        with:
-          name: signed-ota-test-set
-          path: |
-            work/ota/
-            work/update-key.gpg
-          retention-days: 2
-          compression-level: 0
 
   publish-alpha:
-    needs: desktop
+    needs: [desktop, qualify]
     if: (inputs.publish_alpha == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[tuxos-alpha-release]'))) && github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -204,7 +333,7 @@ jobs:
         run: bash ota/publish-alpha.sh release-input/media release-input/ota
 
   publish-iso:
-    needs: desktop
+    needs: [desktop, qualify]
     if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && inputs.persistent_signing != true && inputs.publish_alpha != true && !contains(github.event.head_commit.message, '[tuxos-alpha-release]')
     runs-on: ubuntu-24.04
     permissions:
@@ -224,7 +353,7 @@ jobs:
         run: bash tools/publish-iso
 
   publish-ota:
-    needs: [desktop, publish-iso]
+    needs: [desktop, qualify, publish-iso]
     if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, '[tuxos-ota-release]')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
