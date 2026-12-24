@@ -218,7 +218,7 @@ KCM.SimpleKCM {
             type: Kirigami.MessageType.Error
             text: root.error
         }
-        QQC.BusyIndicator { running: kcm.interactiveBusy || backupStatus.running; visible: running; Layout.alignment: Qt.AlignHCenter }
+        QQC.BusyIndicator { running: !choosingBackup && (kcm.interactiveBusy || backupStatus.running); visible: running; Layout.alignment: Qt.AlignHCenter }
         QQC.Label { visible: backupStatus.running; text: root.tr("Backup is running…"); Layout.alignment: Qt.AlignHCenter }
         ColumnLayout {
             visible: !backupStatus.configured && !choosingBackup
@@ -377,6 +377,13 @@ KCM.SimpleKCM {
             RowLayout {
                 Layout.fillWidth: true
                 Kirigami.Heading { text: root.tr("Restore files"); level: 3; Layout.fillWidth: true }
+                QQC.BusyIndicator {
+                    running: choosingBackup && kcm.interactiveBusy
+                    visible: choosingBackup
+                    opacity: running ? 1 : 0
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 2
+                    Layout.preferredHeight: Kirigami.Units.gridUnit * 2
+                }
                 QQC.Button {
                     text: root.tr("Help")
                     icon.name: "help-contextual"

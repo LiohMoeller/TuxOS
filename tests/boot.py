@@ -147,7 +147,7 @@ with tempfile.TemporaryDirectory() as tmp:
         def press(key):
             qmp("send-key",keys=[{"type":"qcode","data":key}],**{"hold-time":60})
             time.sleep(.14)
-        def click_label(frame, label, timeout=30, case_sensitive=False):
+        def click_label(frame, label, timeout=30, case_sensitive=False, require_enabled=False):
             import csv, io
             from PIL import Image, ImageOps
             wanted = label.split() if case_sensitive else label.lower().split()
@@ -184,8 +184,18 @@ with tempfile.TemporaryDirectory() as tmp:
                         boxes=matches[0]
                         break
                 if boxes:
-                    x=(min(int(w["left"]) for w in boxes)+max(int(w["left"])+int(w["width"]) for w in boxes))/(2*scale)
-                    y=(min(int(w["top"]) for w in boxes)+max(int(w["top"])+int(w["height"]) for w in boxes))/(2*scale)
+                    left = min(int(w["left"]) for w in boxes)/scale
+                    right = max(int(w["left"])+int(w["width"]) for w in boxes)/scale
+                    top = min(int(w["top"]) for w in boxes)/scale
+                    bottom = max(int(w["top"])+int(w["height"]) for w in boxes)/scale
+                    # The default dark theme dims disabled folder text while
+                    # snapshot metadata is loading. Native OCR can still read
+                    # it, but do not click until the actual text is enabled.
+                    if require_enabled and original.crop((int(left),int(top),int(right+1),int(bottom+1))).getextrema()[1] < 150:
+                        time.sleep(.5)
+                        continue
+                    x=(left+right)/2
+                    y=(top+bottom)/2
                     qmp("input-send-event",events=[
                         {"type":"abs","data":{"axis":"x","value":int(x*32767/width)}},
                         {"type":"abs","data":{"axis":"y","value":int(y*32767/height)}}])
@@ -415,13 +425,18 @@ with tempfile.TemporaryDirectory() as tmp:
                     click_label(out/"backup-kcm.ppm","Restore files")
                     # The selected backup opens directly to its personal files.
                     time.sleep(3)
-                    click_label(out/"backup-kcm-restore.ppm","Documents")
-                    time.sleep(3)
-                    qmp("screendump",filename=str((out/"backup-kcm-browse.ppm").absolute()))
-                    # Verify real files from the snapshot appear in the live module.
-                    text=subprocess.check_output(["tesseract",str(out/"backup-kcm-browse.ppm"),"stdout","--psm","11"],
-                                                 text=True,stderr=subprocess.DEVNULL).lower()
-                    if not all(word in text for word in ("documents","welcome.txt","restore")):
+                    click_label(out/"backup-kcm-restore.ppm","Documents",timeout=60,require_enabled=True)
+                    # Verify real child AND parent are simultaneously visible.
+                    # Allow the real Restic listing to complete; do not tap again,
+                    # since that might collapse a successfully expanded folder.
+                    for _ in range(45):
+                        qmp("screendump",filename=str((out/"backup-kcm-browse.ppm").absolute()))
+                        text=subprocess.check_output(["tesseract",str(out/"backup-kcm-browse.ppm"),"stdout","--psm","11"],
+                                                     text=True,stderr=subprocess.DEVNULL).lower()
+                        if all(word in text for word in ("documents","welcome.txt","restore")):
+                            break
+                        time.sleep(1)
+                    else:
                         raise RuntimeError("Actual backup snapshot browser did not render")
                     qmp("send-key",keys=[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f4"}],**{"hold-time":60})
                     wait_for("BACKUP_REVIEWED",30)
