@@ -1,0 +1,14 @@
+#!/bin/sh
+# For the disposable Debian Sid build/test container only. During an archive
+# transition the newest candidate can conflict with another, still-current
+# package. Ask APT's resolver to find a coherent set from the same signed
+# archive, without changing sources, pinning package versions or removing
+# installed packages. Never use this helper inside the target TuxOS image.
+set -eu
+if apt-get --simulate --no-remove --no-install-recommends install "$@" >/dev/null; then
+    apt-get install -y --no-remove --no-install-recommends "$@"
+else
+    echo "Debian Sid candidates conflict; checking other compatible archive versions." >&2
+    apt-get --simulate --no-remove --no-install-recommends -o APT::Solver::Strict-Pinning=false install "$@"
+    apt-get install -y --no-remove --no-install-recommends -o APT::Solver::Strict-Pinning=false "$@"
+fi
