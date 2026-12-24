@@ -19,7 +19,7 @@ class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
-def check_viewer(page, d, selector, open_method, close_method):
+def check_viewer(page, d, selector, open_method, close_method, capture=None):
     opener = page.locator(selector).first
     url = page.url
     expected_url = opener.evaluate("a => a.href")
@@ -36,6 +36,10 @@ def check_viewer(page, d, selector, open_method, close_method):
     image = viewer.locator("img")
     expect(viewer).to_be_visible()
     expect(viewer.locator("#image-viewer-title")).to_have_text(d["image_viewer_title"])
+    # The accessible name remains but no visible title/header consumes space.
+    assert viewer.get_attribute("aria-labelledby") == "image-viewer-title"
+    assert viewer.locator("#image-viewer-title").evaluate("el => el.getBoundingClientRect().width <= 1 && el.getBoundingClientRect().height <= 1")
+    assert viewer.locator("form").evaluate("el => getComputedStyle(el).position === 'absolute'")
     expect(close).to_be_focused()
     expect(image).to_have_attribute("alt", expected_alt)
     assert page.url == url and image.evaluate("img => img.src") == expected_url
@@ -48,15 +52,27 @@ def check_viewer(page, d, selector, open_method, close_method):
     }"""), (selector, page.viewport_size)
     assert close.evaluate("""el => {
         const b = el.getBoundingClientRect();
-        return b.width >= 44 && b.height >= 44 && b.bottom <= innerHeight;
-    }""")
+        const img = el.closest("dialog").querySelector("img").getBoundingClientRect();
+        const dialog = el.closest("dialog").getBoundingClientRect();
+        return b.width === 48 && b.height === 48 && b.bottom <= innerHeight &&
+            b.left >= img.left && b.top >= img.top &&
+            b.right <= img.right && b.bottom <= img.bottom &&
+            Math.abs(img.right - b.right - 6) < 2 && Math.abs(b.top - img.top - 6) < 2 &&
+            Math.abs(dialog.height - img.height) < 2 && Math.abs(dialog.width - img.width) < 2;
+    }"""), (selector, page.viewport_size)
+    assert close.evaluate("el => getComputedStyle(el).fontSize === '30px'")
+    if capture and os.environ.get("TUXOS_SCREENSHOT_DIR"):
+        path = Path(os.environ["TUXOS_SCREENSHOT_DIR"]) / capture
+        path.parent.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(path))
     if close_method == "escape":
         page.keyboard.press("Escape")
     elif close_method == "backdrop":
         # The dialog is centered away from the viewport edges.
         page.mouse.click(1, 1)
     elif close_method == "touch":
-        close.tap()
+        # A real tap near the edge of the generous target, not just its center.
+        close.tap(position={"x": 6, "y": 24})
     else:
         close.click()
     expect(viewer).not_to_be_visible()
@@ -121,9 +137,14 @@ def main():
                     check_viewer(page, d, '#installation a[aria-controls="image-viewer"]', 'click', 'button')
                     check_viewer(page, d, '.programme-extra a', 'click', 'escape')
                     page.set_viewport_size({"width": 390, "height": 740})
-                    check_viewer(page, d, '#apps .programme>a', 'touch', 'touch')
+                    check_viewer(page, d, '#apps .programme:nth-child(2)>a', 'touch', 'touch',
+                                 capture="TuxOS-Lightbox-Touch.png" if locale == "de" else None)
                     page.set_viewport_size({"width": 320, "height": 480})
                     check_viewer(page, d, '.programme-extra a', 'touch', 'touch')
+                    # Height-constrained landscape: close must still overlap the image's corner.
+                    page.set_viewport_size({"width": 740, "height": 390})
+                    check_viewer(page, d, '#apps .programme:nth-child(2)>a', 'touch', 'touch',
+                                 capture="TuxOS-Lightbox-Landscape.png" if locale == "de" else None)
                     assert page.locator(".technical").count() == 1
                     assert not page.locator(".technical").evaluate("el => el.open")
                     page.locator(".technical summary").click()
