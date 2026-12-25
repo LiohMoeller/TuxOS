@@ -421,7 +421,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     ["tesseract", str(screen), "stdout", "--psm", "11"],
                     text=True, stderr=subprocess.DEVNULL).lower()
                 if all(word in rendered for word in
-                       ("astrunaut", "restart", "shut down", "desktop session")):
+                       ("astronaut", "restart", "shut down", "desktop session")):
                     stable += 1
                     if stable == 2:
                         break
