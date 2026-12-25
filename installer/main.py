@@ -221,9 +221,10 @@ def launch():
         import guest
         guest.exercise(engine.rootObjects()[0],controller)
     if "--smoke" in sys.argv:
+        from PyQt6.QtCore import QEventLoop
         window=engine.rootObjects()[0]
         def check():
-            for width,height in [(640,450),(800,560),(1280,720),(1920,1080),(1920,1200)]:
+            for width,height in [(640,450),(800,560),(1280,720),(1280,800),(1920,1080),(1920,1200)]:
                 window.resize(width,height)
                 for language in range(8):
                     window.setProperty("lang",language)
@@ -275,6 +276,42 @@ def launch():
                             QMetaObject.invokeMethod(window,"back",Qt.ConnectionType.DirectConnection)
                             if window.property("pageNo") != 2:
                                 print("Installation returned to Welcome",file=sys.stderr); app.exit(6); return
+                        if page == 4:
+                            # Allow the translated reveal-button text and the
+                            # wrapped instructions to finish their layout pass.
+                            settled = QEventLoop()
+                            QTimer.singleShot(50, settled.quit)
+                            settled.exec()
+                            def item(name):
+                                return window.findChild(QQuickItem, name)
+                            form = item("accountForm")
+                            if (not form or not form.isVisible() or form.width() <= 0
+                                    or abs(form.width() - min(440, form.parentItem().width())) > 2
+                                    or abs(form.x()) > 2):
+                                print("Account form is not responsive", width, height, language, file=sys.stderr)
+                                app.exit(7)
+                                return
+                            for name in ("accountIntro", "full", "user", "host", "passwordInstructions",
+                                         "passwordRow", "passwordStrength", "repeatPasswordRow"):
+                                field = item(name)
+                                if (not field or not field.isVisible() or field.height() <= 0
+                                        or abs(field.x()) > 2 or abs(field.width() - form.width()) > 2):
+                                    print("Account control is misaligned", width, height, language, name, file=sys.stderr)
+                                    app.exit(7)
+                                    return
+                            for row_name, field_name, button_name in (("passwordRow", "pass", "showPass"),
+                                                                     ("repeatPasswordRow", "repeatPass", "showRepeat")):
+                                row, field, button = map(item, (row_name, field_name, button_name))
+                                if (not field or not button or not field.isVisible() or not button.isVisible()
+                                        or min(field.width(), button.width(), field.height(), button.height()) <= 0
+                                        or abs(field.x()) > 2 or field.x() + field.width() > button.x() + 2
+                                        or abs(button.x() + button.width() - row.width()) > 2):
+                                    print("Password field and reveal button are cramped or clipped",
+                                          width, height, language, field_name,
+                                          [(x.objectName(), x.x(), x.width(), x.height()) for x in (row, field, button) if x],
+                                          file=sys.stderr)
+                                    app.exit(7)
+                                    return
                         if window.property("heading")!=props["catalog"][language][86 if page==8 else 13 if page==2 else page]:
                             app.exit(2)
                             return
