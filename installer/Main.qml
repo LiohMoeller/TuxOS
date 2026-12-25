@@ -625,10 +625,16 @@ K.ApplicationWindow {
                 C.Button { text: words[15]; enabled: !unmounting; icon.name:"view-refresh"; onClicked: scan() }
             }
             ColumnLayout {
+                objectName: "accountForm"
                 visible: pageNo===4
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                // Keep the whole form readable on larger screens without
+                // sacrificing the available width on compact windows.
+                Layout.maximumWidth: 440
+                Layout.alignment: Qt.AlignLeft
                 spacing: K.Units.smallSpacing
-                Note { text: words[50] }
+                Note { objectName: "accountIntro"; text: words[50] }
                 Note { text: words[16]; font.bold: true }
                 Field { id:full; objectName:"full"; placeholderText:words[16] }
                 Hint { text: fieldHint(full, problems.name) }
@@ -638,8 +644,9 @@ K.ApplicationWindow {
                 Note { text: words[18]; font.bold:true }
                 LowerField { id:host; objectName:"host"; placeholderText:words[18]; text:"tuxos" }
                 Hint { text: fieldHint(host, problems.host) }
-                Note { text: words[21] }
+                Note { objectName: "passwordInstructions"; text: words[21] }
                 RowLayout {
+                    objectName: "passwordRow"
                     Layout.fillWidth: true
                     Field {
                         id: pass
@@ -652,6 +659,7 @@ K.ApplicationWindow {
                 }
                 C.ProgressBar {
                     id: quality
+                    objectName: "passwordStrength"
                     Layout.fillWidth: true
                     Accessible.name: words[82]
                     to: 100
@@ -662,6 +670,7 @@ K.ApplicationWindow {
                     text: problems.password ? fieldHint(pass, problems.password) : quality.value > 0 ? "" : words[75]
                 }
                 RowLayout {
+                    objectName: "repeatPasswordRow"
                     Layout.fillWidth: true
                     Field {
                         id: repeatPass
