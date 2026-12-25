@@ -301,6 +301,7 @@ K.ApplicationWindow {
         required property string symbol
         Layout.fillWidth: true
         Layout.fillHeight: true
+        Layout.minimumWidth: 0
         Layout.minimumHeight: 118
         Accessible.name: titleText
         Accessible.description: detail
@@ -309,7 +310,7 @@ K.ApplicationWindow {
             spacing: K.Units.smallSpacing
             K.Icon { source: actionCard.symbol; Layout.preferredWidth: 42; Layout.preferredHeight: 42; Layout.alignment: Qt.AlignHCenter }
             C.Label { objectName: actionCard.objectName + "Title"; text: actionCard.titleText; font.bold: true; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
-            C.Label { text: actionCard.detail; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.8 }
+            C.Label { objectName: actionCard.objectName + "Detail"; text: actionCard.detail; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.8 }
         }
     }
     component Choice: C.ComboBox {
@@ -547,8 +548,13 @@ K.ApplicationWindow {
                 Layout.fillWidth: true
                 spacing: K.Units.largeSpacing
                 GridLayout {
+                    objectName: "welcomeActions"
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     columns: width >= 540 ? 2 : 1
+                    // Keep both choices equally prominent regardless of translation.
+                    uniformCellWidths: true
+                    uniformCellHeights: true
                     columnSpacing: K.Units.largeSpacing
                     rowSpacing: K.Units.largeSpacing
                     WelcomeAction {
