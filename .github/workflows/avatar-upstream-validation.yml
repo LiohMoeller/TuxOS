@@ -26,6 +26,17 @@ jobs:
           run-id: 51981443898
           github-token: ${{ github.token }}
           path: fixture
+      - uses: actions/download-artifact@v5
+        with:
+          name: isolated-avatar-qa-serial
+          run-id: 51999490629
+          github-token: ${{ github.token }}
+          path: ocr-fixture
+      - name: Verify exact OCR on prior real VM capture before recompiling
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr python3-pil
+          python3 qa-avatar/greeter_ocr.py ocr-fixture/avatar-patched.ppm
       - name: Build real KDE and Qt D-Bus probe on Debian Sid
         run: |
           mkdir -p "$RUNNER_TEMP/avatar-probe"

@@ -80,17 +80,8 @@ guest_path.write_text(guest)
 
 host_path = Path("tests/boot.py")
 host = host_path.read_text()
-# Real #211 and avatar #4 screenshots show Cosmonaut on a gold wallpaper
-# blur; luminance OCR reads only "Cosmona". Blue-channel OCR at 2x reads
-# both exact labels. Keep original frames and require exact unique words.
-old = 'for scale,psm in ((2,"11"),(1,"11"),(2,"6")):\n                    prepared=ImageOps.autocontrast(original.resize('
-new = 'for channel,scale,psm in ((original,2,"11"),(blue,2,"11"),(original,1,"11"),(original,2,"6")):\n                    prepared=ImageOps.autocontrast(channel.resize('
-assert host.count(old) == 1
-host = host.replace(old,new)
-old = 'original=im.convert("L")\n                boxes=None'
-new = 'original=im.convert("L")\n                    blue=im.convert("RGB").getchannel("B")\n                boxes=None'
-assert host.count(old) == 1
-host = host.replace(old,new)
+import shutil
+shutil.copyfile("../qa-avatar/greeter_ocr.py", "tests/greeter_ocr.py")
 needle = '                        if "QA_KCM_RUNTIME" in output:\n                            break\n'
 assert host.count(needle) == 1
 host = host.replace(needle, """                        if "QA_AVATAR_VISUAL_READY" in output:
@@ -98,29 +89,37 @@ host = host.replace(needle, """                        if "QA_AVATAR_VISUAL_READ
                             assert "QA_AVATAR_PATCHED_GREETER_EXEC" in output
                             assert authorized, "No genuine KCM authentication observed"
                             screen = out / "avatar-patched.ppm"
-                            deadline = time.monotonic() + 40
+                            from greeter_ocr import locate
+                            deadline = time.monotonic() + 75
                             while time.monotonic() < deadline:
-                                qmp("screendump", filename=str(screen.absolute()))
-                                rendered = subprocess.check_output(
-                                    ["tesseract", str(screen), "stdout", "--psm", "11"],
-                                    text=True, stderr=subprocess.DEVNULL).lower()
-                                from PIL import ImageOps
-                                import io
-                                with Image.open(screen) as im:
-                                    blue = im.convert("RGB").getchannel("B")
-                                    blue = ImageOps.autocontrast(blue.resize(
-                                        (blue.width*2,blue.height*2),Image.Resampling.LANCZOS))
-                                    data=io.BytesIO()
-                                    blue.save(data,format="PNG")
-                                names=subprocess.check_output(
-                                    ["tesseract","stdin","stdout","--psm","11"],
-                                    input=data.getvalue(),stderr=subprocess.DEVNULL).decode().lower()
-                                if "password" in rendered and all(word in names.split() for word in ("astronaut", "cosmonaut")):
-                                    break
                                 press("shift")
-                                time.sleep(1)
+                                time.sleep(.5)
+                                qmp("screendump",filename=str(screen.absolute()))
+                                if all(locate(screen, name) for name in ("Astronaut", "Cosmonaut", "Password")):
+                                    break
                             else:
                                 raise RuntimeError("Patched actual greeter did not render both accounts")
+
+                            def select_label(frame, name):
+                                deadline=time.monotonic()+45
+                                while time.monotonic() < deadline:
+                                    press("shift")
+                                    time.sleep(.5)
+                                    qmp("screendump",filename=str(frame.absolute()))
+                                    point=locate(frame,name)
+                                    if point:
+                                        x,y=point
+                                        with Image.open(frame) as original:
+                                            width,height=original.size
+                                        qmp("input-send-event",events=[
+                                            {"type":"abs","data":{"axis":"x","value":int(x*32767/width)}},
+                                            {"type":"abs","data":{"axis":"y","value":int(y*32767/height)}}])
+                                        time.sleep(.25)
+                                        qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":True}}])
+                                        time.sleep(.14)
+                                        qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":False}}])
+                                        return point
+                                raise RuntimeError("Actual account label unavailable: "+name)
 
                             def green_fraction(name, frame):
                                 # Select the actual OCR-located user label.
@@ -129,9 +128,9 @@ host = host.replace(needle, """                        if "QA_AVATAR_VISUAL_READ
                                 # that label, verified with #209's native
                                 # two-account screenshot. No screenshot
                                 # modification or synthetic screen.
-                                click_label(frame, name, timeout=20, case_sensitive=True)
+                                select_label(frame, name)
                                 time.sleep(1)
-                                x, y = click_label(frame, name, timeout=20, case_sensitive=True)
+                                x, y = select_label(frame, name)
                                 time.sleep(1)
                                 qmp("screendump", filename=str(frame.absolute()))
                                 with Image.open(frame) as original:
