@@ -81,4 +81,29 @@ host=host.replace(needle,'''                        if "QA_GRAPHICAL_GUARD_COMPL
                                     print(line,flush=True)
                             sys.exit(0)
 '''+needle)
+# The genuine greeter keeps the rejected password selected rather than
+# restoring its placeholder. Clear only this observed retry field, before
+# the existing gate requires the visible empty Password control again.
+needle='                            wake_deadline = time.monotonic() + 45\\n'
+assert host.count(needle)==1
+host=host.replace(needle,'''                            if label=="NORMAL" and "QA_GRAPHICAL_WRONG_PASSWORD_DENIED" in output:
+                                retry=out/"switch-normal-retry-before-clear.ppm"
+                                end=time.monotonic()+30
+                                while time.monotonic()<end:
+                                    qmp("screendump",filename=str(retry.absolute()))
+                                    visible=subprocess.check_output(
+                                        ["tesseract",str(retry),"stdout","--psm","11"],
+                                        text=True,stderr=subprocess.DEVNULL).lower()
+                                    if all(word in visible for word in ("cosmonaut","restart","shut down")):
+                                        break
+                                    press("shift")
+                                    time.sleep(.5)
+                                else:
+                                    raise RuntimeError("Wrong-password retry did not render actual account")
+                                # Wrong password remains selected; explicitly
+                                # empty it without entering any credential.
+                                qmp("send-key",keys=[{"type":"qcode","data":"ctrl"},{"type":"qcode","data":"a"}],**{"hold-time":60})
+                                press("backspace")
+                                time.sleep(.5)
+'''+needle)
 hostpath.write_text(host)
