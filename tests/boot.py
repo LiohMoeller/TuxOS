@@ -365,6 +365,15 @@ with tempfile.TemporaryDirectory() as tmp:
                 shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", Path(tmp, "vars.fd"))
             command[command.index(usb_device + ",port=1")] = usb_device + ",port=2"
             command.extend(["-uuid", "59e6f015-0026-4ef9-96a6-088a8f2dc224"])
+        # Ordinary extra USB data is attached only after install, so the
+        # installer target count/selection remains unchanged.
+        data_usb=Path(tmp,"data-usb.raw")
+        data_usb.touch()
+        data_usb.open("rb+").truncate(64*1024**2)
+        subprocess.run(["mkfs.ext4","-q","-F","-L","TUXOSQADATA",str(data_usb)],check=True)
+        command.extend(["-device","qemu-xhci,id=qa-data-xhci",
+                        "-drive",f"file={data_usb},format=raw,if=none,id=qadata",
+                        "-device","usb-storage,drive=qadata,bus=qa-data-xhci.0,serial=TUXOSQADATA,removable=on"])
         command.extend(["-drive","file=work/test-update.raw,format=raw,if=none,readonly=on,id=update",
                         "-device","virtio-blk-pci,drive=update,serial=TUXOSUPDATE"])
         (out/"kernel.txt").rename(out/"live-kernel.txt")
@@ -441,6 +450,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 wait_for("BACKUP_OFFER",120)
                 click_label(out/"backup-first-login.ppm","Later",case_sensitive=True)
                 wait_for("BACKUP_LATER",45)
+            wait_for("DEVICE_PLACES_READY",90,attempt)
+            frame=out/f"dolphin-places-{attempt}.ppm"
+            # The actual Places label must be read from the native UI.
+            click_label(frame,"TUXOSQADATA",timeout=45,case_sensitive=True)
+            wait_for("DEVICE_USB_MOUNTED",45,attempt)
+            wait_for("DEVICE_PLACES_DONE",45,attempt)
+            if attempt == 1:
                 for app in ("tuxupdate", "plasma-discover"):
                     wait_for("APP_"+app,90)
                     qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
