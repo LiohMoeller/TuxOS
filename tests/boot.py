@@ -526,13 +526,14 @@ with tempfile.TemporaryDirectory() as tmp:
                     press("esc")
                     wait_for("KCM_CREDENTIAL_CHANNEL", 60)
                     with kcm_channel as channel:
-                        test_credentials = ["".join(secrets.choice(string.ascii_letters+string.digits)
+                        test_credentials = ["".join(secrets.choice(string.ascii_lowercase+string.digits)
                                                    for _ in range(32)) for _ in range(2)]
                         channel.sendall(("\n".join([password, *test_credentials])+"\n").encode())
                         wait_for("KCM_CREDENTIALS_RECEIVED", 15)
                     # Exercise the real polkit agent, never install a permissive
                     # test policy or run the KCM as root. Read only rendered text.
-                    deadline = time.monotonic()+700
+                    deadline = time.monotonic()+1100
+                    switch_logins = set()
                     prompt_seen = False
                     authorized = 0
                     while time.monotonic() < deadline:
@@ -541,6 +542,29 @@ with tempfile.TemporaryDirectory() as tmp:
                             raise RuntimeError("Installed KCM lifecycle failed")
                         if "QA_KCM_RUNTIME" in output:
                             break
+                        # The disposable guest drives the actual seat and lock
+                        # transitions. Select the rendered account before
+                        # sending its credential; never assume a selected user.
+                        switch_targets = (("NORMAL", "Cosmonaut", test_credentials[1]),
+                                          ("ADMIN", "Astronaut", password),
+                                          ("NORMAL_RETURN", "Cosmonaut", test_credentials[1]),
+                                          ("ADMIN_RETURN", "Astronaut", password))
+                        pending = next(((label, name, credential) for label, name, credential in switch_targets
+                                        if label not in switch_logins and
+                                        "QA_SWITCH_LOGIN_" + label + "\n" in output), None)
+                        if pending:
+                            label, name, credential = pending
+                            screen = out / ("switch-" + label.lower() + ".ppm")
+                            # A greeter seat can be registered before the QML
+                            # controls have rendered; click only a real label.
+                            click_label(screen, name, timeout=60, case_sensitive=True)
+                            click_label(screen, "Password", timeout=15, case_sensitive=True)
+                            for key in credential:
+                                press(key)
+                            press("ret")
+                            switch_logins.add(label)
+                            time.sleep(2)
+                            continue
                         frame = out/"kcm-polkit-current.ppm"
                         qmp("screendump", filename=str(frame.absolute()))
                         rendered = subprocess.check_output(["tesseract", str(frame), "stdout", "--psm", "11"],
@@ -577,7 +601,7 @@ with tempfile.TemporaryDirectory() as tmp:
                         raise TimeoutError("Installed KCM lifecycle or authorization did not complete")
                     if not authorized:
                         raise RuntimeError("No real polkit authorization prompt observed")
-                    for marker in ("KCM_LUKS_PASSWORD", "KCM_PAM_LOGIN", "KCM_AVATAR_SYNC", "KCM_POLKIT_DENIED"):
+                    for marker in ("KCM_LUKS_PASSWORD", "KCM_PAM_LOGIN", "KCM_AVATAR_SYNC", "KCM_POLKIT_DENIED", "SWITCH_NORMAL_TO_ADMIN", "SWITCH_ADMIN_TO_NORMAL", "SWITCH_SESSION_ISOLATION"):
                         wait_for(marker, 5)
                     print("QA_KCM_REAL_POLKIT_AUTHORIZATION", flush=True)
                     (out/"kcm-polkit-current.ppm").unlink(missing_ok=True)

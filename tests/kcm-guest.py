@@ -104,6 +104,161 @@ def pam_login(password):
         except (ChildProcessError, ProcessLookupError):
             pass
 
+
+def session_command(name, *args, check=True):
+    user_id = subprocess.check_output(["id", "-u", name], text=True).strip()
+    return subprocess.run(["runuser", "-u", name, "--", "env",
+                           f"XDG_RUNTIME_DIR=/run/user/{user_id}",
+                           f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{user_id}/bus",
+                           *args], check=check, timeout=30,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+def session_property(session, prop):
+    return subprocess.check_output(["loginctl", "show-session", session,
+                                    "-p", prop, "--value"], text=True).strip()
+
+def active_session():
+    return subprocess.check_output(["loginctl", "show-seat", "seat0",
+                                    "-p", "ActiveSession", "--value"], text=True).strip()
+
+def wait_until(predicate, description, timeout=90):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            value = predicate()
+            if value:
+                return value
+        except (FileNotFoundError, ProcessLookupError, subprocess.CalledProcessError):
+            pass
+        time.sleep(1)
+    raise RuntimeError("Fast-switch test timed out: " + description)
+
+def process_ids(name, process):
+    result = subprocess.run(["pgrep", "-u", name, "-x", process], text=True,
+                            capture_output=True)
+    return result.stdout.split() if result.returncode == 0 else []
+
+def graphical(name):
+    session = active_session()
+    if not session or session_property(session, "Name") != name:
+        return None
+    if session_property(session, "Type") != "wayland" or session_property(session, "Class") != "user":
+        return None
+    shell = process_ids(name, "plasmashell")
+    if not shell or not process_ids(name, "ksmserver"):
+        return None
+    if not os.path.ismount("/home/" + name):
+        return None
+    if session_property(session, "LockedHint") == "yes":
+        return None
+    return session, shell
+
+def inspect_desktop(name):
+    """Read only HOME/XDG paths, never dump a process's credential environment."""
+    expected = "/home/" + name
+    assert os.path.ismount(expected)
+    for app in ("plasmashell", "ksmserver", "kwin_wayland"):
+        ids = process_ids(name, app)
+        assert ids, "Missing desktop process " + name + " " + app
+        for pid in ids:
+            env = dict(x.split(b"=", 1) for x in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0") if b"=" in x)
+            home_dir = os.fsdecode(env.get(b"HOME", b""))
+            xdg = os.fsdecode(env.get(b"XDG_CONFIG_HOME", b""))
+            # An empty XDG_CONFIG_HOME means the standard HOME/.config default.
+            print("QA_SWITCH_ENV", name, app, "HOME=" + home_dir,
+                  "XDG_CONFIG_HOME=" + xdg, flush=True)
+            assert home_dir == expected, "Wrong HOME for " + app
+            assert not xdg or xdg == expected + "/.config", "Wrong XDG_CONFIG_HOME for " + app
+    manager = session_command(name, "systemctl", "--user", "show-environment")
+    env = dict(line.split("=", 1) for line in manager.stdout.splitlines() if "=" in line)
+    print("QA_SWITCH_MANAGER", name, "HOME=" + env.get("HOME", ""),
+          "XDG_CONFIG_HOME=" + env.get("XDG_CONFIG_HOME", ""), flush=True)
+    assert env.get("HOME") == expected
+    assert not env.get("XDG_CONFIG_HOME") or env["XDG_CONFIG_HOME"] == expected + "/.config"
+    # Do not overwrite the user's actual KConfig files. Test an ephemeral
+    # file in the user's real configuration directory via their user manager.
+    session_command(name, "systemd-run", "--user", "--wait", "--pipe", "--collect",
+                    "/bin/sh", "-ec",
+                    'test "$HOME" = "$1"; d="${XDG_CONFIG_HOME:-$HOME/.config}"; test -d "$d"; f=$(mktemp "$d/.qa-switch-XXXXXX"); rm "$f"',
+                    "qa", expected)
+    session_command(name, "/bin/sh", "-ec",
+                    'umask 077; echo "$1" > "$HOME/.qa-switch-private"', "qa", name)
+
+def check_other_home(name, other):
+    result = session_command(name, "test", "-r", f"/home/{other}/.qa-switch-private", check=False)
+    assert result.returncode == 1, "Other account's private marker is readable"
+
+def avatar_visibility(name, icon):
+    # The greeter uses KUser::faceIconPath (AccountsService icon directory,
+    # then ~/.face.icon). Compare that actual path and the portable homed
+    # blob, not merely root's ability to open the files.
+    paths = [Path(f"/var/cache/systemd/home/{name}/avatar"),
+             Path(f"/var/lib/AccountsService/icons/{name}"), icon]
+    for path in dict.fromkeys(paths):
+        for reader in ("astronaut", "kcmtest", "plasmalogin"):
+            result = session_command(reader, "test", "-r", str(path), check=False)
+            print("QA_SWITCH_AVATAR", name, reader, path, result.returncode == 0, flush=True)
+
+def switch_screen(name, session):
+    # The same DisplayManager seat API used by Plasma's Switch User action.
+    # Lock the original session first; the new session must not replace it.
+    session_command(name, "busctl", "--user", "call", "org.freedesktop.ScreenSaver",
+                    "/ScreenSaver", "org.freedesktop.ScreenSaver", "Lock")
+    wait_until(lambda: session_property(session, "LockedHint") == "yes",
+               name + " screen locked")
+    session_command(name, "busctl", "call", "org.freedesktop.DisplayManager",
+                    "/org/freedesktop/DisplayManager/Seat0",
+                    "org.freedesktop.DisplayManager.Seat", "SwitchToGreeter")
+    wait_until(lambda: active_session() and session_property(active_session(), "Class") == "greeter",
+               "greeter activated")
+
+def login_marker(label, name):
+    # Wait for the actual greeter seat, then the host selects the rendered
+    # account and enters its disposable credential via the virtual keyboard.
+    wait_until(lambda: active_session() and session_property(active_session(), "Class") == "greeter",
+               "greeter before " + name)
+    print("QA_SWITCH_LOGIN_" + label, flush=True)
+    return wait_until(lambda: graphical(name), name + " graphical login", 150)
+
+def fast_switch(icon):
+    initial, _ = wait_until(lambda: graphical("astronaut"), "initial admin session")
+    inspect_desktop("astronaut")
+    avatar_visibility("astronaut", icon)
+    # Set up Jens's ordering: normal user starts first, then a NEW admin
+    # session while the normal session remains online. End the initial QA
+    # setup session with logind, waiting for homed to lock the home.
+    subprocess.run(["loginctl", "terminate-session", initial], check=True)
+    wait_until(lambda: not os.path.ismount("/home/astronaut") and
+               not process_ids("astronaut", "plasmashell"), "admin setup logout")
+    normal, normal_shell = login_marker("NORMAL", "kcmtest")
+    inspect_desktop("kcmtest")
+    switch_screen("kcmtest", normal)
+    admin, admin_shell = login_marker("ADMIN", "astronaut")
+    inspect_desktop("astronaut")
+    assert admin != initial
+    assert process_ids("kcmtest", "plasmashell") == normal_shell
+    assert session_property(normal, "LockedHint") == "yes"
+    check_other_home("astronaut", "kcmtest")
+    check_other_home("kcmtest", "astronaut")
+    print("QA_SWITCH_NORMAL_TO_ADMIN", flush=True)
+    switch_screen("astronaut", admin)
+    returned, shell = login_marker("NORMAL_RETURN", "kcmtest")
+    assert returned == normal and shell == normal_shell
+    inspect_desktop("kcmtest")
+    assert process_ids("astronaut", "plasmashell") == admin_shell
+    assert session_property(admin, "LockedHint") == "yes"
+    print("QA_SWITCH_ADMIN_TO_NORMAL", flush=True)
+    switch_screen("kcmtest", normal)
+    returned, shell = login_marker("ADMIN_RETURN", "astronaut")
+    assert returned == admin and shell == admin_shell
+    inspect_desktop("astronaut")
+    assert process_ids("kcmtest", "plasmashell") == normal_shell
+    subprocess.run(["loginctl", "terminate-session", normal], check=True)
+    wait_until(lambda: not os.path.ismount("/home/kcmtest") and
+               not process_ids("kcmtest", "plasmashell"), "normal logout")
+    assert graphical("astronaut") == (admin, admin_shell)
+    print("QA_SWITCH_SESSION_ISOLATION", flush=True)
+
 try:
     probe_run("lifecycle", [], b"\n".join(values) + b"\n")
     subprocess.run(["/usr/lib/tuxos/verify-home", "/home/kcmtest.home"], check=True)
@@ -151,6 +306,7 @@ try:
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert denied.returncode in (1, 2)
     print("QA_KCM_POLKIT_DENIED", flush=True)
+    fast_switch(icon)
     probe_run("remove", ["--remove"], b"")
     assert subprocess.run(["getent", "passwd", "kcmtest"], stdout=subprocess.DEVNULL).returncode != 0
     assert not Path("/home/kcmtest.home").exists()

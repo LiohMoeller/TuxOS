@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
             newPassword.size() >= 24 && oldPassword != newPassword, "INPUT");
     require(account(module, name).isEmpty(), "NEW_ACCOUNT");
     require(QMetaObject::invokeMethod(module, "add", Q_ARG(QString, name),
-        Q_ARG(QString, QStringLiteral("KCM QA user")), Q_ARG(QString, oldPassword),
+        Q_ARG(QString, QStringLiteral("Cosmonaut")), Q_ARG(QString, oldPassword),
         Q_ARG(bool, false)), "INVOKE_CREATE");
     waitFor(module, "CREATE");
     std::fprintf(stderr, "QA_KCM_CREATE_OK\n");
