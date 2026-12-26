@@ -149,7 +149,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        case: [public-media, welcome, secure-installed, usb, virtio, sata, nvme, secure-external, secure-after-install]
+        case: [public-media, welcome, secure-installed, usb, virtio, sata, nvme, secure-external, secure-after-install, avatar-native]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -231,6 +231,19 @@ jobs:
         if: matrix.case == 'secure-installed'
         run: |
           TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
+      - name: Verify native avatar from the installed signed candidate with both homes locked
+        if: matrix.case == 'avatar-native'
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends squashfs-tools
+          unsquashfs -d work/avatar-visual-fixture work/test-update.raw
+          # Add a disposable test marker only; all signed OTA bytes stay unchanged.
+          touch work/avatar-visual-fixture/avatar-visual-mode
+          (cd work/avatar-visual-fixture && sha256sum --strict -c SHA256SUMS)
+          mksquashfs work/avatar-visual-fixture work/avatar-test.raw -noappend -no-progress -noD -noI -processors 2
+          mv work/avatar-test.raw work/test-update.raw
+          rm -rf work/avatar-visual-fixture
+          TUXOS_AVATAR_NATIVE=1 TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/avatar-native python3 tests/boot.py
       - name: Save KCM review screenshots
         if: always() && matrix.case == 'secure-installed' && hashFiles('evidence/secure-installed/users-kcm*.ppm') != ''
         run: |

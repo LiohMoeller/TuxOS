@@ -104,6 +104,39 @@ def pam_login(password):
         except (ChildProcessError, ProcessLookupError):
             pass
 
+def wait_home_inactive(name):
+    # An unmounted path does not mean the home operation has finished.
+    # homed can still be deactivating/committing the encrypted image after
+    # PAM closes. Wait for its authoritative state as well as the mount.
+    previous = None
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        states = {str(row[0]): str(row[2]) for row in home.ListHomes(timeout=5)}
+        state = states.get(name)
+        mounted = os.path.ismount("/home/" + name)
+        if (state, mounted) != previous:
+            print("QA_HOME_STATE", name, state, "mounted=" + str(mounted), flush=True)
+            previous = (state, mounted)
+        if state == "inactive" and not mounted:
+            return
+        time.sleep(1)
+    raise RuntimeError("Home did not become inactive: " + name)
+
+def activate_after_logout(name, value):
+    # A legitimate race can also begin between the state observation and
+    # this D-Bus call (e.g. background PAM cleanup). Retry only the exact
+    # transient HomeBusy error and never authentication or integrity errors.
+    deadline = time.monotonic() + 90
+    while True:
+        try:
+            home.ActivateHome(name, secret(value), timeout=180)
+            return
+        except dbus.DBusException as exc:
+            if exc.get_dbus_name() != "org.freedesktop.home1.HomeBusy" or time.monotonic() >= deadline:
+                raise
+            print("QA_HOME_BUSY_RETRY", name, flush=True)
+            time.sleep(1)
+
 try:
     probe_run("lifecycle", [], b"\n".join(values) + b"\n")
     subprocess.run(["/usr/lib/tuxos/verify-home", "/home/kcmtest.home"], check=True)
@@ -118,17 +151,13 @@ try:
     else:
         raise RuntimeError("Old credential still accepted")
     pam_login(values[2])
-    for _ in range(60):
-        if not os.path.ismount("/home/kcmtest"):
-            break
-        time.sleep(1)
-    assert not os.path.ismount("/home/kcmtest")
-    home.ActivateHome("kcmtest", secret(values[2]), timeout=180)
+    wait_home_inactive("kcmtest")
+    activate_after_logout("kcmtest", values[2])
     assert os.path.ismount("/home/kcmtest")
     assert Path("/home/kcmtest/.qa-kcm-login").is_file()
     print("QA_KCM_PAM_LOGIN", flush=True)
     home.DeactivateHome("kcmtest", timeout=60)
-    assert not os.path.ismount("/home/kcmtest")
+    wait_home_inactive("kcmtest")
     print("QA_KCM_LUKS_PASSWORD", flush=True)
     accounts = dbus.Interface(bus.get_object("org.freedesktop.Accounts", "/org/freedesktop/Accounts"),
                              "org.freedesktop.Accounts")
@@ -151,6 +180,47 @@ try:
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert denied.returncode in (1, 2)
     print("QA_KCM_POLKIT_DENIED", flush=True)
+    if (inbox / "avatar-visual-mode").is_file():
+        # Actual installed package from the signed candidate, not a bind
+        # override. Both LUKS homes must be unmounted and homed inactive.
+        assert subprocess.check_output(["dpkg-query","-W","-f=${Version}","plasma-login-manager"],text=True) == "6.7.4-3+tuxos1"
+        assert a.pixelColor(a.width()//2,a.height()//2).getRgb()[:3] == (36,230,91)
+        sid=subprocess.check_output(["loginctl","show-seat","seat0","-p","ActiveSession","--value"],text=True).strip()
+        assert subprocess.check_output(["loginctl","show-session",sid,"-p","Name","--value"],text=True).strip()=="astronaut"
+        subprocess.run(["loginctl","terminate-session",sid],check=True)
+        def locked():
+            states={str(row[0]):str(row[2]) for row in home.ListHomes(timeout=5)}
+            return all(states.get(n)=="inactive" and not os.path.ismount("/home/"+n)
+                       for n in ("astronaut","kcmtest"))
+        binary,=[Path(x) for x in subprocess.check_output(
+            ["dpkg-query","-L","plasma-login-manager"],text=True).splitlines()
+            if x.endswith("/plasma-login-greeter")]
+        assert binary.is_file() and os.statvfs(binary).f_flag & os.ST_RDONLY
+        assert subprocess.check_output(["findmnt","-rn","-T",str(binary),"-o","TARGET"],text=True).strip()=="/usr"
+        import pwd
+        greeter_uid=pwd.getpwnam("plasmalogin").pw_uid
+        st=binary.stat()
+        ready=False
+        for n in range(90):
+            if locked():
+                for process in Path("/proc").iterdir():
+                    if not process.name.isdigit():
+                        continue
+                    try:
+                        exe=(process/"exe").stat()
+                        if process.stat().st_uid==greeter_uid and (exe.st_dev,exe.st_ino)==(st.st_dev,st.st_ino):
+                            ready=True
+                            break
+                    except (OSError,ValueError):
+                        pass
+                if ready: break
+            time.sleep(1)
+        assert ready and locked(), "Installed greeter did not run with both encrypted homes locked"
+        print("QA_AVATAR_INSTALLED_PACKAGE_EXEC",flush=True)
+        print("QA_AVATAR_VISUAL_READY",flush=True)
+        while True:
+            assert locked()
+            time.sleep(1)
     probe_run("remove", ["--remove"], b"")
     assert subprocess.run(["getent", "passwd", "kcmtest"], stdout=subprocess.DEVNULL).returncode != 0
     assert not Path("/home/kcmtest.home").exists()

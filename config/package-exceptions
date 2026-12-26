@@ -1,2 +1,3 @@
 # Binary names|Upstream|Reason|Remove when
 tuxupdate|https://github.com/LiohMoeller/Tuxupdate|Shared Kirigami OTA client, release checksum verified separately|Debian packages the client with the required job tracking
+plasma-login-manager=6.7.4-3+tuxos1|https://invent.kde.org/plasma/plasma-login-manager|Exact Debian 6.7.4-3 quilt backport of AccountsService homed avatar lookup, authenticated source and patch recorded in signed build.json|Remove when Debian packages upstream fix

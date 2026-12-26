@@ -1,0 +1,131 @@
+--- a/src/frontend/settings/CMakeLists.txt
++++ b/src/frontend/settings/CMakeLists.txt
+@@ -22,6 +22,7 @@
+ kconfig_add_kcfg_files(settings GENERATE_MOC plasmaloginsettingsbase.kcfgc)
+ target_link_libraries(settings
+     Qt6::Quick
++    Qt6::DBus
+     KF6::ConfigQml
+     KF6::I18n
+     KF6::Package
+--- a/src/frontend/settings/models/usermodel.cpp
++++ b/src/frontend/settings/models/usermodel.cpp
+@@ -6,7 +6,15 @@
+ 
+ #include <KUser>
+ 
++#include <QDBusConnection>
++#include <QDBusMessage>
++#include <QDBusObjectPath>
++#include <QDBusPendingCallWatcher>
++#include <QDBusPendingReply>
++#include <QFileInfo>
++
+ #include <pwd.h>
++#include <utility>
+ 
+ #include "plasmaloginsettings.h"
+ 
+@@ -84,6 +92,7 @@
+ 
+ void UserModel::populate()
+ {
++    ++m_avatarGeneration;
+     beginResetModel();
+ 
+     m_users.clear();
+@@ -116,7 +125,7 @@
+         const bool needsPassword = strcmp(pw->pw_passwd, "") != 0;
+ 
+         QString icon = user.faceIconPath();
+-        if (icon.isEmpty()) {
++        if (icon.isEmpty() || !QFileInfo(icon).isReadable()) {
+             icon = QStringLiteral("qrc:/qt/qml/org/kde/plasma/login/.face.icon");
+         } else {
+             icon.prepend(QStringLiteral("file://"));
+@@ -126,6 +135,73 @@
+     }
+ 
+     endResetModel();
++
++    // KUser's classic AccountsService cache and ~/.face.icon are retained.
++    // Newer AccountsService versions expose homed's public avatar through
++    // their standard IconFile property rather than copying it to that cache.
++    // Do not block the greeter's UI or guess a cache path from a UID range.
++    for (const auto &user : std::as_const(m_users)) {
++        if (user.icon == QStringLiteral("qrc:/qt/qml/org/kde/plasma/login/.face.icon")) {
++            requestAccountsAvatar(user.name, user.uid, m_avatarGeneration);
++        }
++    }
++}
++
++void UserModel::requestAccountsAvatar(const QString &name, int uid, quint64 generation)
++{
++    const auto bus = QDBusConnection::systemBus();
++    auto find = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.Accounts"),
++                                               QStringLiteral("/org/freedesktop/Accounts"),
++                                               QStringLiteral("org.freedesktop.Accounts"),
++                                               QStringLiteral("FindUserById"));
++    find << QVariant::fromValue(static_cast<qlonglong>(uid));
++
++    auto *findWatcher = new QDBusPendingCallWatcher(bus.asyncCall(find, 750), this);
++    connect(findWatcher, &QDBusPendingCallWatcher::finished, this, [this, bus, name, uid, generation](QDBusPendingCallWatcher *watcher) {
++        const QDBusPendingReply<QDBusObjectPath> reply = *watcher;
++        watcher->deleteLater();
++        if (reply.isError() || generation != m_avatarGeneration || reply.value().path().isEmpty()) {
++            return;
++        }
++
++        auto get = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.Accounts"),
++                                                  reply.value().path(),
++                                                  QStringLiteral("org.freedesktop.DBus.Properties"),
++                                                  QStringLiteral("GetAll"));
++        get << QStringLiteral("org.freedesktop.Accounts.User");
++
++        auto *propertyWatcher = new QDBusPendingCallWatcher(bus.asyncCall(get, 750), this);
++        connect(propertyWatcher, &QDBusPendingCallWatcher::finished, this, [this, name, uid, generation](QDBusPendingCallWatcher *properties) {
++            const QDBusPendingReply<QVariantMap> propertyReply = *properties;
++            properties->deleteLater();
++            if (propertyReply.isError() || generation != m_avatarGeneration) {
++                return;
++            }
++            const auto record = propertyReply.value();
++            bool uidValid = false;
++            const auto accountUid = record.value(QStringLiteral("Uid")).toULongLong(&uidValid);
++            if (!uidValid || accountUid != static_cast<qulonglong>(uid)
++                || record.value(QStringLiteral("UserName")).toString() != name || name.isEmpty()) {
++                return;
++            }
++            const QFileInfo icon(record.value(QStringLiteral("IconFile")).toString());
++            if (!icon.isAbsolute() || !icon.isFile() || icon.isSymLink() || !icon.isReadable()) {
++                return;
++            }
++
++            // A repopulated or replaced account must never receive a stale
++            // asynchronous icon, nor override an existing classic icon.
++            for (qsizetype row = 0; row < m_users.size(); ++row) {
++                auto &user = m_users[row];
++                if (user.uid == uid && user.name == name
++                    && user.icon == QStringLiteral("qrc:/qt/qml/org/kde/plasma/login/.face.icon")) {
++                    user.icon = QUrl::fromLocalFile(icon.absoluteFilePath()).toString();
++                    Q_EMIT dataChanged(index(row, 0), index(row, 0), {IconRole});
++                    return;
++                }
++            }
++        });
++    });
+ }
+ 
+ #include "moc_usermodel.cpp"
+--- a/src/frontend/settings/models/usermodel.h
++++ b/src/frontend/settings/models/usermodel.h
+@@ -60,6 +60,9 @@
+ 
+ private:
+     void populate();
++    void requestAccountsAvatar(const QString &name, int uid, quint64 generation);
++
++    quint64 m_avatarGeneration = 0;
+ 
+     QList<User> m_users;
+ };

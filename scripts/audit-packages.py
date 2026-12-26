@@ -22,7 +22,10 @@ def audit(index, installed, allowed):
             versions.add(srcver)
         if (pkg, version, arch) in sid:
             origin = "sid-match"
-        elif source != "systemd" and any(fnmatch.fnmatchcase(pkg, pat) for pat in allowed):
+        elif source != "systemd" and any(
+            (pkg + "=" + version == pat if "=" in pat else fnmatch.fnmatchcase(pkg, pat))
+            for pat in allowed
+        ):
             origin = "exception"
         else:
             origin = "unknown"

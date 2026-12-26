@@ -1,0 +1,59 @@
+#!/bin/bash
+# Temporary exact Debian source backport of the native-verified upstream
+# AccountsService avatar change. Never fetch an unsigned or substitute source.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+root=$PWD/work/desktop
+source_version=6.7.4-3
+version="$source_version+tuxos1"
+patch_file="$PWD/config/patches/plasma-login-manager-6.7.4-homed-avatar.patch"
+test "$(chroot "$root" dpkg-query -W -f='${Version}' plasma-login-manager)" = "$source_version" || {
+    echo 'Debian plasma-login-manager changed: review and retire or rebase the temporary homed avatar backport.' >&2
+    exit 1
+}
+# Enable source indexes using the existing Debian archive stanza and signing
+# keyring; do not add a competing repository or disable verification.
+test "$(grep -c '^Types: deb$' /etc/apt/sources.list.d/debian.sources)" -ge 1
+sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
+apt-get -o APT::Update::Error-Mode=any update -qq
+apt-get install -y --no-install-recommends build-essential dpkg-dev patch
+apt-get build-dep -y --no-install-recommends plasma-login-manager
+build="$PWD/work/plasma-login-manager-backport"
+mkdir "$build"
+cd "$build"
+apt-get source "plasma-login-manager=$source_version"
+dsc=(plasma-login-manager_*.dsc)
+test "${#dsc[@]}" = 1
+dsc_sha=$(sha256sum "${dsc[0]}" | cut -d' ' -f1)
+cd plasma-login-manager-6.7.4
+test "$(dpkg-parsechangelog -S Version)" = "$source_version"
+# Reuse Debian's quilt packaging and already-applied official patches.
+patch --dry-run -p1 < "$patch_file"
+install -Dm644 "$patch_file" debian/patches/tuxos-homed-avatar.patch
+printf '%s\n' tuxos-homed-avatar.patch >>debian/patches/series
+export SOURCE_DATE_EPOCH=$(date -d "$(dpkg-parsechangelog -S Date)" +%s)
+stamp=$(date -Ru -d "@$SOURCE_DATE_EPOCH")
+{
+    printf 'plasma-login-manager (%s) unstable; urgency=medium\n\n' "$version"
+    printf '  * Temporary backport: use AccountsService IconFile for homed avatars.\n\n'
+    printf ' -- TuxOS build <tuxos@localhost>  %s\n\n' "$stamp"
+    cat debian/changelog
+} >debian/changelog.tuxos
+mv debian/changelog.tuxos debian/changelog
+DEB_BUILD_OPTIONS="nocheck parallel=2 noautodbgsym" dpkg-buildpackage -b -us -uc -j2
+deb="$build/plasma-login-manager_${version}_amd64.deb"
+test -f "$deb"
+test "$(dpkg-deb -f "$deb" Package)" = plasma-login-manager
+test "$(dpkg-deb -f "$deb" Version)" = "$version"
+test "$(dpkg-deb -f "$deb" Architecture)" = amd64
+python3 -I - "$source_version" "$version" "$dsc_sha" "$patch_file" "$deb" "$root/../plasma-login-manager-backport.json" <<'PY'
+import hashlib,json,sys
+from pathlib import Path
+source,version,dsc,patch,deb,out=sys.argv[1:]
+def digest(path):
+    with open(path,"rb") as f:
+        return hashlib.file_digest(f,"sha256").hexdigest()
+Path(out).write_text(json.dumps(dict(source="plasma-login-manager",source_version=source,
+    version=version,dsc_sha256=dsc,patch_sha256=digest(patch),package_sha256=digest(deb)),indent=2))
+PY
+install -m644 "$deb" "$root/tmp/tuxos-plasma-login-manager.deb"

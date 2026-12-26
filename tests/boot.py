@@ -583,6 +583,60 @@ with tempfile.TemporaryDirectory() as tmp:
                         output = serial.read_text(errors="replace")
                         if "QA_FAIL" in output:
                             raise RuntimeError("Installed KCM lifecycle failed")
+                        if "QA_AVATAR_VISUAL_READY" in output:
+                            assert os.environ.get("TUXOS_AVATAR_NATIVE")=="1"
+                            assert "QA_AVATAR_INSTALLED_PACKAGE_EXEC" in output and authorized
+                            from greeter_ocr import locate
+                            screen=out/"avatar-patched.ppm"
+                            end=time.monotonic()+75
+                            while time.monotonic()<end:
+                                press("shift")
+                                time.sleep(.5)
+                                qmp("screendump",filename=str(screen.absolute()))
+                                if all(locate(screen,name) for name in ("Astronaut","Cosmonaut","Password")):
+                                    break
+                            else:
+                                raise RuntimeError("Installed greeter did not render both accounts")
+                            def select_label(frame,name):
+                                end=time.monotonic()+45
+                                while time.monotonic()<end:
+                                    press("shift")
+                                    time.sleep(.5)
+                                    qmp("screendump",filename=str(frame.absolute()))
+                                    point=locate(frame,name)
+                                    if not point: continue
+                                    x,y=point
+                                    with Image.open(frame) as original:
+                                        w,h=original.size
+                                    qmp("input-send-event",events=[
+                                        {"type":"abs","data":{"axis":"x","value":int(x*32767/w)}},
+                                        {"type":"abs","data":{"axis":"y","value":int(y*32767/h)}}])
+                                    time.sleep(.25)
+                                    qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":True}}])
+                                    time.sleep(.14)
+                                    qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":False}}])
+                                    return point
+                                raise RuntimeError("Actual account unavailable: "+name)
+                            def green_fraction(name,frame):
+                                select_label(frame,name)
+                                time.sleep(1)
+                                x,y=select_label(frame,name)
+                                time.sleep(1)
+                                qmp("screendump",filename=str(frame.absolute()))
+                                with Image.open(frame) as im:
+                                    pic=im.convert("RGB")
+                                    radius=int(pic.height*.04)
+                                    cy=y-pic.height*.12
+                                    region=pic.crop((int(x-radius),int(cy-radius),int(x+radius),int(cy+radius)))
+                                    pixels=list(region.getdata())
+                                    return sum(g>170 and r<100 and b<140 for r,g,b in pixels)/len(pixels)
+                            selected=green_fraction("Astronaut",out/"avatar-astronaut.ppm")
+                            other=green_fraction("Cosmonaut",out/"avatar-cosmonaut.ppm")
+                            print("QA_AVATAR_VISUAL_GREEN_FRACTION",selected,other,flush=True)
+                            assert selected>.65 and other<.1
+                            assert "QA_FAIL" not in serial.read_text(errors="replace")
+                            print("QA_AVATAR_INSTALLED_MODEL_VISUAL_VALIDATION_COMPLETE",flush=True)
+                            sys.exit(0)
                         if "QA_KCM_RUNTIME" in output:
                             break
                         frame = out/"kcm-polkit-current.ppm"

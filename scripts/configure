@@ -64,6 +64,11 @@ mount -t proc proc "$root/proc"
 mount --rbind /dev "$root/dev"
 mount --rbind /sys "$root/sys"
 trap 'umount -R "$root/dev"; umount -R "$root/sys"; umount "$root/proc"' EXIT
+# Install the exact local Debian rebuild before desktop configuration and
+# package audit. No direct replacement of an audited package's binary.
+chroot "$root" dpkg -i /tmp/tuxos-plasma-login-manager.deb
+test "$(chroot "$root" dpkg-query -W -f='${Version}' plasma-login-manager)" = 6.7.4-3+tuxos1
+rm "$root/tmp/tuxos-plasma-login-manager.deb"
 chroot "$root" /bin/bash -seu -- "$VERSION" < config/desktop
 test -x "$root/usr/bin/partitionmanager"
 test -x "$root/usr/bin/udisksctl"
