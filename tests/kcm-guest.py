@@ -312,9 +312,23 @@ def login_marker(label, name):
         time.sleep(1)
     raise RuntimeError("Fast-switch test timed out: " + name + " graphical login")
 
+def fixed_home_sizes():
+    sizes={}
+    for name in ("astronaut","kcmtest"):
+        st=Path("/home/"+name+".home").stat()
+        assert st.st_size >= 1024**3
+        assert st.st_blocks*512 >= st.st_size, "Fixed encrypted home lost its allocation"
+        if os.path.ismount("/home/"+name):
+            fs=subprocess.check_output(["findmnt","-rnM","/home/"+name,"-o","FSTYPE"],text=True).strip()
+            assert fs=="ext4", "Inconsistent encrypted home filesystem"
+        sizes[name]=st.st_size
+    return sizes
+
+
 def fast_switch(icon):
     initial, _ = wait_until(lambda: graphical("astronaut"), "initial admin session")
     inspect_desktop("astronaut")
+    sizes=fixed_home_sizes()
     avatar_visibility("astronaut", icon)
     # Set up Jens's ordering: normal user starts first, then a NEW admin
     # session while the normal session remains online. End the initial QA
@@ -322,12 +336,15 @@ def fast_switch(icon):
     subprocess.run(["loginctl", "terminate-session", initial], check=True)
     wait_until(lambda: not process_ids("astronaut", "plasmashell"), "admin setup logout")
     wait_home_inactive("astronaut")
+    assert fixed_home_sizes()==sizes
     normal, normal_shell = login_marker("NORMAL", "kcmtest")
     inspect_desktop("kcmtest")
+    assert fixed_home_sizes()==sizes
     wait_fresh_login_handoff("kcmtest")
     switch_screen("kcmtest", normal)
     admin, admin_shell = login_marker("ADMIN", "astronaut")
     inspect_desktop("astronaut")
+    assert fixed_home_sizes()==sizes
     assert admin != initial
     assert process_ids("kcmtest", "plasmashell") == normal_shell
     assert session_property(normal, "LockedHint") == "yes"
@@ -351,6 +368,30 @@ def fast_switch(icon):
     wait_until(lambda: not process_ids("kcmtest", "plasmashell"), "normal logout")
     wait_home_inactive("kcmtest")
     assert graphical("astronaut") == (admin, admin_shell)
+    # Reverse fresh-login order: admin is first and remains online while
+    # an entirely new normal session is established, then reused.
+    assert fixed_home_sizes()==sizes
+    switch_screen("astronaut",admin)
+    next_normal,next_shell=login_marker("NORMAL_FRESH","kcmtest")
+    assert next_normal != normal
+    inspect_desktop("kcmtest")
+    assert process_ids("astronaut","plasmashell")==admin_shell
+    assert session_property(admin,"LockedHint")=="yes"
+    assert fixed_home_sizes()==sizes
+    check_other_home("kcmtest","astronaut")
+    wait_fresh_login_handoff("kcmtest")
+    switch_screen("kcmtest",next_normal)
+    returned,shell=login_marker("ADMIN_REUSE","astronaut")
+    assert returned==admin and shell==admin_shell
+    inspect_desktop("astronaut")
+    assert process_ids("kcmtest","plasmashell")==next_shell
+    subprocess.run(["loginctl","terminate-session",next_normal],check=True)
+    wait_until(lambda: not process_ids("kcmtest","plasmashell"),"second normal logout")
+    wait_home_inactive("kcmtest")
+    assert fixed_home_sizes()==sizes
+    assert graphical("astronaut")== (admin,admin_shell)
+    print("QA_SWITCH_BOTH_FRESH_LOGIN_ORDERS",flush=True)
+    print("QA_SWITCH_FIXED_HOME_CAPACITY_PRESERVED",flush=True)
     print("QA_SWITCH_SESSION_ISOLATION", flush=True)
 
 try:

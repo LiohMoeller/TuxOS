@@ -542,7 +542,7 @@ with tempfile.TemporaryDirectory() as tmp:
                         wait_for("KCM_CREDENTIALS_RECEIVED", 15)
                     # Exercise the real polkit agent, never install a permissive
                     # test policy or run the KCM as root. Read only rendered text.
-                    deadline = time.monotonic()+1100
+                    deadline = time.monotonic()+1350
                     switch_logins = set()
                     prompt_seen = False
                     authorized = 0
@@ -563,7 +563,9 @@ with tempfile.TemporaryDirectory() as tmp:
                         switch_targets = (("NORMAL", "Cosmonaut", test_credentials[1]),
                                           ("ADMIN", "Astronaut", password),
                                           ("NORMAL_RETURN", "Cosmonaut", test_credentials[1]),
-                                          ("ADMIN_RETURN", "Astronaut", password))
+                                          ("ADMIN_RETURN", "Astronaut", password),
+                                          ("NORMAL_FRESH", "Cosmonaut", test_credentials[1]),
+                                          ("ADMIN_REUSE", "Astronaut", password))
                         pending = next(((label, name, credential) for label, name, credential in switch_targets
                                         if label not in switch_logins and
                                         "QA_SWITCH_LOGIN_" + label + "\n" in output), None)

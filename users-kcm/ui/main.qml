@@ -16,6 +16,7 @@ KCM.SimpleKCM {
     function tr(message) { return i18nd("kcm_tuxos_users", message) }
     function errorText(code) {
         switch (code) {
+        case "space": return tr("There is not enough reserved storage for another encrypted account.")
         case "quality": return tr("Choose a stronger password.")
         case "password": return tr("The current password is incorrect.")
         case "denied": return tr("Authorization was denied.")
