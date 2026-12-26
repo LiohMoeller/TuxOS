@@ -3,7 +3,23 @@ path=Path("work/fast-switch-qa/kcm-guest.py")
 source=path.read_text()
 needle='def login_marker(label, name):'
 assert source.count(needle)==1
-source=source.replace(needle,'''def diagnostic(name, stage):
+source=source.replace(needle,'''def storage_report(stage):
+    space=os.statvfs("/home")
+    print("QA_STORAGE_BACKING",stage,"total="+str(space.f_blocks*space.f_frsize),
+          "available="+str(space.f_bavail*space.f_frsize),flush=True)
+    for name in ("astronaut","kcmtest"):
+        img=Path("/home/"+name+".home")
+        if not img.exists():
+            continue
+        st=img.stat()
+        fs=subprocess.run(["findmnt","-rnM","/home/"+name,"-o","FSTYPE"],
+                          capture_output=True,text=True,check=False).stdout.strip()
+        print("QA_STORAGE_IMAGE",stage,name,"logical="+str(st.st_size),
+              "allocated="+str(st.st_blocks*512),"mounted_fs="+fs,flush=True)
+
+
+def diagnostic(name, stage):
+    storage_report(stage)
     # Only the disposable account's public NSS path, mount/state and exact
     # allowlisted process environment keys. Never dump user records or secrets.
     import pwd
@@ -51,4 +67,19 @@ source=source.replace('    raise RuntimeError("Fast-switch test timed out: " + n
 # re must be available to the narrow journal filter.
 if "\nimport re\n" not in source:
     source="import re\n"+source
+assert source.count("    fast_switch(icon)\n")==1
+prefix="    storage_report('before-switch')\n"
+# Controlled experiment on the disposable QA's newly created empty test
+# account only. Never resize a real user's image or touch their files.
+import os
+if os.environ.get("QA_RESERVE_TEST")=="1":
+    prefix += """    home.ResizeHome("kcmtest", dbus.UInt64(1024**3), secret(values[2]), timeout=180)
+    if os.path.ismount("/home/kcmtest"):
+        home.DeactivateHome("kcmtest", timeout=60)
+    wait_home_inactive("kcmtest")
+    assert Path("/home/kcmtest.home").stat().st_size <= 1024**3+16*1024**2
+    storage_report("after-disposable-resize")
+    print("QA_DISPOSABLE_RESERVATION_EXPERIMENT", flush=True)
+"""
+source=source.replace("    fast_switch(icon)\n",prefix+"    fast_switch(icon)\n")
 path.write_text(source)

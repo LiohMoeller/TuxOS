@@ -11,6 +11,10 @@ jobs:
   native-diagnostics:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [observe, reserve]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,7 +33,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf fdisk e2fsprogs tesseract-ocr python3-pil squashfs-tools
           sudo chgrp "$(id -gn)" /dev/kvm
           unsquashfs -d work/fast-switch-qa work/test-update.raw
-          python3 qa-switch/prepare.py
+          QA_RESERVE_TEST=${{ matrix.variant == 'reserve' && '1' || '0' }} python3 qa-switch/prepare.py
           python3 -m py_compile work/fast-switch-qa/kcm-guest.py
           rm -rf work/fast-switch-qa/__pycache__
           (cd work/fast-switch-qa && sha256sum --strict -c SHA256SUMS)
@@ -41,7 +45,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always() && hashFiles('evidence/switch-diagnostic/installed.txt') != ''
         with:
-          name: fast-switch-diagnostic
+          name: fast-switch-diagnostic-${{ matrix.variant }}
           path: |
             evidence/switch-diagnostic/installed.txt
             evidence/switch-diagnostic/switch-*.ppm
