@@ -1,0 +1,4 @@
+# UDisks presentation only. The helper validates ownership against actual
+# mounted system devices, and detects only file-backed local homed images.
+ACTION!="remove", SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", PROGRAM=="/usr/lib/tuxos/device_hints.py %k", ENV{UDISKS_IGNORE}="1"
+ACTION!="remove", SUBSYSTEM=="block", KERNEL=="dm-[0-9]*|loop[0-9]*", PROGRAM=="/usr/lib/tuxos/device_hints.py %k", ENV{UDISKS_IGNORE}="1"

@@ -365,6 +365,15 @@ with tempfile.TemporaryDirectory() as tmp:
                 shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", Path(tmp, "vars.fd"))
             command[command.index(usb_device + ",port=1")] = usb_device + ",port=2"
             command.extend(["-uuid", "59e6f015-0026-4ef9-96a6-088a8f2dc224"])
+        # Ordinary extra USB data is attached only after install, so the
+        # installer target count/selection remains unchanged.
+        data_usb=Path(tmp,"data-usb.raw")
+        data_usb.touch()
+        data_usb.open("rb+").truncate(64*1024**2)
+        subprocess.run(["mkfs.ext4","-q","-F","-L","QAUSB",str(data_usb)],check=True)
+        command.extend(["-device","qemu-xhci,id=qa-data-xhci",
+                        "-drive",f"file={data_usb},format=raw,if=none,id=qadata",
+                        "-device","usb-storage,drive=qadata,bus=qa-data-xhci.0,serial=TUXOSQADATA,removable=on"])
         command.extend(["-drive","file=work/test-update.raw,format=raw,if=none,readonly=on,id=update",
                         "-device","virtio-blk-pci,drive=update,serial=TUXOSUPDATE"])
         (out/"kernel.txt").rename(out/"live-kernel.txt")
@@ -439,8 +448,43 @@ with tempfile.TemporaryDirectory() as tmp:
             qmp("screendump",filename=str((out/f"installed-{attempt}.ppm").absolute()))
             if attempt == 1:
                 wait_for("BACKUP_OFFER",120)
-                click_label(out/"backup-first-login.ppm","Later",case_sensitive=True)
+                # Native popup can take focus only after its first click.
+                # Retry only if the same real Later button is still visible;
+                # stop immediately when the guest confirms it was dismissed.
+                for _ in range(3):
+                    click_label(out/"backup-first-login.ppm","Later",timeout=15,case_sensitive=True)
+                    for _ in range(10):
+                        if "QA_BACKUP_LATER" in serial.read_text(errors="replace"):
+                            break
+                        time.sleep(1)
+                    if "QA_BACKUP_LATER" in serial.read_text(errors="replace"):
+                        break
                 wait_for("BACKUP_LATER",45)
+            wait_for("DEVICE_PLACES_READY",90,attempt)
+            frame=out/f"dolphin-places-{attempt}.ppm"
+            # The actual Places label must be read from the native UI.
+            # The default 760x560 Dolphin window scrolls the narrow Places
+            # panel; #214 showed genuine USB data below its initial viewport.
+            # Maximize using Plasma's real shortcut, then scroll the Places
+            # pane, preserving unaltered screenshots for review.
+            # #215 proved shortcut was not applied and the pointer scrolled
+            # wallpaper. Locate the actual title and double-click it, then
+            # locate a genuine sidebar item so the pointer is inside Places
+            # irrespective of window geometry or maximize state.
+            click_label(out/f"dolphin-title-{attempt}.ppm","Dolphin",timeout=20,case_sensitive=True)
+            qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":True}}])
+            time.sleep(.10)
+            qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":False}}])
+            time.sleep(1)
+            click_label(out/f"dolphin-overview-{attempt}.ppm","Recent Files",timeout=20,case_sensitive=True)
+            for _ in range(5):
+                qmp("input-send-event",events=[{"type":"btn","data":{"button":"wheel-down","down":True}}])
+                qmp("input-send-event",events=[{"type":"btn","data":{"button":"wheel-down","down":False}}])
+            time.sleep(.5)
+            click_label(frame,"QAUSB",timeout=45,case_sensitive=True)
+            wait_for("DEVICE_USB_MOUNTED",45,attempt)
+            wait_for("DEVICE_PLACES_DONE",45,attempt)
+            if attempt == 1:
                 for app in ("tuxupdate", "plasma-discover"):
                     wait_for("APP_"+app,90)
                     qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
