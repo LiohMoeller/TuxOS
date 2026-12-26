@@ -560,8 +560,24 @@ with tempfile.TemporaryDirectory() as tmp:
                         if pending:
                             label, name, credential = pending
                             screen = out / ("switch-" + label.lower() + ".ppm")
-                            # A greeter seat can be registered before the QML
-                            # controls have rendered; click only a real label.
+                            # As on the first installed login, Plasma may
+                            # start with only its clock/wallpaper visible. The
+                            # seat is registered before controls render; wake
+                            # with a non-printing key and require the actual
+                            # controls before clicking a specific account.
+                            wake_deadline = time.monotonic() + 45
+                            while time.monotonic() < wake_deadline:
+                                qmp("screendump", filename=str(screen.absolute()))
+                                greeter_text = subprocess.check_output(
+                                    ["tesseract", str(screen), "stdout", "--psm", "11"],
+                                    text=True, stderr=subprocess.DEVNULL).lower()
+                                if all(word in greeter_text for word in ("password", "restart", "shut down")):
+                                    print("QA_SWITCH_GREETER_RENDERED", label, flush=True)
+                                    break
+                                press("shift")
+                                time.sleep(1)
+                            else:
+                                raise RuntimeError("Switch greeter controls did not appear after wake: " + label)
                             click_label(screen, name, timeout=60, case_sensitive=True)
                             click_label(screen, "Password", timeout=15, case_sensitive=True)
                             for key in credential:
