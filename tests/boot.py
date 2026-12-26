@@ -370,7 +370,7 @@ with tempfile.TemporaryDirectory() as tmp:
         data_usb=Path(tmp,"data-usb.raw")
         data_usb.touch()
         data_usb.open("rb+").truncate(64*1024**2)
-        subprocess.run(["mkfs.ext4","-q","-F","-L","TUXOSQADATA",str(data_usb)],check=True)
+        subprocess.run(["mkfs.ext4","-q","-F","-L","QAUSB",str(data_usb)],check=True)
         command.extend(["-device","qemu-xhci,id=qa-data-xhci",
                         "-drive",f"file={data_usb},format=raw,if=none,id=qadata",
                         "-device","usb-storage,drive=qadata,bus=qa-data-xhci.0,serial=TUXOSQADATA,removable=on"])
@@ -453,7 +453,24 @@ with tempfile.TemporaryDirectory() as tmp:
             wait_for("DEVICE_PLACES_READY",90,attempt)
             frame=out/f"dolphin-places-{attempt}.ppm"
             # The actual Places label must be read from the native UI.
-            click_label(frame,"TUXOSQADATA",timeout=45,case_sensitive=True)
+            # The default 760x560 Dolphin window scrolls the narrow Places
+            # panel; #214 showed genuine USB data below its initial viewport.
+            # Maximize using Plasma's real shortcut, then scroll the Places
+            # pane, preserving unaltered screenshots for review.
+            qmp("send-key",keys=[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f10"}],**{"hold-time":60})
+            time.sleep(1)
+            qmp("screendump",filename=str((out/f"dolphin-overview-{attempt}.ppm").absolute()))
+            from PIL import Image
+            with Image.open(out/f"dolphin-overview-{attempt}.ppm") as overview:
+                dw,dh=overview.size
+            qmp("input-send-event",events=[
+                {"type":"abs","data":{"axis":"x","value":int(.065*32767)}},
+                {"type":"abs","data":{"axis":"y","value":int(.80*32767)}}])
+            for _ in range(5):
+                qmp("input-send-event",events=[{"type":"btn","data":{"button":"wheel-down","down":True}}])
+                qmp("input-send-event",events=[{"type":"btn","data":{"button":"wheel-down","down":False}}])
+            time.sleep(.5)
+            click_label(frame,"QAUSB",timeout=45,case_sensitive=True)
             wait_for("DEVICE_USB_MOUNTED",45,attempt)
             wait_for("DEVICE_PLACES_DONE",45,attempt)
             if attempt == 1:

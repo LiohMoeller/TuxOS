@@ -93,7 +93,7 @@ for path in guard:
     children=subprocess.check_output(["lsblk","-lnpo","PATH",path],text=True).splitlines()
     for child in children[1:]:
         assert child in actual and not actual[child][0], "other disk sharing root label was hidden"
-assert actual[usb][1][block]["IdLabel"] == "TUXOSQADATA"
+assert actual[usb][1][block]["IdLabel"] == "QAUSB"
 print("QA_DEVICE_HINTS_OK", flush=True)
 DEVICE_HINTS
     data_device=$(lsblk -dnpo PATH,SERIAL | awk '$2=="TUXOSQADATA"{print $1}')
