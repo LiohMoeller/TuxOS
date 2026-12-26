@@ -10,7 +10,7 @@ permissions:
 jobs:
   native-property:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v6
         with:
@@ -40,6 +40,32 @@ jobs:
             chmod 755 /out/avatar-property-probe
             runuser -u nobody -- /out/avatar-property-probe --unit
           '
+      - name: Compile exact patched Debian Plasma Login Manager and existing visual QA helper
+        run: |
+          set -euo pipefail
+          python3 qa-avatar/prepare_lifecycle.py
+          docker run --rm -v "$PWD/qa-avatar:/src:ro" -v "$PWD/fixture/users-kcm:/kcm:ro" \
+            -v "$RUNNER_TEMP/avatar-probe:/out" debian:sid bash -ec '
+              echo "deb-src https://deb.debian.org/debian sid main" > /etc/apt/sources.list.d/avatar-qa-src.list
+              apt-get update -qq
+              apt-get install -y --no-install-recommends build-essential dpkg-dev patch cmake libsystemd-dev libcrypt-dev libkf6kcmutils-dev
+              apt-get build-dep -y --no-install-recommends plasma-login-manager
+              mkdir /build && cd /build
+              apt-get source plasma-login-manager=6.7.4-3
+              cd plasma-login-manager-6.7.4
+              patch -p1 < /src/plasma-login-manager-6.7.4-avatar.patch
+              DEB_BUILD_OPTIONS="nocheck parallel=2 noautodbgsym" dpkg-buildpackage -b -us -uc -j2
+              mkdir /extract
+              dpkg-deb -x ../plasma-login-manager_6.7.4-3_amd64.deb /extract
+              mapfile -t binaries < <(find /extract -type f -name plasma-login-greeter)
+              test "${#binaries[@]}" = 1
+              install -m755 "${binaries[0]}" /out/plasma-login-greeter-patched
+              cmake -S /kcm -B /build/kcm-qa -DCMAKE_BUILD_TYPE=Release -DTUXOS_KCM_QA=1
+              cmake --build /build/kcm-qa --target tuxos-kcm-lifecycle --parallel 2
+              install -m755 /build/kcm-qa/bin/tuxos-kcm-lifecycle /out/kcm-lifecycle-visual
+            '
+          sha256sum "$RUNNER_TEMP/avatar-probe/plasma-login-greeter-patched"
+          df -h
       - name: Verify original QA artifact and add only disposable test fixture
         working-directory: fixture
         run: |
@@ -50,12 +76,15 @@ jobs:
           sudo chgrp "$(id -gn)" /dev/kvm
           unsquashfs -d work/avatar-qa work/test-update.raw
           cp "$RUNNER_TEMP/avatar-probe/avatar-property-probe" work/avatar-qa/
+          cp "$RUNNER_TEMP/avatar-probe/plasma-login-greeter-patched" work/avatar-qa/
+          cp "$RUNNER_TEMP/avatar-probe/kcm-lifecycle-visual" work/avatar-qa/kcm-lifecycle
           python3 ../qa-avatar/prepare_fixture.py
           # The disposable update-disk harness is modified; verify signed OTA
           # payloads themselves are still byte-identical to their manifest.
           (cd work/avatar-qa && sha256sum --strict -c SHA256SUMS)
           mksquashfs work/avatar-qa work/avatar-test.raw -noappend -no-progress -noD -noI -processors 2
           mv work/avatar-test.raw work/test-update.raw
+          rm -rf work/avatar-qa
       - name: Native real greeter UID and AccountsService test with both encrypted homes locked
         working-directory: fixture
         run: TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/avatar-property python3 tests/boot.py
@@ -63,5 +92,7 @@ jobs:
         if: always() && hashFiles('fixture/evidence/avatar-property/installed.txt') != ''
         with:
           name: isolated-avatar-qa-serial
-          path: fixture/evidence/avatar-property/installed.txt
+          path: |
+            fixture/evidence/avatar-property/installed.txt
+            fixture/evidence/avatar-property/avatar-*.ppm
           retention-days: 1
