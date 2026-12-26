@@ -252,6 +252,35 @@ def launch():
                             if not selector or selector.isVisible() or not keyboard or not keyboard.isVisible():
                                 print("Keyboard step should contain only the keyboard chooser",file=sys.stderr); app.exit(6); return
                         if page == 8:
+                            # Give the translated/wrapped labels a layout pass
+                            # before comparing both tiles in their real container.
+                            settled = QEventLoop()
+                            QTimer.singleShot(50, settled.quit)
+                            settled.exec()
+                            grid = window.findChild(QQuickItem, "welcomeActions")
+                            try_card = window.findChild(QQuickItem, "tryTuxOS")
+                            install_card = window.findChild(QQuickItem, "installTuxOS")
+                            if (not grid or not try_card or not install_card
+                                    or min(try_card.width(), install_card.width(), try_card.height(), install_card.height()) <= 0
+                                    or abs(try_card.width() - install_card.width()) > 2
+                                    or abs(try_card.height() - install_card.height()) > 2
+                                    or abs(try_card.x()) > 2
+                                    or abs(try_card.y()) > 2):
+                                print("Welcome tiles must have equal dimensions", width, height, language, file=sys.stderr)
+                                app.exit(6)
+                                return
+                            if grid.property("columns") == 2:
+                                aligned = (abs(try_card.y() - install_card.y()) <= 2
+                                           and abs(try_card.x() + try_card.width() + grid.property("columnSpacing") - install_card.x()) <= 2
+                                           and abs(install_card.x() + install_card.width() - grid.width()) <= 2)
+                            else:
+                                aligned = (abs(try_card.x() - install_card.x()) <= 2
+                                           and abs(try_card.y() + try_card.height() + grid.property("rowSpacing") - install_card.y()) <= 2
+                                           and abs(install_card.width() - grid.width()) <= 2)
+                            if not aligned or abs(install_card.y() + install_card.height() - grid.height()) > 2:
+                                print("Welcome tiles are misaligned", width, height, language, file=sys.stderr)
+                                app.exit(6)
+                                return
                             for name, word in (("tryTuxOS",87),("installTuxOS",25),("liveShutdown",85),("liveRestart",27)):
                                 button=window.findChild(QQuickItem,name)
                                 card = name in ("tryTuxOS", "installTuxOS")
@@ -262,7 +291,13 @@ def launch():
                                     return
                                 if card:
                                     label = button.findChild(QQuickItem, name + "Title")
-                                    if button.property("text") or not label or not label.isVisible() or label.property("text") != button.property("titleText") or label.height() <= 0:
+                                    detail = button.findChild(QQuickItem, name + "Detail")
+                                    if (button.property("text") or not label or not label.isVisible()
+                                            or label.property("text") != button.property("titleText") or label.height() <= 0
+                                            or not detail or not detail.isVisible() or detail.property("text") != button.property("detail")
+                                            or detail.height() <= 0
+                                            or label.property("contentHeight") > label.height() + 2
+                                            or detail.property("contentHeight") > detail.height() + 2):
                                         print("Welcome card title missing or duplicated",width,height,language,name,file=sys.stderr)
                                         app.exit(6)
                                         return

@@ -104,7 +104,7 @@ def exercise(window, controller):
                     report("DISK_ERROR")
                     return
             if page == 3:
-                obj("full").setProperty("text","Astrunaut")
+                obj("full").setProperty("text","Astronaut")
                 obj("user").setProperty("text","Astronaut")
                 if obj("user").property("text") != "astronaut":
                     raise ValueError("case")
