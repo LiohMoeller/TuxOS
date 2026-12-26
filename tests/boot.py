@@ -448,7 +448,17 @@ with tempfile.TemporaryDirectory() as tmp:
             qmp("screendump",filename=str((out/f"installed-{attempt}.ppm").absolute()))
             if attempt == 1:
                 wait_for("BACKUP_OFFER",120)
-                click_label(out/"backup-first-login.ppm","Later",case_sensitive=True)
+                # Native popup can take focus only after its first click.
+                # Retry only if the same real Later button is still visible;
+                # stop immediately when the guest confirms it was dismissed.
+                for _ in range(3):
+                    click_label(out/"backup-first-login.ppm","Later",timeout=15,case_sensitive=True)
+                    for _ in range(10):
+                        if "QA_BACKUP_LATER" in serial.read_text(errors="replace"):
+                            break
+                        time.sleep(1)
+                    if "QA_BACKUP_LATER" in serial.read_text(errors="replace"):
+                        break
                 wait_for("BACKUP_LATER",45)
             wait_for("DEVICE_PLACES_READY",90,attempt)
             frame=out/f"dolphin-places-{attempt}.ppm"
@@ -457,15 +467,16 @@ with tempfile.TemporaryDirectory() as tmp:
             # panel; #214 showed genuine USB data below its initial viewport.
             # Maximize using Plasma's real shortcut, then scroll the Places
             # pane, preserving unaltered screenshots for review.
-            qmp("send-key",keys=[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f10"}],**{"hold-time":60})
+            # #215 proved shortcut was not applied and the pointer scrolled
+            # wallpaper. Locate the actual title and double-click it, then
+            # locate a genuine sidebar item so the pointer is inside Places
+            # irrespective of window geometry or maximize state.
+            click_label(out/f"dolphin-title-{attempt}.ppm","Dolphin",timeout=20,case_sensitive=True)
+            qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":True}}])
+            time.sleep(.10)
+            qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":False}}])
             time.sleep(1)
-            qmp("screendump",filename=str((out/f"dolphin-overview-{attempt}.ppm").absolute()))
-            from PIL import Image
-            with Image.open(out/f"dolphin-overview-{attempt}.ppm") as overview:
-                dw,dh=overview.size
-            qmp("input-send-event",events=[
-                {"type":"abs","data":{"axis":"x","value":int(.065*32767)}},
-                {"type":"abs","data":{"axis":"y","value":int(.80*32767)}}])
+            click_label(out/f"dolphin-overview-{attempt}.ppm","Recent Files",timeout=20,case_sensitive=True)
             for _ in range(5):
                 qmp("input-send-event",events=[{"type":"btn","data":{"button":"wheel-down","down":True}}])
                 qmp("input-send-event",events=[{"type":"btn","data":{"button":"wheel-down","down":False}}])
