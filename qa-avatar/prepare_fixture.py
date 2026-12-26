@@ -80,6 +80,17 @@ guest_path.write_text(guest)
 
 host_path = Path("tests/boot.py")
 host = host_path.read_text()
+# Real #211 and avatar #4 screenshots show Cosmonaut on a gold wallpaper
+# blur; luminance OCR reads only "Cosmona". Blue-channel OCR at 2x reads
+# both exact labels. Keep original frames and require exact unique words.
+old = 'for scale,psm in ((2,"11"),(1,"11"),(2,"6")):\n                    prepared=ImageOps.autocontrast(original.resize('
+new = 'for channel,scale,psm in ((original,2,"11"),(blue,2,"11"),(original,1,"11"),(original,2,"6")):\n                    prepared=ImageOps.autocontrast(channel.resize('
+assert host.count(old) == 1
+host = host.replace(old,new)
+old = 'original=im.convert("L")\n                boxes=None'
+new = 'original=im.convert("L")\n                    blue=im.convert("RGB").getchannel("B")\n                boxes=None'
+assert host.count(old) == 1
+host = host.replace(old,new)
 needle = '                        if "QA_KCM_RUNTIME" in output:\n                            break\n'
 assert host.count(needle) == 1
 host = host.replace(needle, """                        if "QA_AVATAR_VISUAL_READY" in output:
@@ -93,7 +104,18 @@ host = host.replace(needle, """                        if "QA_AVATAR_VISUAL_READ
                                 rendered = subprocess.check_output(
                                     ["tesseract", str(screen), "stdout", "--psm", "11"],
                                     text=True, stderr=subprocess.DEVNULL).lower()
-                                if all(word in rendered for word in ("astronaut", "cosmonaut", "password")):
+                                from PIL import ImageOps
+                                import io
+                                with Image.open(screen) as im:
+                                    blue = im.convert("RGB").getchannel("B")
+                                    blue = ImageOps.autocontrast(blue.resize(
+                                        (blue.width*2,blue.height*2),Image.Resampling.LANCZOS))
+                                    data=io.BytesIO()
+                                    blue.save(data,format="PNG")
+                                names=subprocess.check_output(
+                                    ["tesseract","stdin","stdout","--psm","11"],
+                                    input=data.getvalue(),stderr=subprocess.DEVNULL).decode().lower()
+                                if "password" in rendered and all(word in names.split() for word in ("astronaut", "cosmonaut")):
                                     break
                                 press("shift")
                                 time.sleep(1)
