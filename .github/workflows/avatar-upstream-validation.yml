@@ -46,8 +46,8 @@ jobs:
           python3 qa-avatar/prepare_lifecycle.py
           docker run --rm -v "$PWD/qa-avatar:/src:ro" -v "$PWD/fixture/users-kcm:/kcm:ro" \
             -v "$RUNNER_TEMP/avatar-probe:/out" debian:sid bash -ec '
-              test -r /usr/share/keyrings/debian-archive-keyring.gpg
-              echo "deb-src [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian sid main" > /etc/apt/sources.list.d/avatar-qa-src.list
+              test "$(grep -c "^Types: deb$" /etc/apt/sources.list.d/debian.sources)" -ge 1
+              sed -i "s/^Types: deb$/Types: deb deb-src/" /etc/apt/sources.list.d/debian.sources
               apt-get -o APT::Update::Error-Mode=any update -qq
               apt-get install -y --no-install-recommends build-essential dpkg-dev patch cmake libsystemd-dev libcrypt-dev libkf6kcmutils-dev
               apt-get build-dep -y --no-install-recommends plasma-login-manager
