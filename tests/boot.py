@@ -195,9 +195,16 @@ with tempfile.TemporaryDirectory() as tmp:
                 with Image.open(frame) as im:
                     width,height=im.size
                     original=im.convert("L")
+                    blue=im.convert("RGB").getchannel("B")
                 boxes=None
-                for scale,psm in ((2,"11"),(1,"11"),(2,"6")):
-                    prepared=ImageOps.autocontrast(original.resize(
+                # The gold Saturn blur obscures the unselected account in
+                # luminance OCR (Cosmonaut becomes Cosmona). The unchanged
+                # blue channel retains contrast on both real account labels.
+                scans=[(original,2,"11"),(original,1,"11"),(original,2,"6")]
+                if wake_greeter:
+                    scans.insert(1,(blue,2,"11"))
+                for channel,scale,psm in scans:
+                    prepared=ImageOps.autocontrast(channel.resize(
                         (scale*width,scale*height),Image.Resampling.LANCZOS))
                     data=io.BytesIO()
                     prepared.save(data,format="PNG")
