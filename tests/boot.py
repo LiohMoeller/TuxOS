@@ -577,6 +577,9 @@ with tempfile.TemporaryDirectory() as tmp:
                                 press("shift")
                                 time.sleep(1)
                             else:
+                                for line in serial.read_text(errors="replace").splitlines():
+                                    if line.startswith(("QA_SWITCH_", "QA_HOME_", "QA_KCM_")):
+                                        print(line, flush=True)
                                 raise RuntimeError("Switch greeter controls did not appear after wake: " + label)
                             click_label(screen, name, timeout=60, case_sensitive=True)
                             click_label(screen, "Password", timeout=15, case_sensitive=True)

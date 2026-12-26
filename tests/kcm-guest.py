@@ -232,6 +232,45 @@ def avatar_visibility(name, icon):
             result = session_command(reader, "test", "-r", str(path), check=False)
             print("QA_SWITCH_AVATAR", name, reader, path, result.returncode == 0, flush=True)
 
+def greeter_sessions():
+    # Do not act on a stale graphical seat. The upstream greeter remains
+    # alive for a five-second handoff after a fresh login, then closes.
+    sessions = subprocess.check_output(["loginctl", "list-sessions", "--no-legend", "--no-pager"],
+                                       text=True).splitlines()
+    ids = [line.split()[0] for line in sessions if line.strip()]
+    result = []
+    for session in ids:
+        try:
+            if session_property(session, "Class") == "greeter":
+                result.append(session)
+        except subprocess.CalledProcessError:
+            pass
+    return result
+
+def report_seat(label):
+    # Only bounded logind identity/state/VT metadata and KWin presence. Do
+    # not dump PAM, process environments, account records or credentials.
+    active = active_session()
+    vt = Path("/sys/class/tty/tty0/active").read_text().strip()
+    greeters = greeter_sessions()
+    details = []
+    for session in greeters:
+        try:
+            details.append(session + ":" + session_property(session, "State") + ":tty" +
+                           session_property(session, "VTNr"))
+        except subprocess.CalledProcessError:
+            details.append(session + ":closed")
+    print("QA_SWITCH_SEAT", label, "active=" + active, "vt=" + vt,
+          "greeters=" + ",".join(details),
+          "kwin=" + ",".join(process_ids("plasmalogin", "kwin_wayland")), flush=True)
+
+def wait_fresh_login_handoff(name):
+    report_seat("after-fresh-" + name)
+    wait_until(lambda: not greeter_sessions() and
+               not process_ids("plasmalogin", "kwin_wayland"),
+               "previous greeter completed its upstream login handoff", 30)
+    report_seat("handoff-complete-" + name)
+
 def switch_screen(name, session):
     # The same DisplayManager seat API used by Plasma's Switch User action.
     # Lock the original session first; the new session must not replace it.
@@ -239,19 +278,39 @@ def switch_screen(name, session):
                     "/ScreenSaver", "org.freedesktop.ScreenSaver", "Lock")
     wait_until(lambda: session_property(session, "LockedHint") == "yes",
                name + " screen locked")
+    report_seat("locked-" + name)
     session_command(name, "busctl", "call", "org.freedesktop.DisplayManager",
                     "/org/freedesktop/DisplayManager/Seat0",
                     "org.freedesktop.DisplayManager.Seat", "SwitchToGreeter")
     wait_until(lambda: active_session() and session_property(active_session(), "Class") == "greeter",
                "greeter activated")
+    report_seat("switched-from-" + name)
 
 def login_marker(label, name):
     # Wait for the actual greeter seat, then the host selects the rendered
     # account and enters its disposable credential via the virtual keyboard.
     wait_until(lambda: active_session() and session_property(active_session(), "Class") == "greeter",
                "greeter before " + name)
+    report_seat("before-" + label)
     print("QA_SWITCH_LOGIN_" + label, flush=True)
-    return wait_until(lambda: graphical(name), name + " graphical login", 150)
+    deadline = time.monotonic() + 150
+    report_after = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        try:
+            ready = graphical(name)
+        except (FileNotFoundError, ProcessLookupError, subprocess.CalledProcessError):
+            ready = None
+        if ready:
+            report_seat("login-complete-" + label)
+            return ready
+        if time.monotonic() >= report_after:
+            try:
+                report_seat("waiting-" + label)
+            except (FileNotFoundError, ProcessLookupError, subprocess.CalledProcessError):
+                pass
+            report_after = time.monotonic() + 5
+        time.sleep(1)
+    raise RuntimeError("Fast-switch test timed out: " + name + " graphical login")
 
 def fast_switch(icon):
     initial, _ = wait_until(lambda: graphical("astronaut"), "initial admin session")
@@ -265,6 +324,7 @@ def fast_switch(icon):
     wait_home_inactive("astronaut")
     normal, normal_shell = login_marker("NORMAL", "kcmtest")
     inspect_desktop("kcmtest")
+    wait_fresh_login_handoff("kcmtest")
     switch_screen("kcmtest", normal)
     admin, admin_shell = login_marker("ADMIN", "astronaut")
     inspect_desktop("astronaut")
@@ -274,6 +334,7 @@ def fast_switch(icon):
     check_other_home("astronaut", "kcmtest")
     check_other_home("kcmtest", "astronaut")
     print("QA_SWITCH_NORMAL_TO_ADMIN", flush=True)
+    wait_fresh_login_handoff("astronaut")
     switch_screen("astronaut", admin)
     returned, shell = login_marker("NORMAL_RETURN", "kcmtest")
     assert returned == normal and shell == normal_shell
