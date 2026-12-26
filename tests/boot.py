@@ -178,11 +178,14 @@ with tempfile.TemporaryDirectory() as tmp:
         def press(key):
             qmp("send-key",keys=[{"type":"qcode","data":key}],**{"hold-time":60})
             time.sleep(.14)
-        def click_label(frame, label, timeout=30, case_sensitive=False, require_enabled=False):
+        def click_label(frame, label, timeout=30, case_sensitive=False, require_enabled=False, wake_greeter=False):
             import csv, io
             from PIL import Image, ImageOps
             wanted = label.split() if case_sensitive else label.lower().split()
             for _ in range(timeout):
+                if wake_greeter:
+                    press("shift")
+                    time.sleep(.35)
                 qmp("screendump",filename=str(frame.absolute()))
                 # Different text sizes and Breeze button borders need both
                 # sparse and block OCR. In particular sparse OCR at scale 2
@@ -192,9 +195,16 @@ with tempfile.TemporaryDirectory() as tmp:
                 with Image.open(frame) as im:
                     width,height=im.size
                     original=im.convert("L")
+                    blue=im.convert("RGB").getchannel("B")
                 boxes=None
-                for scale,psm in ((2,"11"),(1,"11"),(2,"6")):
-                    prepared=ImageOps.autocontrast(original.resize(
+                # The gold Saturn blur obscures the unselected account in
+                # luminance OCR (Cosmonaut becomes Cosmona). The unchanged
+                # blue channel retains contrast on both real account labels.
+                scans=[(original,2,"11"),(original,1,"11"),(original,2,"6")]
+                if wake_greeter:
+                    scans.insert(1,(blue,2,"11"))
+                for channel,scale,psm in scans:
+                    prepared=ImageOps.autocontrast(channel.resize(
                         (scale*width,scale*height),Image.Resampling.LANCZOS))
                     data=io.BytesIO()
                     prepared.save(data,format="PNG")
@@ -526,21 +536,72 @@ with tempfile.TemporaryDirectory() as tmp:
                     press("esc")
                     wait_for("KCM_CREDENTIAL_CHANNEL", 60)
                     with kcm_channel as channel:
-                        test_credentials = ["".join(secrets.choice(string.ascii_letters+string.digits)
+                        test_credentials = ["".join(secrets.choice(string.ascii_lowercase+string.digits)
                                                    for _ in range(32)) for _ in range(2)]
                         channel.sendall(("\n".join([password, *test_credentials])+"\n").encode())
                         wait_for("KCM_CREDENTIALS_RECEIVED", 15)
                     # Exercise the real polkit agent, never install a permissive
                     # test policy or run the KCM as root. Read only rendered text.
-                    deadline = time.monotonic()+700
+                    deadline = time.monotonic()+1350
+                    switch_logins = set()
                     prompt_seen = False
                     authorized = 0
                     while time.monotonic() < deadline:
                         output = serial.read_text(errors="replace")
                         if "QA_FAIL" in output:
+                            # Show only bounded, known QA markers. Do not dump
+                            # the serial log or PAM/user-manager environments.
+                            for line in output.splitlines():
+                                if line.startswith(("QA_KCM_", "QA_SWITCH_", "QA_HOME_", "QA_FAIL_")):
+                                    print(line, flush=True)
                             raise RuntimeError("Installed KCM lifecycle failed")
                         if "QA_KCM_RUNTIME" in output:
                             break
+                        # The disposable guest drives the actual seat and lock
+                        # transitions. Select the rendered account before
+                        # sending its credential; never assume a selected user.
+                        switch_targets = (("NORMAL", "Cosmonaut", test_credentials[1]),
+                                          ("ADMIN", "Astronaut", password),
+                                          ("NORMAL_RETURN", "Cosmonaut", test_credentials[1]),
+                                          ("ADMIN_RETURN", "Astronaut", password),
+                                          ("NORMAL_FRESH", "Cosmonaut", test_credentials[1]),
+                                          ("ADMIN_REUSE", "Astronaut", password))
+                        pending = next(((label, name, credential) for label, name, credential in switch_targets
+                                        if label not in switch_logins and
+                                        "QA_SWITCH_LOGIN_" + label + "\n" in output), None)
+                        if pending:
+                            label, name, credential = pending
+                            screen = out / ("switch-" + label.lower() + ".ppm")
+                            # As on the first installed login, Plasma may
+                            # start with only its clock/wallpaper visible. The
+                            # seat is registered before controls render; wake
+                            # with a non-printing key and require the actual
+                            # controls before clicking a specific account.
+                            wake_deadline = time.monotonic() + 45
+                            while time.monotonic() < wake_deadline:
+                                qmp("screendump", filename=str(screen.absolute()))
+                                greeter_text = subprocess.check_output(
+                                    ["tesseract", str(screen), "stdout", "--psm", "11"],
+                                    text=True, stderr=subprocess.DEVNULL).lower()
+                                if all(word in greeter_text for word in ("password", "restart", "shut down")):
+                                    (out / ("switch-" + label.lower() + "-awake.ppm")).write_bytes(screen.read_bytes())
+                                    print("QA_SWITCH_GREETER_RENDERED", label, flush=True)
+                                    break
+                                press("shift")
+                                time.sleep(1)
+                            else:
+                                for line in serial.read_text(errors="replace").splitlines():
+                                    if line.startswith(("QA_SWITCH_", "QA_HOME_", "QA_KCM_")):
+                                        print(line, flush=True)
+                                raise RuntimeError("Switch greeter controls did not appear after wake: " + label)
+                            click_label(screen, name, timeout=45, case_sensitive=True, wake_greeter=True)
+                            click_label(screen, "Password", timeout=15, case_sensitive=True, wake_greeter=True)
+                            for key in credential:
+                                press(key)
+                            press("ret")
+                            switch_logins.add(label)
+                            time.sleep(2)
+                            continue
                         frame = out/"kcm-polkit-current.ppm"
                         qmp("screendump", filename=str(frame.absolute()))
                         rendered = subprocess.check_output(["tesseract", str(frame), "stdout", "--psm", "11"],
@@ -577,7 +638,7 @@ with tempfile.TemporaryDirectory() as tmp:
                         raise TimeoutError("Installed KCM lifecycle or authorization did not complete")
                     if not authorized:
                         raise RuntimeError("No real polkit authorization prompt observed")
-                    for marker in ("KCM_LUKS_PASSWORD", "KCM_PAM_LOGIN", "KCM_AVATAR_SYNC", "KCM_POLKIT_DENIED"):
+                    for marker in ("KCM_LUKS_PASSWORD", "KCM_PAM_LOGIN", "KCM_AVATAR_SYNC", "KCM_POLKIT_DENIED", "SWITCH_NORMAL_TO_ADMIN", "SWITCH_ADMIN_TO_NORMAL", "SWITCH_SESSION_ISOLATION"):
                         wait_for(marker, 5)
                     print("QA_KCM_REAL_POLKIT_AUTHORIZATION", flush=True)
                     (out/"kcm-polkit-current.ppm").unlink(missing_ok=True)
