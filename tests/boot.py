@@ -178,11 +178,14 @@ with tempfile.TemporaryDirectory() as tmp:
         def press(key):
             qmp("send-key",keys=[{"type":"qcode","data":key}],**{"hold-time":60})
             time.sleep(.14)
-        def click_label(frame, label, timeout=30, case_sensitive=False, require_enabled=False):
+        def click_label(frame, label, timeout=30, case_sensitive=False, require_enabled=False, wake_greeter=False):
             import csv, io
             from PIL import Image, ImageOps
             wanted = label.split() if case_sensitive else label.lower().split()
             for _ in range(timeout):
+                if wake_greeter:
+                    press("shift")
+                    time.sleep(.35)
                 qmp("screendump",filename=str(frame.absolute()))
                 # Different text sizes and Breeze button borders need both
                 # sparse and block OCR. In particular sparse OCR at scale 2
@@ -572,6 +575,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                     ["tesseract", str(screen), "stdout", "--psm", "11"],
                                     text=True, stderr=subprocess.DEVNULL).lower()
                                 if all(word in greeter_text for word in ("password", "restart", "shut down")):
+                                    (out / ("switch-" + label.lower() + "-awake.ppm")).write_bytes(screen.read_bytes())
                                     print("QA_SWITCH_GREETER_RENDERED", label, flush=True)
                                     break
                                 press("shift")
@@ -581,8 +585,8 @@ with tempfile.TemporaryDirectory() as tmp:
                                     if line.startswith(("QA_SWITCH_", "QA_HOME_", "QA_KCM_")):
                                         print(line, flush=True)
                                 raise RuntimeError("Switch greeter controls did not appear after wake: " + label)
-                            click_label(screen, name, timeout=60, case_sensitive=True)
-                            click_label(screen, "Password", timeout=15, case_sensitive=True)
+                            click_label(screen, name, timeout=45, case_sensitive=True, wake_greeter=True)
+                            click_label(screen, "Password", timeout=15, case_sensitive=True, wake_greeter=True)
                             for key in credential:
                                 press(key)
                             press("ret")
