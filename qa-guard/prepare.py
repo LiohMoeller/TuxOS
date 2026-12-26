@@ -84,7 +84,7 @@ host=host.replace(needle,'''                        if "QA_GRAPHICAL_GUARD_COMPL
 # The genuine greeter keeps the rejected password selected rather than
 # restoring its placeholder. Clear only this observed retry field, before
 # the existing gate requires the visible empty Password control again.
-needle='                            wake_deadline = time.monotonic() + 45\\n'
+needle='                            wake_deadline = time.monotonic() + 45\n'
 assert host.count(needle)==1
 host=host.replace(needle,'''                            if label=="NORMAL" and "QA_GRAPHICAL_WRONG_PASSWORD_DENIED" in output:
                                 retry=out/"switch-normal-retry-before-clear.ppm"
