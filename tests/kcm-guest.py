@@ -133,6 +133,39 @@ def wait_until(predicate, description, timeout=90):
         time.sleep(1)
     raise RuntimeError("Fast-switch test timed out: " + description)
 
+def wait_home_inactive(name):
+    # An unmounted path does not mean the home operation has finished.
+    # homed can still be deactivating/committing the encrypted image after
+    # PAM closes. Wait for its authoritative state as well as the mount.
+    previous = None
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        states = {str(row[0]): str(row[2]) for row in home.ListHomes(timeout=5)}
+        state = states.get(name)
+        mounted = os.path.ismount("/home/" + name)
+        if (state, mounted) != previous:
+            print("QA_HOME_STATE", name, state, "mounted=" + str(mounted), flush=True)
+            previous = (state, mounted)
+        if state == "inactive" and not mounted:
+            return
+        time.sleep(1)
+    raise RuntimeError("Home did not become inactive: " + name)
+
+def activate_after_logout(name, value):
+    # A legitimate race can also begin between the state observation and
+    # this D-Bus call (e.g. background PAM cleanup). Retry only the exact
+    # transient HomeBusy error and never authentication or integrity errors.
+    deadline = time.monotonic() + 90
+    while True:
+        try:
+            home.ActivateHome(name, secret(value), timeout=180)
+            return
+        except dbus.DBusException as exc:
+            if exc.get_dbus_name() != "org.freedesktop.home1.HomeBusy" or time.monotonic() >= deadline:
+                raise
+            print("QA_HOME_BUSY_RETRY", name, flush=True)
+            time.sleep(1)
+
 def process_ids(name, process):
     result = subprocess.run(["pgrep", "-u", name, "-x", process], text=True,
                             capture_output=True)
@@ -228,8 +261,8 @@ def fast_switch(icon):
     # session while the normal session remains online. End the initial QA
     # setup session with logind, waiting for homed to lock the home.
     subprocess.run(["loginctl", "terminate-session", initial], check=True)
-    wait_until(lambda: not os.path.ismount("/home/astronaut") and
-               not process_ids("astronaut", "plasmashell"), "admin setup logout")
+    wait_until(lambda: not process_ids("astronaut", "plasmashell"), "admin setup logout")
+    wait_home_inactive("astronaut")
     normal, normal_shell = login_marker("NORMAL", "kcmtest")
     inspect_desktop("kcmtest")
     switch_screen("kcmtest", normal)
@@ -254,8 +287,8 @@ def fast_switch(icon):
     inspect_desktop("astronaut")
     assert process_ids("kcmtest", "plasmashell") == normal_shell
     subprocess.run(["loginctl", "terminate-session", normal], check=True)
-    wait_until(lambda: not os.path.ismount("/home/kcmtest") and
-               not process_ids("kcmtest", "plasmashell"), "normal logout")
+    wait_until(lambda: not process_ids("kcmtest", "plasmashell"), "normal logout")
+    wait_home_inactive("kcmtest")
     assert graphical("astronaut") == (admin, admin_shell)
     print("QA_SWITCH_SESSION_ISOLATION", flush=True)
 
@@ -273,17 +306,13 @@ try:
     else:
         raise RuntimeError("Old credential still accepted")
     pam_login(values[2])
-    for _ in range(60):
-        if not os.path.ismount("/home/kcmtest"):
-            break
-        time.sleep(1)
-    assert not os.path.ismount("/home/kcmtest")
-    home.ActivateHome("kcmtest", secret(values[2]), timeout=180)
+    wait_home_inactive("kcmtest")
+    activate_after_logout("kcmtest", values[2])
     assert os.path.ismount("/home/kcmtest")
     assert Path("/home/kcmtest/.qa-kcm-login").is_file()
     print("QA_KCM_PAM_LOGIN", flush=True)
     home.DeactivateHome("kcmtest", timeout=60)
-    assert not os.path.ismount("/home/kcmtest")
+    wait_home_inactive("kcmtest")
     print("QA_KCM_LUKS_PASSWORD", flush=True)
     accounts = dbus.Interface(bus.get_object("org.freedesktop.Accounts", "/org/freedesktop/Accounts"),
                              "org.freedesktop.Accounts")

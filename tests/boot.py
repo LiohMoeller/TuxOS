@@ -539,6 +539,11 @@ with tempfile.TemporaryDirectory() as tmp:
                     while time.monotonic() < deadline:
                         output = serial.read_text(errors="replace")
                         if "QA_FAIL" in output:
+                            # Show only bounded, known QA markers. Do not dump
+                            # the serial log or PAM/user-manager environments.
+                            for line in output.splitlines():
+                                if line.startswith(("QA_KCM_", "QA_SWITCH_", "QA_HOME_", "QA_FAIL_")):
+                                    print(line, flush=True)
                             raise RuntimeError("Installed KCM lifecycle failed")
                         if "QA_KCM_RUNTIME" in output:
                             break
