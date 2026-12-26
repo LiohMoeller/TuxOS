@@ -1,0 +1,79 @@
+name: Homed graphical fail-closed upstream investigation (QA only)
+on:
+  pull_request:
+    paths:
+      - 'qa-guard/**'
+      - '.github/workflows/homed-graphical-guard.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: a0d8b9bcfc9a7c3bf83ddde9a85047ee4e3e24dd
+          path: fixture
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: qualification-inputs
+          run-id: 51999472071
+          github-token: ${{ github.token }}
+          path: fixture
+      - name: Build actual patched Debian Plasma Login Manager helper
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/guard"
+          docker run --rm -v "$PWD/qa-guard:/src:ro" -v "$RUNNER_TEMP/guard:/out" debian:sid bash -ec '
+            test "$(grep -c "^Types: deb$" /etc/apt/sources.list.d/debian.sources)" -ge 1
+            sed -i "s/^Types: deb$/Types: deb deb-src/" /etc/apt/sources.list.d/debian.sources
+            apt-get -o APT::Update::Error-Mode=any update -qq
+            apt-get install -y --no-install-recommends build-essential dpkg-dev patch
+            apt-get build-dep -y --no-install-recommends plasma-login-manager
+            mkdir /build && cd /build
+            apt-get source plasma-login-manager=6.7.4-3
+            cd plasma-login-manager-6.7.4
+            patch -p1 < /src/plasma-login-manager-6.7.4-homed-guard.patch
+            DEB_BUILD_OPTIONS="nocheck parallel=2 noautodbgsym" dpkg-buildpackage -b -us -uc -j2
+            mkdir /extract
+            dpkg-deb -x ../plasma-login-manager_6.7.4-3_amd64.deb /extract
+            mapfile -t binaries < <(find /extract -type f -name plasmalogin-helper)
+            test "${#binaries[@]}" = 1
+            install -m755 "${binaries[0]}" /out/plasmalogin-helper-patched
+          '
+      - name: Verify signed inputs and add only disposable test harness
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          sha256sum --strict -c qa-manifest.sha256
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf fdisk e2fsprogs tesseract-ocr python3-pil squashfs-tools
+          sudo chgrp "$(id -gn)" /dev/kvm
+          unsquashfs -d work/guard-qa work/test-update.raw
+          cp "$RUNNER_TEMP/guard/plasmalogin-helper-patched" work/guard-qa/
+          python3 ../qa-guard/prepare.py
+          python3 -m py_compile work/guard-qa/kcm-guest.py tests/boot.py
+          rm -rf work/guard-qa/__pycache__
+          (cd work/guard-qa && sha256sum --strict -c SHA256SUMS)
+          mksquashfs work/guard-qa work/guard-test.raw -noappend -no-progress -noD -noI -processors 2
+          mv work/guard-test.raw work/test-update.raw
+          rm -rf work/guard-qa
+      - name: Require genuine wrong-password and insufficient-space graphical denial
+        working-directory: fixture
+        run: TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/guard python3 tests/boot.py
+      - uses: actions/upload-artifact@v6
+        if: always() && hashFiles('fixture/evidence/guard/installed.txt') != ''
+        with:
+          name: native-graphical-guard
+          path: |
+            fixture/evidence/guard/installed.txt
+            fixture/evidence/guard/switch-*.ppm
+            fixture/evidence/guard/guard-rejected.ppm
+            fixture/evidence/guard/kcm-polkit-current.ppm
+          retention-days: 1
