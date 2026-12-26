@@ -1,0 +1,55 @@
+--- a/src/helper/backend/PamBackend.cpp
++++ b/src/helper/backend/PamBackend.cpp
+@@ -19,6 +19,7 @@
+ #include <QtCore/QString>
+ 
+ #include <pwd.h>
++#include <cstring>
+ #include <stdlib.h>
+ 
+ namespace PLASMALOGIN
+@@ -229,6 +230,17 @@
+     return result;
+ }
+ 
++// systemd-homed deliberately synthesizes this NSS tuple while an encrypted
++// home is unavailable, allowing its special terminal recovery shell to
++// unlock it. It is not a usable graphical desktop environment.
++static bool unavailableHomedHome(const QString &user)
++{
++    const passwd *pw = getpwnam(qPrintable(user));
++    return pw && pw->pw_dir && pw->pw_shell
++        && std::strcmp(pw->pw_dir, "/") == 0
++        && QString::fromLocal8Bit(pw->pw_shell).endsWith(QStringLiteral("/systemd-home-fallback-shell"));
++}
++
+ bool PamBackend::authenticate()
+ {
+     if (!m_pam->authenticate()) {
+@@ -237,6 +249,11 @@
+     }
+     if (!m_pam->acctMgmt()) {
+         m_app->error(m_pam->errorString(), Auth::ERROR_AUTHENTICATION);
++        return false;
++    }
++    if (!m_greeter && unavailableHomedHome(userName())) {
++        qWarning() << "Refusing graphical login: encrypted home unavailable";
++        m_app->error(QStringLiteral("Unable to unlock the encrypted home directory."), Auth::ERROR_AUTHENTICATION);
+         return false;
+     }
+     return true;
+@@ -273,6 +290,14 @@
+     }
+     if (!m_pam->openSession()) {
+         m_app->error(m_pam->errorString(), Auth::ERROR_INTERNAL);
++        return false;
++    }
++    // Recheck after PAM session hooks in case the home became unavailable
++    // between authentication and session establishment. Close PAM resources.
++    if (sessionClass == QLatin1String("user") && unavailableHomedHome(userName())) {
++        qWarning() << "Refusing graphical session: encrypted home unavailable";
++        closeSession();
++        m_app->error(QStringLiteral("Unable to unlock the encrypted home directory."), Auth::ERROR_AUTHENTICATION);
+         return false;
+     }
+     sessionEnv.insert(m_pam->getEnv());
