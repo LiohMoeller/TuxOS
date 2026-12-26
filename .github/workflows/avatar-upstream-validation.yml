@@ -1,0 +1,67 @@
+name: Homed avatar upstream investigation (QA only)
+on:
+  pull_request:
+    paths:
+      - 'qa-avatar/**'
+      - '.github/workflows/avatar-upstream-validation.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-property:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: b194c3a564c53023e5a6e652b7dd00e027135740
+          path: fixture
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: qualification-inputs
+          run-id: 51981443898
+          github-token: ${{ github.token }}
+          path: fixture
+      - name: Build real KDE and Qt D-Bus probe on Debian Sid
+        run: |
+          mkdir -p "$RUNNER_TEMP/avatar-probe"
+          docker run --rm -v "$PWD/qa-avatar:/src:ro" -v "$RUNNER_TEMP/avatar-probe:/out" debian:sid bash -ec '
+            apt-get update -qq
+            apt-get install -y --no-install-recommends g++ pkg-config qt6-base-dev libkf6coreaddons-dev
+            dpkg-query -W libkf6coreaddons6 libqt6core6t64
+            g++ -std=c++20 -Wall -Wextra -Werror -fPIC -O2 \
+              -I/usr/include/KF6/KCoreAddons $(pkg-config --cflags Qt6Core Qt6DBus Qt6Gui) \
+              /src/avatar_property_probe.cpp -o /out/avatar-property-probe \
+              -lKF6CoreAddons $(pkg-config --libs Qt6Core Qt6DBus Qt6Gui)
+            chmod 755 /out/avatar-property-probe
+            runuser -u nobody -- /out/avatar-property-probe --unit
+          '
+      - name: Verify original QA artifact and add only disposable test fixture
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          sha256sum --strict -c qa-manifest.sha256
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf fdisk e2fsprogs tesseract-ocr python3-pil squashfs-tools
+          sudo chgrp "$(id -gn)" /dev/kvm
+          unsquashfs -d work/avatar-qa work/test-update.raw
+          cp "$RUNNER_TEMP/avatar-probe/avatar-property-probe" work/avatar-qa/
+          python3 ../qa-avatar/prepare_fixture.py
+          # The disposable update-disk harness is modified; verify signed OTA
+          # payloads themselves are still byte-identical to their manifest.
+          (cd work/avatar-qa && sha256sum --strict -c SHA256SUMS)
+          mksquashfs work/avatar-qa work/avatar-test.raw -noappend -no-progress -noD -noI -processors 2
+          mv work/avatar-test.raw work/test-update.raw
+      - name: Native real greeter UID and AccountsService test with both encrypted homes locked
+        working-directory: fixture
+        run: TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/avatar-property python3 tests/boot.py
+      - uses: actions/upload-artifact@v6
+        if: always() && hashFiles('fixture/evidence/avatar-property/installed.txt') != ''
+        with:
+          name: isolated-avatar-qa-serial
+          path: fixture/evidence/avatar-property/installed.txt
+          retention-days: 1
