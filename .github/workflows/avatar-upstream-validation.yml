@@ -1,0 +1,110 @@
+name: Homed avatar upstream investigation (QA only)
+on:
+  pull_request:
+    paths:
+      - 'qa-avatar/**'
+      - '.github/workflows/avatar-upstream-validation.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-property:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: b194c3a564c53023e5a6e652b7dd00e027135740
+          path: fixture
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: qualification-inputs
+          run-id: 51981443898
+          github-token: ${{ github.token }}
+          path: fixture
+      - uses: actions/download-artifact@v5
+        with:
+          name: isolated-avatar-qa-serial
+          run-id: 51999490629
+          github-token: ${{ github.token }}
+          path: ocr-fixture
+      - name: Verify exact OCR on prior real VM capture before recompiling
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr python3-pil
+          python3 qa-avatar/greeter_ocr.py ocr-fixture/avatar-patched.ppm
+      - name: Build real KDE and Qt D-Bus probe on Debian Sid
+        run: |
+          mkdir -p "$RUNNER_TEMP/avatar-probe"
+          docker run --rm -v "$PWD/qa-avatar:/src:ro" -v "$RUNNER_TEMP/avatar-probe:/out" debian:sid bash -ec '
+            apt-get update -qq
+            apt-get install -y --no-install-recommends g++ pkg-config qt6-base-dev libkf6coreaddons-dev
+            dpkg-query -W libkf6coreaddons6 libqt6core6t64
+            g++ -std=c++20 -Wall -Wextra -Werror -fPIC -O2 \
+              -I/usr/include/KF6/KCoreAddons $(pkg-config --cflags Qt6Core Qt6DBus Qt6Gui) \
+              /src/avatar_property_probe.cpp -o /out/avatar-property-probe \
+              -lKF6CoreAddons $(pkg-config --libs Qt6Core Qt6DBus Qt6Gui)
+            chmod 755 /out/avatar-property-probe
+            runuser -u nobody -- /out/avatar-property-probe --unit
+          '
+      - name: Compile exact patched Debian Plasma Login Manager and existing visual QA helper
+        run: |
+          set -euo pipefail
+          python3 qa-avatar/prepare_lifecycle.py
+          docker run --rm -v "$PWD/qa-avatar:/src:ro" -v "$PWD/fixture/users-kcm:/kcm:ro" \
+            -v "$RUNNER_TEMP/avatar-probe:/out" debian:sid bash -ec '
+              test "$(grep -c "^Types: deb$" /etc/apt/sources.list.d/debian.sources)" -ge 1
+              sed -i "s/^Types: deb$/Types: deb deb-src/" /etc/apt/sources.list.d/debian.sources
+              apt-get -o APT::Update::Error-Mode=any update -qq
+              apt-get install -y --no-install-recommends build-essential dpkg-dev patch cmake libsystemd-dev libcrypt-dev libkf6kcmutils-dev
+              apt-get build-dep -y --no-install-recommends plasma-login-manager
+              mkdir /build && cd /build
+              apt-get source plasma-login-manager=6.7.4-3
+              cd plasma-login-manager-6.7.4
+              patch -p1 < /src/plasma-login-manager-6.7.4-avatar.patch
+              DEB_BUILD_OPTIONS="nocheck parallel=2 noautodbgsym" dpkg-buildpackage -b -us -uc -j2
+              mkdir /extract
+              dpkg-deb -x ../plasma-login-manager_6.7.4-3_amd64.deb /extract
+              mapfile -t binaries < <(find /extract -type f -name plasma-login-greeter)
+              test "${#binaries[@]}" = 1
+              install -m755 "${binaries[0]}" /out/plasma-login-greeter-patched
+              cmake -S /kcm -B /build/kcm-qa -DCMAKE_BUILD_TYPE=Release -DTUXOS_KCM_QA=1
+              cmake --build /build/kcm-qa --target tuxos-kcm-lifecycle --parallel 2
+              install -m755 /build/kcm-qa/bin/tuxos-kcm-lifecycle /out/kcm-lifecycle-visual
+            '
+          sha256sum "$RUNNER_TEMP/avatar-probe/plasma-login-greeter-patched"
+          df -h
+      - name: Verify original QA artifact and add only disposable test fixture
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          sha256sum --strict -c qa-manifest.sha256
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf fdisk e2fsprogs tesseract-ocr python3-pil squashfs-tools
+          sudo chgrp "$(id -gn)" /dev/kvm
+          unsquashfs -d work/avatar-qa work/test-update.raw
+          cp "$RUNNER_TEMP/avatar-probe/avatar-property-probe" work/avatar-qa/
+          cp "$RUNNER_TEMP/avatar-probe/plasma-login-greeter-patched" work/avatar-qa/
+          cp "$RUNNER_TEMP/avatar-probe/kcm-lifecycle-visual" work/avatar-qa/kcm-lifecycle
+          python3 ../qa-avatar/prepare_fixture.py
+          # The disposable update-disk harness is modified; verify signed OTA
+          # payloads themselves are still byte-identical to their manifest.
+          (cd work/avatar-qa && sha256sum --strict -c SHA256SUMS)
+          mksquashfs work/avatar-qa work/avatar-test.raw -noappend -no-progress -noD -noI -processors 2
+          mv work/avatar-test.raw work/test-update.raw
+          rm -rf work/avatar-qa
+      - name: Native real greeter UID and AccountsService test with both encrypted homes locked
+        working-directory: fixture
+        run: TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/avatar-property python3 tests/boot.py
+      - uses: actions/upload-artifact@v6
+        if: always() && hashFiles('fixture/evidence/avatar-property/installed.txt') != ''
+        with:
+          name: isolated-avatar-qa-serial
+          path: |
+            fixture/evidence/avatar-property/installed.txt
+            fixture/evidence/avatar-property/avatar-*.ppm
+          retention-days: 1
