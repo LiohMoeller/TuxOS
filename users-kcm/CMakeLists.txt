@@ -18,6 +18,7 @@ ki18n_install(po)
 
 option(TUXOS_KCM_QA "Build the isolated installed-guest lifecycle probe" OFF)
 if(TUXOS_KCM_QA)
+    add_executable(tuxos-home-capacity-test tests/home_capacity.cpp)
     add_executable(tuxos-kcm-lifecycle tests/lifecycle.cpp)
     target_link_libraries(tuxos-kcm-lifecycle PRIVATE Qt6::Gui KF6::CoreAddons KF6::KCMUtils)
 endif()
