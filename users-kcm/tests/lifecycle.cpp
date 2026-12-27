@@ -12,6 +12,9 @@
 #include <QIODevice>
 #include <QVariantList>
 #include <QUrl>
+#include <QImage>
+#include <QColor>
+#include <QTemporaryFile>
 #include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
@@ -71,12 +74,13 @@ int main(int argc, char **argv) {
             newPassword.size() >= 24 && oldPassword != newPassword, "INPUT");
     require(account(module, name).isEmpty(), "NEW_ACCOUNT");
     require(QMetaObject::invokeMethod(module, "add", Q_ARG(QString, name),
-        Q_ARG(QString, QStringLiteral("KCM QA user")), Q_ARG(QString, oldPassword),
+        Q_ARG(QString, QStringLiteral("Cosmonaut")), Q_ARG(QString, oldPassword),
         Q_ARG(bool, false)), "INVOKE_CREATE");
     waitFor(module, "CREATE");
     std::fprintf(stderr, "QA_KCM_CREATE_OK\n");
     auto created = account(module, name);
-    require(!created.isEmpty() && !created.value(QStringLiteral("administrator")).toBool() &&
+    require(!created.isEmpty() && created.value(QStringLiteral("realName")).toString() == QStringLiteral("Cosmonaut") &&
+            !created.value(QStringLiteral("administrator")).toBool() &&
             !created.value(QStringLiteral("own")).toBool() &&
             created.value(QStringLiteral("inactive")).toBool(), "STANDARD_USER");
     require(QMetaObject::invokeMethod(module, "password", Q_ARG(QString, name),
@@ -90,8 +94,13 @@ int main(int argc, char **argv) {
     std::fprintf(stderr, "QA_KCM_PASSWORD_OK\n");
     const auto avatars = module->property("avatars").toList();
     require(!avatars.isEmpty(), "PLASMA_AVATARS");
+    QTemporaryFile visualAvatar;
+    require(visualAvatar.open(), "VISUAL_AVATAR");
+    QImage visual(256, 256, QImage::Format_RGB32);
+    visual.fill(QColor(36, 230, 91));
+    require(visual.save(&visualAvatar, "PNG") && visualAvatar.flush(), "VISUAL_AVATAR_IMAGE");
     require(QMetaObject::invokeMethod(module, "avatar", Q_ARG(QString, QStringLiteral("astronaut")),
-        Q_ARG(QUrl, avatars.first().toUrl()), Q_ARG(QString, adminPassword)), "INVOKE_AVATAR");
+        Q_ARG(QUrl, QUrl::fromLocalFile(visualAvatar.fileName())), Q_ARG(QString, adminPassword)), "INVOKE_AVATAR");
     waitFor(module, "AVATAR");
     require(!account(module, QStringLiteral("astronaut")).value(QStringLiteral("avatar")).toUrl().isEmpty(), "AVATAR_CACHE");
     return 0;

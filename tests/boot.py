@@ -365,6 +365,15 @@ with tempfile.TemporaryDirectory() as tmp:
                 shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", Path(tmp, "vars.fd"))
             command[command.index(usb_device + ",port=1")] = usb_device + ",port=2"
             command.extend(["-uuid", "59e6f015-0026-4ef9-96a6-088a8f2dc224"])
+        # Ordinary extra USB data is attached only after install, so the
+        # installer target count/selection remains unchanged.
+        data_usb=Path(tmp,"data-usb.raw")
+        data_usb.touch()
+        data_usb.open("rb+").truncate(64*1024**2)
+        subprocess.run(["mkfs.ext4","-q","-F","-L","QAUSB",str(data_usb)],check=True)
+        command.extend(["-device","qemu-xhci,id=qa-data-xhci",
+                        "-drive",f"file={data_usb},format=raw,if=none,id=qadata",
+                        "-device","usb-storage,drive=qadata,bus=qa-data-xhci.0,serial=TUXOSQADATA,removable=on"])
         command.extend(["-drive","file=work/test-update.raw,format=raw,if=none,readonly=on,id=update",
                         "-device","virtio-blk-pci,drive=update,serial=TUXOSUPDATE"])
         (out/"kernel.txt").rename(out/"live-kernel.txt")
@@ -439,8 +448,43 @@ with tempfile.TemporaryDirectory() as tmp:
             qmp("screendump",filename=str((out/f"installed-{attempt}.ppm").absolute()))
             if attempt == 1:
                 wait_for("BACKUP_OFFER",120)
-                click_label(out/"backup-first-login.ppm","Later",case_sensitive=True)
+                # Native popup can take focus only after its first click.
+                # Retry only if the same real Later button is still visible;
+                # stop immediately when the guest confirms it was dismissed.
+                for _ in range(3):
+                    click_label(out/"backup-first-login.ppm","Later",timeout=15,case_sensitive=True)
+                    for _ in range(10):
+                        if "QA_BACKUP_LATER" in serial.read_text(errors="replace"):
+                            break
+                        time.sleep(1)
+                    if "QA_BACKUP_LATER" in serial.read_text(errors="replace"):
+                        break
                 wait_for("BACKUP_LATER",45)
+            wait_for("DEVICE_PLACES_READY",90,attempt)
+            frame=out/f"dolphin-places-{attempt}.ppm"
+            # The actual Places label must be read from the native UI.
+            # The default 760x560 Dolphin window scrolls the narrow Places
+            # panel; #214 showed genuine USB data below its initial viewport.
+            # Maximize using Plasma's real shortcut, then scroll the Places
+            # pane, preserving unaltered screenshots for review.
+            # #215 proved shortcut was not applied and the pointer scrolled
+            # wallpaper. Locate the actual title and double-click it, then
+            # locate a genuine sidebar item so the pointer is inside Places
+            # irrespective of window geometry or maximize state.
+            click_label(out/f"dolphin-title-{attempt}.ppm","Dolphin",timeout=20,case_sensitive=True)
+            qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":True}}])
+            time.sleep(.10)
+            qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":False}}])
+            time.sleep(1)
+            click_label(out/f"dolphin-overview-{attempt}.ppm","Recent Files",timeout=20,case_sensitive=True)
+            for _ in range(5):
+                qmp("input-send-event",events=[{"type":"btn","data":{"button":"wheel-down","down":True}}])
+                qmp("input-send-event",events=[{"type":"btn","data":{"button":"wheel-down","down":False}}])
+            time.sleep(.5)
+            click_label(frame,"QAUSB",timeout=45,case_sensitive=True)
+            wait_for("DEVICE_USB_MOUNTED",45,attempt)
+            wait_for("DEVICE_PLACES_DONE",45,attempt)
+            if attempt == 1:
                 for app in ("tuxupdate", "plasma-discover"):
                     wait_for("APP_"+app,90)
                     qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
@@ -539,6 +583,60 @@ with tempfile.TemporaryDirectory() as tmp:
                         output = serial.read_text(errors="replace")
                         if "QA_FAIL" in output:
                             raise RuntimeError("Installed KCM lifecycle failed")
+                        if "QA_AVATAR_VISUAL_READY" in output:
+                            assert os.environ.get("TUXOS_AVATAR_NATIVE")=="1"
+                            assert "QA_AVATAR_INSTALLED_PACKAGE_EXEC" in output and authorized
+                            from greeter_ocr import locate
+                            screen=out/"avatar-patched.ppm"
+                            end=time.monotonic()+75
+                            while time.monotonic()<end:
+                                press("shift")
+                                time.sleep(.5)
+                                qmp("screendump",filename=str(screen.absolute()))
+                                if all(locate(screen,name) for name in ("Astronaut","Cosmonaut","Password")):
+                                    break
+                            else:
+                                raise RuntimeError("Installed greeter did not render both accounts")
+                            def select_label(frame,name):
+                                end=time.monotonic()+45
+                                while time.monotonic()<end:
+                                    press("shift")
+                                    time.sleep(.5)
+                                    qmp("screendump",filename=str(frame.absolute()))
+                                    point=locate(frame,name)
+                                    if not point: continue
+                                    x,y=point
+                                    with Image.open(frame) as original:
+                                        w,h=original.size
+                                    qmp("input-send-event",events=[
+                                        {"type":"abs","data":{"axis":"x","value":int(x*32767/w)}},
+                                        {"type":"abs","data":{"axis":"y","value":int(y*32767/h)}}])
+                                    time.sleep(.25)
+                                    qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":True}}])
+                                    time.sleep(.14)
+                                    qmp("input-send-event",events=[{"type":"btn","data":{"button":"left","down":False}}])
+                                    return point
+                                raise RuntimeError("Actual account unavailable: "+name)
+                            def green_fraction(name,frame):
+                                select_label(frame,name)
+                                time.sleep(1)
+                                x,y=select_label(frame,name)
+                                time.sleep(1)
+                                qmp("screendump",filename=str(frame.absolute()))
+                                with Image.open(frame) as im:
+                                    pic=im.convert("RGB")
+                                    radius=int(pic.height*.04)
+                                    cy=y-pic.height*.12
+                                    region=pic.crop((int(x-radius),int(cy-radius),int(x+radius),int(cy+radius)))
+                                    pixels=list(region.getdata())
+                                    return sum(g>170 and r<100 and b<140 for r,g,b in pixels)/len(pixels)
+                            selected=green_fraction("Astronaut",out/"avatar-astronaut.ppm")
+                            other=green_fraction("Cosmonaut",out/"avatar-cosmonaut.ppm")
+                            print("QA_AVATAR_VISUAL_GREEN_FRACTION",selected,other,flush=True)
+                            assert selected>.65 and other<.1
+                            assert "QA_FAIL" not in serial.read_text(errors="replace")
+                            print("QA_AVATAR_INSTALLED_MODEL_VISUAL_VALIDATION_COMPLETE",flush=True)
+                            sys.exit(0)
                         if "QA_KCM_RUNTIME" in output:
                             break
                         frame = out/"kcm-polkit-current.ppm"

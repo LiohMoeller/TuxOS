@@ -17,6 +17,7 @@ else
 fi
 chroot work/desktop dpkg-query -W plasma-login-manager plasma-desktop systemd-homed systemd-container
 du -sh work/desktop
+bash scripts/build-greeter-backport
 keys=$(mktemp -d /dev/shm/tuxos-build.XXXXXXXX)
 export keys
 export GNUPGHOME=$keys/gnupg
@@ -42,7 +43,8 @@ python3 - "$VERSION" >dist/build.json <<'PYTHON'
 import json,sys,subprocess
 print(json.dumps(dict(version=sys.argv[1],distribution="debian",suite="sid",architecture="amd64",
                        commit=open("dist/commit.txt").read().split()[0],
-                       mkosi=subprocess.check_output(["mkosi","--version"],text=True).strip()),indent=2))
+                       mkosi=subprocess.check_output(["mkosi","--version"],text=True).strip(),
+                       plasma_login_manager_backport=json.load(open("work/plasma-login-manager-backport.json"))),indent=2))
 PYTHON
 openssl x509 -in dist/test.pem -pubkey -noout > work/public.pem
 cmake -S users-kcm -B work/users-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DTUXOS_KCM_QA="${TUXOS_VM_TEST:-0}"

@@ -53,6 +53,77 @@ probe_app() {
     sleep 4
     user_session systemctl --user stop "$unit"
 }
+probe_device_places() {
+    python3 -I - <<'DEVICE_HINTS'
+import dbus, pathlib, time, sys, os, re, subprocess
+sys.path.insert(0, "/usr/lib/tuxos")
+import device_hints as hints
+bus=dbus.SystemBus()
+manager=dbus.Interface(bus.get_object("org.freedesktop.UDisks2", "/org/freedesktop/UDisks2"),
+                       "org.freedesktop.DBus.ObjectManager")
+block="org.freedesktop.UDisks2.Block"
+filesystem="org.freedesktop.UDisks2.Filesystem"
+def devices():
+    result={}
+    for path, interfaces in manager.GetManagedObjects().items():
+        if block in interfaces:
+            prop=interfaces[block]
+            name=bytes(prop["Device"]).rstrip(b"\0").decode()
+            result[name]=(bool(prop["HintIgnore"]), interfaces)
+    return result
+owned=hints.owned_devices()
+assert len(owned)==8, "expected seven owned partitions plus actual verity mapping"
+home=pathlib.Path("/dev/mapper/home-astronaut").resolve(strict=True)
+dm=(hints.SYS/home.name).resolve(strict=True)
+slave,=[p.resolve(strict=True) for p in (dm/"slaves").iterdir()]
+loop=slave.parent if (slave/"partition").exists() else slave
+expected={str(pathlib.Path("/dev")/p.name) for p in owned | {dm,slave,loop}}
+data=subprocess.check_output(["lsblk","-dnpo","PATH,SERIAL"],text=True)
+usb,=[line.split()[0] for line in data.splitlines() if line.split()[-1:] == ["TUXOSQADATA"]]
+guard=[line.split()[0] for line in data.splitlines() if line.split()[-1:] == ["TUXOSGUARD"]]
+for _ in range(40):
+    actual=devices()
+    if all(actual.get(p,(False,))[0] for p in expected) and usb in actual and not actual[usb][0]:
+        break
+    time.sleep(1)
+else:
+    print("QA_DEVICE_HINTS_ACTUAL", {p:actual.get(p,(None,))[0] for p in sorted(expected | {usb})}, flush=True)
+    raise RuntimeError("Incorrect real UDisks presentation hints")
+for path in guard:
+    children=subprocess.check_output(["lsblk","-lnpo","PATH",path],text=True).splitlines()
+    for child in children[1:]:
+        assert child in actual and not actual[child][0], "other disk sharing root label was hidden"
+assert actual[usb][1][block]["IdLabel"] == "QAUSB"
+print("QA_DEVICE_HINTS_OK", flush=True)
+DEVICE_HINTS
+    data_device=$(lsblk -dnpo PATH,SERIAL | awk '$2=="TUXOSQADATA"{print $1}')
+    test -b "$data_device"
+    if findmnt -rn -S "$data_device" >/dev/null; then
+        user_session udisksctl unmount -b "$data_device" --no-user-interaction
+    fi
+    user_session systemd-run --user --unit=qa-dolphin --property=Type=exec /usr/bin/dolphin --new-window "$home"
+    for n in $(seq 1 40); do
+        if user_session systemctl --user is-active --quiet qa-dolphin.service && pgrep -u astronaut -x dolphin >/dev/null; then break; fi
+        sleep 1
+    done
+    pgrep -u astronaut -x dolphin >/dev/null
+    echo QA_DEVICE_PLACES_READY
+    # Wait for the real host to select the ordinary USB volume in Dolphin.
+    for n in $(seq 1 90); do
+        mountpoint=$(findmnt -rn -S "$data_device" -o TARGET || :)
+        if test -n "$mountpoint"; then break; fi
+        sleep 1
+    done
+    test -n "$mountpoint"
+    test "$(findmnt -rn -M "$mountpoint" -o FSTYPE)" = ext4
+    echo QA_DEVICE_USB_MOUNTED
+    user_session systemctl --user stop qa-dolphin.service
+    # Reset only the disposable USB data volume so the same UI path is tested
+    # after a real signed update and rollback as well.
+    device=$(findmnt -rn -M "$mountpoint" -o SOURCE)
+    user_session udisksctl unmount -b "$device" --no-user-interaction
+    echo QA_DEVICE_PLACES_DONE
+}
 if [ ! -f "$stamp" ]; then
     echo "$IMAGE_VERSION" > "$stamp"
     # New installations offer recovery once. The host clicks the real Later
@@ -70,6 +141,7 @@ if [ ! -f "$stamp" ]; then
     done
     ! pgrep -u astronaut -x kdialog >/dev/null
     echo QA_BACKUP_LATER
+    probe_device_places
     # Emulate an existing BLS disk: only the signed fallback pair, no EFI
     # service state, no enabled unit in /etc and no prior recovery directory.
     efi_check current
@@ -228,6 +300,7 @@ PYTHON
     trap - EXIT
     systemctl reboot
 else
+    probe_device_places
     if test -e /var/lib/tuxos/qa-kcm-avatar.sha256; then
         sha256sum --strict -c /var/lib/tuxos/qa-kcm-avatar.sha256
         echo QA_KCM_AVATAR_PERSISTED
