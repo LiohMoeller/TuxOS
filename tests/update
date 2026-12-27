@@ -23,6 +23,7 @@ efi_check() {
     if ! systemctl is-active --quiet tuxos-efi-update.service; then
         systemctl status tuxos-efi-update.timer boot-complete.target || :
         systemctl --failed --no-pager || :
+        systemctl list-jobs --no-pager || :
         lsblk -Jlp -o PATH,TYPE,PKNAME,PARTUUID,PARTTYPE,PARTLABEL,FSTYPE,TRAN,RM,HOTPLUG
         bootctl status || :
         journalctl -u tuxos-efi-update.service -b --no-pager
@@ -199,6 +200,12 @@ PYTHON
         exit 1
     fi
     echo QA_USERS_KCM_DISCOVERY
+    for unit in podman.service podman.socket podman-auto-update.service podman-auto-update.timer podman-clean-transient.service podman-restart.service; do
+        test "$(user_session systemctl --user is-enabled "$unit")" = disabled
+        if user_session systemctl --user is-active --quiet "$unit"; then exit 1; fi
+    done
+    test ! -S "/run/user/$(id -u astronaut)/podman/podman.sock"
+    echo QA_TOOLBOX_NO_USER_AUTOSTART
     if test -b /dev/nvme0n1; then
         # QA-only standard subordinate-ID delegation. This branch is a
         # disposable compatibility experiment, NOT automatic provisioning.

@@ -49,6 +49,15 @@ if lsblk -dnro SERIAL | grep -qx TUXOSGUARD; then
     echo QA_USB_MOUNTS_OK
 fi
 findmnt -rn -M /usr -O ro
+# Exact optional Podman-only presets: upstream services remain available
+# but no rootful API or automatic background workload is started.
+for unit in podman.service podman.socket podman-auto-update.service podman-auto-update.timer podman-clean-transient.service podman-restart.service; do
+    test "$(systemctl is-enabled "$unit")" = disabled
+    test "$(systemctl --global is-enabled "$unit")" = disabled
+    if systemctl is-active --quiet "$unit"; then exit 1; fi
+done
+test ! -S /run/podman/podman.sock
+echo QA_TOOLBOX_NO_SYSTEM_AUTOSTART
 # Host hardware diagnostics must work without any container or host package
 # transaction. Only read NVMe identify/list data on the disposable QEMU disk.
 command -v nvme
