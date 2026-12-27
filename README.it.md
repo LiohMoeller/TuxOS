@@ -21,7 +21,7 @@ Se usi una versione con UKI, salva i tuoi dati prima di reinstallare TuxOS. Se i
 **[Scarica la ISO · Somme di controllo](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Tutte le versioni](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> L’installazione cancella tutto il disco selezionato. Usa un disco virtuale vuoto. Abbiamo provato l’installazione in QEMU con VirtIO, SATA e NVMe.
+> L’installazione cancella tutto il disco selezionato. Se installi TuxOS in una macchina virtuale, usa un disco virtuale vuoto.
 
 ## Installa TuxOS con il programma grafico
 

@@ -21,7 +21,7 @@ Gebruik je een versie met UKI? Maak dan een reservekopie en installeer TuxOS opn
 **[ISO downloaden · Controlesommen](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Alle versies](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> De installatie wist de volledige geselecteerde schijf. Gebruik een lege virtuele schijf. De installatie is getest in QEMU met VirtIO, SATA en NVMe.
+> De installatie wist de volledige geselecteerde schijf. Als je in een virtuele machine installeert, gebruik dan een lege virtuele schijf.
 
 ## TuxOS installeren met het grafische installatieprogramma
 

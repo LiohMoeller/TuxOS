@@ -22,6 +22,7 @@ class SiteRegression(TestCase):
             ('href="' + ISO + '"', 'href="https://example.invalid/stale.iso"'),
             ('href="' + SUMS + '"', 'href="https://example.invalid/SHA256SUMS"'),
             ('aria-labelledby="tuxnews-title"', 'aria-labelledby="missing-heading"'),
+            ('id="install-warning"', 'id="missing-install-warning"'),
             ('href="' + BASE + 'de/"', 'href="https://example.invalid/de/"'),
             ('alt="' + LOCALES["de"]["programmes_apps"][0]["alt"] + '"', 'alt=""'),
             ('href="https://www.patreon.com/tuxnews"', 'href="https://example.invalid/patreon"'),

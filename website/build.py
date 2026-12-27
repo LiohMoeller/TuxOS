@@ -69,7 +69,7 @@ def overview(lang):
     d["intro"] = re.sub(r"\*\*([^*]+)\*\*", r"\1", " ".join(lead[3:]))
     d["intro"] = d["intro"].replace("[Tuxphone](https://tuxphone.spacefun.ch/)", "Tuxphone")
     status = re.search(r"^> \[!WARNING\]\n((?:> [^\n]+(?:\n|$))+)", readme, re.M)
-    assert status, "Missing development warning"
+    assert status, "Missing destructive-install warning"
     status = " ".join(line.removeprefix("> ") for line in status.group(1).splitlines())
     status = re.sub(r"\*\*([^*]+)\*\*", r"\1", status)
     d["warning"] = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", status).strip()
@@ -101,12 +101,7 @@ def page(lang, prefix, auto=False):
                   for code, v in LOCALES.items())
     alternates = "".join(f'<link rel="alternate" hreflang="{k}" href="{BASE}{k}/">\n' for k in LOCALES)
     cards = "".join(f'<div class="feature"><h2>{esc(d[f"f{i}"])}</h2><p>{esc(d[f"d{i}"])}</p></div>' for i in range(1,4))
-    first, sep, last = d["tagline"].partition(". ")
-    if sep:
-        first += "."
-    else:
-        first, last = d["tagline"].split(" Linux ", 1)
-        last = "Linux " + last
+    first, last = d["hero_first"], d["hero_last"]
     overview_html = esc(d["intro"]).replace("Tuxphone", '<a href="https://tuxphone.spacefun.ch/">Tuxphone</a>', 1)
     kde_connect_html = esc(d["kde_connect_description"]).replace("Tuxphone", '<a href="https://tuxphone.spacefun.ch/">Tuxphone</a>', 1)
     gallery = ""
@@ -148,7 +143,7 @@ def page(lang, prefix, auto=False):
             actions = (f'<div class="actions"><a class="primary" href="{ISO}">{button}{arrow}</a>'
                        f'<a class="checksums" href="{SUMS}">{sums}</a>'
                        f'<a href="{REPO}/releases">{archive}</a></div>')
-            html_body = render(body[:labels.start()], prefix) + actions
+            html_body = render(body[:labels.start()], prefix) + f'<p id="install-warning"><strong>{esc(d["warning"])}</strong></p>' + actions
             download = f'<section class="prose download" id="detail-0"><h2>{esc(heading)}</h2>{html_body}</section>'
         else:
             section_id = "installation" if i == 1 else f"detail-{i}"
@@ -218,7 +213,6 @@ def page(lang, prefix, auto=False):
 </section>
 <div class="shell">
 <section id="discover" aria-label="{esc(d['discover'])}"><div class="features">{cards}</div></section>
-<section class="status" aria-labelledby="status"><h2 id="status">{esc(d['status'])}</h2><p>{esc(d['warning'])}</p></section>
 {download}
 <p class="overview">{overview_html}</p>
 <section class="programmes" id="apps" aria-labelledby="programmes-title">
@@ -277,7 +271,7 @@ def build():
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
         "".join(f"<url><loc>{BASE}{lang}/</loc></url>" for lang in LOCALES) + "</urlset>\n")
     (OUT / "robots.txt").write_text("User-agent: *\nAllow: /\n\nSitemap: " + BASE + "sitemap.xml\n", encoding="utf-8")
-    (OUT / "llms.txt").write_text("# TuxOS\n\n" + overview("en")["intro"] + "\n\n## Development status\n\n" + overview("en")["warning"] + "\n\n## Downloads\n\n- [Website](" + BASE + ")\n- [ISO](" + ISO + ")\n- [SHA256 checksums](" + SUMS + ")\n- [Source and documentation](" + REPO + ")\n", encoding="utf-8")
+    (OUT / "llms.txt").write_text("# TuxOS\n\n" + overview("en")["intro"] + "\n\n## Installation safety\n\n" + overview("en")["warning"] + "\n\n## Downloads\n\n- [Website](" + BASE + ")\n- [ISO](" + ISO + ")\n- [SHA256 checksums](" + SUMS + ")\n- [Source and documentation](" + REPO + ")\n", encoding="utf-8")
     print(f"Built {len(LOCALES)} language pages in {OUT}")
 
 if __name__ == "__main__":

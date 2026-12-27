@@ -21,7 +21,7 @@ If you are upgrading from a UKI-based release, reinstall TuxOS after backing up 
 **[Download ISO · Checksums](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [All versions](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> Installation erases the entire selected drive. Use an empty virtual disk. Installation has been tested in QEMU with VirtIO, SATA and NVMe.
+> Installation erases the entire selected drive. If you install in a virtual machine, use an empty virtual disk.
 
 ## Install TuxOS with the graphical installer
 
