@@ -40,9 +40,19 @@ jobs:
           set -euo pipefail
           gh api repos/LiohMoeller/TuxOS/releases/latest > "$RUNNER_TEMP/latest.json"
           python3 website/release.py "$RUNNER_TEMP/latest.json" >> "$GITHUB_ENV"
+      - name: Verify public ISO identity against the pinned signed checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-proof"
+          gh release download "iso-amd64-$TUXOS_ISO_VERSION" --repo LiohMoeller/TuxOS \
+            --pattern SHA256SUMS --pattern SHA256SUMS.sig --pattern test.pem --dir "$RUNNER_TEMP/release-proof"
+          python3 website/verify_release.py "$RUNNER_TEMP/latest.json" "$RUNNER_TEMP/release-proof" ota/signing.fingerprints
       - run: python3 website/test_release.py
       - run: python3 website/build.py
       - run: python3 website/check_static.py
+      - run: python3 website/test_quality.py
       - run: pip install playwright && python3 -m playwright install --with-deps chromium
       - run: python3 website/check.py
         env:
@@ -52,6 +62,13 @@ jobs:
         with:
           name: lightbox-touch-preview
           path: ${{ runner.temp }}/lightbox-preview/*.png
+          if-no-files-found: error
+      - name: Fingerprint the website output that passed all checks
+        run: python3 website/check_live.py snapshot _site "$RUNNER_TEMP/manifest.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website-proof
+          path: ${{ runner.temp }}/manifest.json
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -72,3 +89,12 @@ jobs:
       - uses: actions/configure-pages@v5
       - id: deploy
         uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: website-proof
+          path: ${{ runner.temp }}/website-proof
+      - name: Verify all public locale pages and assets against the tested build
+        run: python3 website/check_live.py verify "$RUNNER_TEMP/website-proof/manifest.json" "$GITHUB_SHA"

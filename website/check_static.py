@@ -3,20 +3,35 @@
 from pathlib import Path
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, unquote
-from build import PROGRAMME_IMAGES, RESTORE_IMAGE
+from build import BASE, ISO, SUMS, VERSION, PROGRAMME_IMAGES, RESTORE_IMAGE, overview
 import json
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "_site"
 LOCALES = json.loads((ROOT / "website/locales.json").read_text())
-assert set(LOCALES) == {"de", "en", "fr", "it", "es", "nl", "pt", "ja"}
+def check_locales(locales):
+    assert set(locales) == {"de", "en", "fr", "it", "es", "nl", "pt", "ja"}
+    keys = set(locales["en"])
+    for code, d in locales.items():
+        assert set(d) == keys, (code, "missing or extra locale keys")
+        assert all(isinstance(v, str) and v.strip() for k, v in d.items() if k != "programmes_apps"), code
+        assert len(d["programmes_apps"]) == len(PROGRAMME_IMAGES)
+        for app in d["programmes_apps"]:
+            assert set(app) == {"title", "description", "alt"}
+            assert all(isinstance(v, str) and v.strip() for v in app.values())
+        # These are full sentences, not international product names.
+        if code != "en":
+            for key in ("hero_intro", "support_why", "programmes_intro", "patreon_description", "kde_connect_description"):
+                assert d[key] != locales["en"][key], (code, key, "untranslated fallback")
 
 class Document(HTMLParser):
     def __init__(self, path):
         super().__init__()
         self.ids, self.links, self.images, self.lightboxes = set(), [], [], []
         self.lang = None
+        self.labels, self.canonicals, self.alternates = [], [], {}
+        self.headings, self.screenshot_alts = [], []
         self.feed(path.read_text())
 
     def handle_starttag(self, tag, attrs):
@@ -26,6 +41,16 @@ class Document(HTMLParser):
         if "id" in a:
             assert a["id"] not in self.ids
             self.ids.add(a["id"])
+        if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            self.headings.append(int(tag[1]))
+        for attr in ("aria-labelledby", "aria-describedby", "aria-controls"):
+            if attr in a:
+                self.labels.extend(a[attr].split())
+        if tag == "link" and a.get("rel") == "canonical":
+            self.canonicals.append(a["href"])
+        if tag == "link" and a.get("rel") == "alternate" and "hreflang" in a:
+            assert a["hreflang"] not in self.alternates
+            self.alternates[a["hreflang"]] = a["href"]
         if "href" in a:
             self.links.append(a["href"])
             if a.get("aria-controls") == "image-viewer":
@@ -37,10 +62,25 @@ class Document(HTMLParser):
             if tag == "img":
                 self.images.append(a["src"])
                 assert "alt" in a
+                if "screenshots/" in a["src"]:
+                    assert a["alt"].strip(), ("empty screenshot alt", a["src"])
+                    self.screenshot_alts.append((a["src"], a["alt"]))
 
-for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") for l in LOCALES)]:
+def check_page(locale, page):
     doc = Document(page)
+    html = page.read_text()
     assert doc.lang == locale
+    assert doc.headings.count(1) == 1 and doc.headings[0] == 1
+    assert all(label in doc.ids for label in doc.labels), (locale, "unresolved ARIA reference")
+    assert doc.canonicals == [BASE + locale + "/"], (locale, "canonical")
+    assert doc.alternates == {**{k: BASE + k + "/" for k in LOCALES}, "x-default": BASE}
+    data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)[1])
+    assert data["url"] == BASE + locale + "/" and data["inLanguage"] == locale
+    assert data["softwareVersion"] == VERSION and data["downloadUrl"] == ISO
+    assert doc.links.count(ISO) == 2 and doc.links.count(SUMS) == 1, (locale, "release links")
+    # Reject accidental alternate release links, including valid-looking stale assets.
+    assert {link for link in doc.links if "/releases/download/" in link
+            and (link.endswith(".iso") or link.endswith("/SHA256SUMS"))} == {ISO, SUMS}
     assert {'de': 'Von Lioh Möller', 'en': 'By Lioh Möller', 'fr': 'Par Lioh Möller', 'it': 'Di Lioh Möller', 'es': 'De Lioh Möller', 'nl': 'Door Lioh Möller', 'pt': 'Por Lioh Möller', 'ja': '制作：Lioh Möller'}[locale] in page.read_text()
     assert page.read_text().count('class="brand-credit"') == 1
     assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title", "tuxnews", "tuxnews-title", "apps", "programmes", "programmes-title", "kde-connect", "kde-connect-title", "image-viewer", "image-viewer-title"} <= doc.ids
@@ -81,11 +121,22 @@ for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") f
               for src in doc.images if "docs/screenshots/installer-" in src]
     assert expected and actual == expected, (locale, expected, actual)
     actual_lightboxes = [(page.parent / src).resolve().relative_to(OUT).as_posix() for src in doc.lightboxes]
-    from build import overview
     expected_lightboxes = {*expected, *PROGRAMME_IMAGES, RESTORE_IMAGE, *(path for path, _ in overview(locale)["gallery"])}
     assert set(actual_lightboxes) == expected_lightboxes
     assert len(actual_lightboxes) == len(expected_lightboxes)
     for other in LOCALES.values():
         if other["file"] != LOCALES[locale]["file"]:
             assert f"]({other['file']})" in readme
-print("PASS: 8 locales plus fallback, local links and anchors, original screenshot bytes, README language links")
+def main():
+    check_locales(LOCALES)
+    for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") for l in LOCALES)]:
+        check_page(locale, page)
+    import xml.etree.ElementTree as ET
+    ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    urls = [el.text for el in ET.parse(OUT / "sitemap.xml").findall("s:url/s:loc", ns)]
+    assert urls == [BASE + lang + "/" for lang in LOCALES]
+    print("PASS: 8 locales plus fallback, localized content, metadata and signed-release links, ARIA references, local links, original screenshots and sitemap")
+
+
+if __name__ == "__main__":
+    main()
