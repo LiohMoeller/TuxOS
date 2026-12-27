@@ -199,6 +199,88 @@ PYTHON
         exit 1
     fi
     echo QA_USERS_KCM_DISCOVERY
+    if test -b /dev/nvme0n1; then
+        # QA-only standard subordinate-ID delegation. This branch is a
+        # disposable compatibility experiment, NOT automatic provisioning.
+        # Confirm homed has a mounted encrypted btrfs home and never mutate
+        # PAM, authentication, user credentials or the immutable system.
+        test "$(findmnt -rn -M "$home" -o FSTYPE)" = btrfs
+        uid=$(id -u astronaut)
+        if grep -q '^astronaut:' /etc/passwd; then exit 1; fi
+        identity_status=$(sha256sum /etc/passwd /etc/shadow /etc/group /etc/gshadow)
+        for f in /etc/subuid /etc/subgid; do
+            test -e "$f" || install -m644 /dev/null "$f"
+        done
+        python3 -I - <<'QA_SUBID_FIXTURE'
+from pathlib import Path
+import subprocess
+# A single deliberately chosen aligned block in the documented systemd
+# container range. Check every local subordinate range and NSS entry in
+# this isolated test VM; this is NOT an allocator for actual user systems.
+base, count = 1048576, 65536
+for filename, db in (("/etc/subuid", "passwd"), ("/etc/subgid", "group")):
+    path = Path(filename)
+    assert path.is_file(), filename
+    for line in path.read_text().splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        owner, start, length = line.split(":")
+        assert owner not in ("astronaut", str(__import__("pwd").getpwnam("astronaut").pw_uid)), line
+        start, length = int(start), int(length)
+        assert base+count <= start or start+length <= base, "test range overlaps a real delegation"
+    assert subprocess.run(["getent", db, str(base)], stdout=subprocess.DEVNULL).returncode != 0
+print("QA_TOOLBOX_NO_NATIVE_SUBID", flush=True)
+QA_SUBID_FIXTURE
+        # First attempt the official administrative shadow command, not a
+        # home/login patch. In this disposable VM only, if usermod rejects
+        # NSS-only homed users, demonstrate standard file semantics directly.
+        if usermod --add-subuids 1048576-1114111 --add-subgids 1048576-1114111 astronaut; then
+            echo QA_TOOLBOX_SHADOW_USERMOD
+        else
+            echo QA_TOOLBOX_SHADOW_USERMOD_REJECTED
+            if getsubids astronaut || getsubids -g astronaut; then exit 1; fi
+            printf 'astronaut:1048576:65536\n' >>/etc/subuid
+            printf 'astronaut:1048576:65536\n' >>/etc/subgid
+        fi
+        if grep -q '^astronaut:' /etc/passwd; then exit 1; fi
+        test "$identity_status" = "$(sha256sum /etc/passwd /etc/shadow /etc/group /etc/gshadow)"
+        getsubids astronaut | grep -E 'astronaut 1048576 65536$'
+        getsubids -g astronaut | grep -E 'astronaut 1048576 65536$'
+        # Native CLI as the real authenticated unprivileged Plasma user.
+        # No images are present before this first explicit user download.
+        host_status=$(sha256sum /var/lib/dpkg/status)
+        user_session systemd-run --user --wait --pipe --collect --unit=qa-toolbox-native /bin/sh -ec '
+            test "$(id -un)" = astronaut
+            test "$(podman info --format "{{.Host.Security.Rootless}}")" = true
+            podman unshare cat /proc/self/uid_map | awk "\$1 == 1 && \$2 == 1048576 && \$3 == 65536 { ok=1 } END { exit !ok }"
+            podman unshare cat /proc/self/gid_map | awk "\$1 == 1 && \$2 == 1048576 && \$3 == 65536 { ok=1 } END { exit !ok }"
+            graph=$(podman info --format "{{.Store.GraphRoot}}")
+            test "$graph" = "$HOME/.local/share/containers/storage"
+            test "$(findmnt -rn -T "$graph" -o TARGET)" = "$HOME"
+            test -z "$(podman images --format "{{.ID}}")"
+            echo QA_TOOLBOX_ROOTLESS_EMPTY_ENCRYPTED
+            # The community image is explicitly described in the Debian package
+            # README.Debian. Pin the public amd64 manifest digest for QA.
+            image=quay.io/toolbx-images/debian-toolbox@sha256:1e0e7a0556aeb04b2d27c30b611eb58969d9ff6d1d7bb1ab79ce3ca6352164d2
+            podman pull "$image"
+            podman tag "$image" localhost/tuxos-qa-debian-toolbox:unstable
+            toolbox --assumeyes create --image localhost/tuxos-qa-debian-toolbox:unstable qa-sid
+            toolbox run --container qa-sid test -e /run/.toolbxenv
+            toolbox run --container qa-sid sh -ec "test \$(id -u) != 0; grep -Fx ID=debian /etc/os-release"
+            toolbox run --container qa-sid sudo -n apt-get update
+            toolbox run --container qa-sid sudo -n apt-get install --no-install-recommends -y hello
+            toolbox run --container qa-sid hello | grep -F "Hello"
+            if command -v hello; then exit 1; fi
+            echo QA_TOOLBOX_NATIVE_APT_OK
+        '
+        test "$host_status" = "$(sha256sum /var/lib/dpkg/status)"
+        findmnt -rn -M /usr -O ro
+        test "$(systemctl is-enabled packagekit.service)" = masked
+        echo QA_TOOLBOX_HOST_UNCHANGED
+        # Do not stop/remove the test container to make logout artificially
+        # succeed: the existing real terminate-user + encryption lock test
+        # must still pass with ordinary Toolbx persistent storage.
+    fi
     if test -f "$inbox/peripheral-native-mode"; then
         # Verify the actual runtime helper dependencies without enabling package
         # transactions. Only this disposable VM opens native settings.
@@ -339,6 +421,20 @@ PYTHON
     systemctl reboot
 else
     probe_device_places
+    if test -b /dev/nvme0n1; then
+        getsubids astronaut | grep -E 'astronaut 1048576 65536$'
+        getsubids -g astronaut | grep -E 'astronaut 1048576 65536$'
+        user_session systemd-run --user --wait --pipe --collect --unit=qa-toolbox-persist /bin/sh -ec '
+            test "$(podman info --format "{{.Host.Security.Rootless}}")" = true
+            podman unshare cat /proc/self/uid_map | awk "\$1 == 1 && \$2 == 1048576 && \$3 == 65536 { ok=1 } END { exit !ok }"
+            podman unshare cat /proc/self/gid_map | awk "\$1 == 1 && \$2 == 1048576 && \$3 == 65536 { ok=1 } END { exit !ok }"
+            graph=$(podman info --format "{{.Store.GraphRoot}}")
+            test "$(findmnt -rn -T "$graph" -o TARGET)" = "$HOME"
+            toolbox run --container qa-sid hello | grep -F "Hello"
+            if command -v hello; then exit 1; fi
+        '
+        echo QA_TOOLBOX_PERSISTED
+    fi
     if test -e /var/lib/tuxos/qa-kcm-avatar.sha256; then
         sha256sum --strict -c /var/lib/tuxos/qa-kcm-avatar.sha256
         echo QA_KCM_AVATAR_PERSISTED
