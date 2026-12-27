@@ -27,6 +27,7 @@
 #include <cerrno>
 #include <limits>
 #include "home_capacity.h"
+#include "home_storage_policy.h"
 #include <unistd.h>
 #include <grp.h>
 #include <cstring>
@@ -186,10 +187,7 @@ QString homeStorageMode(const QVariantList &users) {
         if (!document.isObject()) return QStringLiteral("blocked");
         const auto record=document.object();
         if (record.value(QStringLiteral("userName")).toString()!=name ||
-            (!record.value(QStringLiteral("perMachine")).isUndefined() &&
-             !record.value(QStringLiteral("perMachine")).isNull() &&
-             (!record.value(QStringLiteral("perMachine")).isArray() ||
-              !record.value(QStringLiteral("perMachine")).toArray().isEmpty()))) return QStringLiteral("blocked");
+            !TuxOS::safeDiskSizeOverrides(record.value(QStringLiteral("perMachine")))) return QStringLiteral("blocked");
         const auto binding=record.value(QStringLiteral("binding")).toObject().value(machineId).toObject();
         if (binding.value(QStringLiteral("storage")).toString()!=QStringLiteral("luks") ||
             binding.value(QStringLiteral("imagePath")).toString()!=image) return QStringLiteral("blocked");

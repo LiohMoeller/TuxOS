@@ -203,6 +203,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 scans=[(original,2,"11"),(original,1,"11"),(original,2,"6")]
                 if wake_greeter:
                     scans.insert(1,(blue,2,"11"))
+                    # Actual single-account greeter Password is missed by
+                    # sparse PSM11 but read correctly by PSM12.
+                    scans.append((original,1,"12"))
                 for channel,scale,psm in scans:
                     prepared=ImageOps.autocontrast(channel.resize(
                         (scale*width,scale*height),Image.Resampling.LANCZOS))
@@ -716,6 +719,14 @@ with tempfile.TemporaryDirectory() as tmp:
                                 greeter_text = subprocess.check_output(
                                     ["tesseract", str(screen), "stdout", "--psm", "11"],
                                     text=True, stderr=subprocess.DEVNULL).lower()
+                                if not all(word in greeter_text for word in ("password", "restart", "shut down")):
+                                    # The native single-account screen contains
+                                    # all controls; PSM11 misses its smaller
+                                    # empty Password placeholder. Require all
+                                    # exact words in a second actual OCR pass.
+                                    greeter_text = subprocess.check_output(
+                                        ["tesseract",str(screen),"stdout","--psm","12"],
+                                        text=True,stderr=subprocess.DEVNULL).lower()
                                 if all(word in greeter_text for word in ("password", "restart", "shut down")):
                                     (out / ("switch-" + label.lower() + "-awake.ppm")).write_bytes(screen.read_bytes())
                                     print("QA_SWITCH_GREETER_RENDERED", label, flush=True)

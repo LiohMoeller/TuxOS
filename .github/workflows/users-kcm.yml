@@ -25,6 +25,7 @@ jobs:
       - name: Verify the VM lifecycle probe build output
         run: test -x build/users-kcm/bin/tuxos-kcm-lifecycle
       - run: build/users-kcm/bin/tuxos-home-capacity-test
+      - run: build/users-kcm/bin/tuxos-home-storage-policy-test
       - run: cmake --install build/users-kcm
       - run: python3 -m unittest -v tests.test_users_kcm
       - name: Check KDE discovery and legacy module diversion
