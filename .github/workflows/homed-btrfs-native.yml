@@ -1,0 +1,57 @@
+name: Homed uniform Btrfs dynamic capacity (QA only)
+on:
+  pull_request:
+    paths:
+      - 'qa-btrfs/**'
+      - '.github/workflows/homed-btrfs-native.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-btrfs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: cde917c0163242368de819343e9f458e0fd71492
+          path: fixture
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: qualification-inputs
+          run-id: 52013800943
+          github-token: ${{ github.token }}
+          path: fixture
+      - name: Verify signed media and install the isolated test harness
+        working-directory: fixture
+        run: |
+          set -euo pipefail
+          sha256sum --strict -c qa-manifest.sha256
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf fdisk e2fsprogs tesseract-ocr python3-pil squashfs-tools
+          sudo chgrp "$(id -gn)" /dev/kvm
+          unsquashfs -d work/btrfs-qa work/test-update.raw
+          touch work/btrfs-qa/btrfs-native-mode
+          python3 ../qa-btrfs/prepare.py
+          python3 -m py_compile work/btrfs-qa/kcm-guest.py tests/boot.py
+          rm -rf work/btrfs-qa/__pycache__
+          (cd work/btrfs-qa && sha256sum --strict -c SHA256SUMS)
+          mksquashfs work/btrfs-qa work/btrfs-test.raw -noappend -no-progress -noD -noI -processors 2
+          mv work/btrfs-test.raw work/test-update.raw
+          rm -rf work/btrfs-qa
+      - name: Exercise genuine three-account LUKS Btrfs desktop sessions and capacity redistribution
+        working-directory: fixture
+        run: TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/btrfs python3 tests/boot.py
+      - uses: actions/upload-artifact@v6
+        if: always() && hashFiles('fixture/evidence/btrfs/installed.txt') != ''
+        with:
+          name: native-btrfs-evidence
+          path: |
+            fixture/evidence/btrfs/installed.txt
+            fixture/evidence/btrfs/switch-*.ppm
+            fixture/evidence/btrfs/kcm-polkit-current.ppm
+          retention-days: 2
