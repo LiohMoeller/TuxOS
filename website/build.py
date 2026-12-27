@@ -19,7 +19,10 @@ VERSION = os.environ.get("TUXOS_ISO_VERSION", "20261221054058")
 if not re.fullmatch(r"[0-9]{14}", VERSION):
     raise ValueError("Invalid ISO release version")
 ASSETS = f"{REPO}/releases/download/iso-amd64-{VERSION}"
-ISO = f"{ASSETS}/TuxOS-{VERSION}.iso"
+ISO_ASSET = os.environ.get("TUXOS_ISO_ASSET", f"TuxOS-{VERSION}.iso")
+if ISO_ASSET not in {f"TuxOS-{VERSION}.iso", f"TuxOS-{VERSION[:8]}-{VERSION[8:]}.iso"}:
+    raise ValueError("ISO filename does not match release version")
+ISO = f"{ASSETS}/{ISO_ASSET}"
 SUMS = f"{ASSETS}/SHA256SUMS"
 BASE = "https://liohmoeller.github.io/TuxOS/"
 LOCALES = json.loads((ROOT / "website/locales.json").read_text())

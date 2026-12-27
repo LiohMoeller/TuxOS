@@ -36,7 +36,7 @@ else
     echo "$cert  $tmp/cert" | sha256sum -c -
     openssl x509 -inform DER -in "$tmp/cert" -pubkey -noout >"$tmp/pub"
     openssl dgst -sha256 -verify "$tmp/pub" -signature "$tmp/ISO-SHA256SUMS.sig" "$tmp/ISO-SHA256SUMS"
-    grep -E '^[0-9a-f]{64}  TuxOS-[0-9]{14}\.iso$' "$tmp/ISO-SHA256SUMS" >"$tmp/iso"
+    grep -E '^[0-9a-f]{64}  TuxOS-[0-9]{8}-?[0-9]{6}\.iso$' "$tmp/ISO-SHA256SUMS" >"$tmp/iso"
     test "$(wc -l <"$tmp/iso")" = 1
     read -r digest iso <"$tmp/iso"
     fetch "$iso"

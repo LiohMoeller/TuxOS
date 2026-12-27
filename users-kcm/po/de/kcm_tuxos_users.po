@@ -98,3 +98,12 @@ msgstr "Benutzer"
 
 msgid "Picture saved, but the login screen could not be updated."
 msgstr "Das Bild wurde gespeichert, aber der Anmeldebildschirm konnte nicht aktualisiert werden."
+
+msgid "There is not enough storage to safely create another encrypted account."
+msgstr "Es ist nicht genügend Speicherplatz vorhanden, um ein weiteres verschlüsseltes Konto sicher anzulegen."
+
+msgid "To protect older encrypted homes, this new account will have a fixed storage size."
+msgstr "Um ältere verschlüsselte Home-Verzeichnisse zu schützen, erhält dieses neue Konto eine feste Speichergrösse."
+
+msgid "This storage configuration is not safe for adding another account. Please keep your existing data and contact support."
+msgstr "Mit dieser Speicherkonfiguration kann kein weiteres Konto sicher angelegt werden. Bitte behalte deine bestehenden Daten und kontaktiere den Support."

@@ -33,9 +33,15 @@ def verify(folder, expected):
     build = json.loads(read("build.json"))
     version = build["version"]
     require(re.fullmatch("[0-9]{14}", version), "version")
-    iso = "TuxOS-"+version+".iso"
+    # The signed manifest must identify exactly one ISO for this build.
+    lines = manifest.decode("ascii").splitlines()
+    iso_names = {f"TuxOS-{version}.iso", f"TuxOS-{version[:8]}-{version[8:]}.iso"}
+    matches = [line.split("  ", 1)[1] for line in lines if "  " in line
+               and line.split("  ", 1)[1] in iso_names]
+    require(len(matches) == 1, "expected exactly one ISO for build version")
+    iso = matches[0]
     names.add(iso)
-    for line in manifest.decode("ascii").splitlines():
+    for line in lines:
         digest, name = line.split("  ",1)
         require(name in names, "unexpected or duplicate file")
         names.remove(name)

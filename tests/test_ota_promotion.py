@@ -67,7 +67,8 @@ class Promotion(TestCase):
         (self.ota/p.PAIR[0]).write_bytes(self.manifest(self.new))
         (self.ota/p.PAIR[1]).write_bytes(b"new signature")
         self.iso = dict(target_commitish="a"*40, assets=[])
-        for name in [f"TuxOS-{self.new}.iso", "SHA256SUMS", "SHA256SUMS.sig"]:
+        self.iso_name = f"TuxOS-{self.new}.iso"
+        for name in [self.iso_name, "SHA256SUMS", "SHA256SUMS.sig"]:
             (self.media/name).write_text(name)
             self.iso["assets"].append(dict(name=name, id=100, state="uploaded",
                                            digest=p.digest(self.media/name)))
@@ -82,7 +83,7 @@ class Promotion(TestCase):
 
     def publish(self, version=None):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        p.promote(self.media, self.ota, self.key, version or self.new, folder)
+        p.promote(self.media, self.ota, self.key, version or self.new, folder, self.iso_name)
 
     def test_switch_only_metadata_and_retry(self):
         self.publish()
@@ -95,6 +96,20 @@ class Promotion(TestCase):
         snapshot = self.live.copy()
         self.publish()
         self.assertEqual(self.live, snapshot)
+
+    def test_delimited_iso_promotion_matches_verified_asset(self):
+        old = self.iso_name
+        self.iso_name = f"TuxOS-{self.new[:8]}-{self.new[8:]}.iso"
+        (self.media/old).rename(self.media/self.iso_name)
+        self.iso["assets"][0]["name"] = self.iso_name
+        self.publish()
+        self.assertEqual(self.live[p.PAIR[0]]["digest"], p.digest(self.ota/p.PAIR[0]))
+
+    def test_iso_filename_conflicting_with_version_rejected(self):
+        self.iso_name = "TuxOS-20261222-080001.iso"
+        with self.assertRaisesRegex(RuntimeError, "ISO filename differs"):
+            self.publish()
+        self.assertEqual(self.live, self.original)
 
     def test_lost_response_restores_each_boundary(self):
         for step in range(1,5):
@@ -194,10 +209,17 @@ class ImagePair(TestCase):
         import runpy
         render = runpy.run_path("tools/release-notes")["notes"]
         with tempfile.TemporaryDirectory() as tmp:
-            iso = Path(tmp)/"TuxOS-20261222080000.iso"
-            iso.write_bytes(b"fixture")
-            note = render(iso, "iso-amd64-20261222080000", "b"*40, "123")
-            for fragment in ("## Deutsch", "## English", "Tuxupdate", "UKI", "Laufwerk aushängen",
-                             "acht Zeichen", "ISO herunterladen", "Download ISO",
-                             "ota-amd64-bls-v1", p.digest(iso).split(":")[1]):
-                self.assertIn(fragment, note)
+            for name in ("TuxOS-20261222080000.iso", "TuxOS-20261222-080000.iso"):
+                with self.subTest(name=name):
+                    iso = Path(tmp)/name
+                    iso.write_bytes(b"fixture")
+                    note = render(iso, "iso-amd64-20261222080000", "b"*40, "123")
+                    for fragment in ("## Deutsch", "## English", "Tuxupdate", "UKI", "Laufwerk aushängen",
+                                     "acht Zeichen", "ISO herunterladen", "Download ISO",
+                                     "ota-amd64-bls-v1", p.digest(iso).split(":")[1],
+                                     f"/iso-amd64-20261222080000/{name}"):
+                        self.assertIn(fragment, note)
+                    with self.assertRaisesRegex(ValueError, "Tag does not match"):
+                        render(iso, "iso-amd64-20261222080001", "b"*40, "123")
+            with self.assertRaisesRegex(ValueError, "Unexpected ISO filename"):
+                render(Path(tmp)/"TuxOS-202612-22080000.iso", "iso-amd64-20261222080000", "b"*40, "123")

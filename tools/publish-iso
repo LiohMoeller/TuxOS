@@ -7,8 +7,8 @@ key=$(sed -n 's/^GPG_FINGERPRINT=//p' ota/signing.fingerprints)
 [[ $cert =~ ^[0-9a-f]{64}$ && $key =~ ^[0-9A-F]{40}$ ]]
 [[ $(cat dist/update.fingerprint) == "$key" ]]
 iso=$(tools/verify-media dist "$cert" | tail -1)
-[[ $iso =~ ^TuxOS-([0-9]{14})\.iso$ ]]
-v=${BASH_REMATCH[1]}
+[[ $iso =~ ^TuxOS-([0-9]{8})-?([0-9]{6})\.iso$ ]]
+v=${BASH_REMATCH[1]}${BASH_REMATCH[2]}
 tag=iso-amd64-$v
 [[ $(cut -d' ' -f1 dist/commit.txt) == "$GITHUB_SHA" ]]
 [[ $(stat -c%s "dist/$iso") -lt 2147483648 ]]

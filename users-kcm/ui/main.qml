@@ -16,6 +16,8 @@ KCM.SimpleKCM {
     function tr(message) { return i18nd("kcm_tuxos_users", message) }
     function errorText(code) {
         switch (code) {
+        case "mixedStorage": return tr("This storage configuration is not safe for adding another account. Please keep your existing data and contact support.")
+        case "space": return tr("There is not enough storage to safely create another encrypted account.")
         case "quality": return tr("Choose a stronger password.")
         case "password": return tr("The current password is incorrect.")
         case "denied": return tr("Authorization was denied.")
@@ -224,7 +226,7 @@ KCM.SimpleKCM {
         onClosed: { newPassword.clear(); repeatPassword.clear() }
         onAccepted: kcm.add(username.text,realName.text,newPassword.text,type.currentIndex===1)
         Component.onCompleted: standardButton(QQC.Dialog.Ok).enabled = Qt.binding(function() {
-            return /^[a-z][a-z0-9_-]{0,30}$/.test(username.text) && realName.text.trim() !== "" &&
+            return kcm.storageMode !== "blocked" && /^[a-z][a-z0-9_-]{0,30}$/.test(username.text) && realName.text.trim() !== "" &&
                     newPassword.text.length >= 8 && newPassword.text === repeatPassword.text
         })
         contentItem: Kirigami.FormLayout {
@@ -234,6 +236,14 @@ KCM.SimpleKCM {
             PasswordInput { id: newPassword; Layout.fillWidth: true; Kirigami.FormData.label: root.tr("Password") }
             PasswordInput { id: repeatPassword; Layout.fillWidth: true; Kirigami.FormData.label: root.tr("Repeat password") }
             QQC.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: root.tr("New home folders are encrypted with LUKS2.") }
+            QQC.Label {
+                Layout.fillWidth: true
+                visible: kcm.storageMode !== "dynamic"
+                wrapMode: Text.Wrap
+                text: kcm.storageMode === "legacy"
+                    ? root.tr("To protect older encrypted homes, this new account will have a fixed storage size.")
+                    : root.tr("This storage configuration is not safe for adding another account. Please keep your existing data and contact support.")
+            }
         }
     }
     QQC.Dialog {

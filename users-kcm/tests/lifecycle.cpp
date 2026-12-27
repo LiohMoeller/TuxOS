@@ -59,6 +59,38 @@ int main(int argc, char **argv) {
     const auto installed = account(module, QStringLiteral("astronaut"));
     require(installed.value(QStringLiteral("own")).toBool() &&
             installed.value(QStringLiteral("administrator")).toBool(), "ADMIN");
+    if (app.arguments().contains(QStringLiteral("--expect-blocked"))) {
+        require(module->property("storageMode").toString()==QStringLiteral("blocked"), "BLOCKED_STORAGE_MODE");
+        QTextStream input(stdin,QIODevice::ReadOnly);
+        const QString password=input.readLine();
+        require(password.size()>=24,"BLOCKED_INPUT");
+        require(QMetaObject::invokeMethod(module,"add",Q_ARG(QString,QStringLiteral("qarejected")),
+            Q_ARG(QString,QStringLiteral("Rejected")),Q_ARG(QString,password),Q_ARG(bool,false)), "BLOCKED_CREATE");
+        waitFor(module,"BLOCKED_CREATE",false);
+        require(module->property("error").toString()==QStringLiteral("mixedStorage") &&
+                account(module,QStringLiteral("qarejected")).isEmpty(),"BLOCKED_REASON");
+        std::fprintf(stderr,"QA_KCM_MIXED_STORAGE_DENIED\n");
+        return 0;
+    }
+    const bool legacy=app.arguments().contains(QStringLiteral("--legacy"));
+    require(module->property("storageMode").toString()==(legacy ? QStringLiteral("legacy") : QStringLiteral("dynamic")), "STORAGE_MODE");
+    if (app.arguments().contains(QStringLiteral("--add-third"))) {
+        QTextStream input(stdin,QIODevice::ReadOnly);
+        const QString password=input.readLine();
+        require(password.size()>=24 && account(module,QStringLiteral("qathird")).isEmpty(), "THIRD_INPUT");
+        require(QMetaObject::invokeMethod(module,"add",Q_ARG(QString,QStringLiteral("qathird")),
+            Q_ARG(QString,QStringLiteral("Orion")),Q_ARG(QString,password),Q_ARG(bool,false)), "THIRD_CREATE");
+        waitFor(module,"THIRD_CREATE");
+        require(!account(module,QStringLiteral("qathird")).isEmpty(), "THIRD_EXISTS");
+        std::fprintf(stderr,"QA_KCM_THIRD_CREATED\n");
+        return 0;
+    }
+    if (app.arguments().contains(QStringLiteral("--remove-third"))) {
+        require(QMetaObject::invokeMethod(module,"erase",Q_ARG(QString,QStringLiteral("qathird"))), "THIRD_REMOVE");
+        waitFor(module,"THIRD_REMOVE");
+        require(account(module,QStringLiteral("qathird")).isEmpty(), "THIRD_REMOVED");
+        return 0;
+    }
     const QString name = QStringLiteral("kcmtest");
     if (app.arguments().contains(QStringLiteral("--remove"))) {
         require(QMetaObject::invokeMethod(module, "erase", Q_ARG(QString, name)), "INVOKE_REMOVE");

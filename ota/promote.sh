@@ -6,4 +6,4 @@ source ota/verify-build.sh
 grep -Fxq "https://github.com/$repo/releases/download/$tag" <(
     sed -n "s,.*'\(https://github.com/[^']*releases/download/[^']*\)'.*,\1,p" config/desktop)
 python3 -I ota/check-image.py "$media/$iso" "$ota/SHA256SUMS" "$version"
-python3 -I ota/promote.py "$media" "$ota" "$keyring" "$version" "$tmp"
+python3 -I ota/promote.py "$media" "$ota" "$keyring" "$version" "$tmp" "$iso"

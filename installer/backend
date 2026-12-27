@@ -280,9 +280,10 @@ def account(r,root):
         if not hashed.startswith("$y$"):
             raise ValueError("hash")
         user=r["user"]
-        record=dict(userName=user, realName=r["name"], storage="luks", fileSystemType="ext4",
+        record=dict(userName=user, realName=r["name"], storage="luks", fileSystemType="btrfs",
                     memberOf=["sudo"], preferredLanguage=r["region"]+".UTF-8",
-                    diskSize=(shutil.disk_usage(home).free*7//10//4096)*4096,
+                    diskSize=2*1024**3, autoResizeMode="shrink-and-grow", rebalanceWeight=100,
+                    luksDiscard=False, luksOfflineDiscard=True,
                     privileged={"hashedPassword":[hashed]},secret={"password":[r["password"]]})
         home1.CreateHome(json.dumps(record),timeout=600)
         if Path("/home",user).is_mount():

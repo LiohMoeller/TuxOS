@@ -141,7 +141,7 @@ if grep -E '(^|/)tuxos-installer/(guest\.py|installed|update)$' work/public-init
     echo 'Refusing to package QA installation hooks in public media.' >&2
     exit 1
 fi
-iso=dist/TuxOS-$VERSION.iso
+iso=dist/TuxOS-${VERSION:0:8}-${VERSION:8:6}.iso
 make_iso "$iso"
 openssl x509 -in dist/test.pem -noout -fingerprint -sha256
 gpg --batch --with-colons --fingerprint | awk -F: '$1=="fpr"{print $10}' >dist/update.fingerprint
@@ -151,7 +151,7 @@ if (( $(stat -c %s "$iso") >= 2147483648 )); then
     echo "ISO exceeds GitHub's 2 GiB per-asset limit; optimise the image before release." >&2
     exit 1
 fi
-(cd dist && sha256sum TuxOS-*.iso build.json changes.txt commit.txt packages.tsv package-origins.tsv test.pem update.fingerprint | tee SHA256SUMS)
+(cd dist && sha256sum "${iso##*/}" build.json changes.txt commit.txt packages.tsv package-origins.tsv test.pem update.fingerprint | tee SHA256SUMS)
 openssl dgst -sha256 -sign "$keys/key" -out dist/SHA256SUMS.sig dist/SHA256SUMS
 tools/verify-media dist "$(openssl x509 -in dist/test.pem -noout -fingerprint -sha256 | cut -d= -f2)"
 # Preserve one copy of the compressed system for all three delivery paths.

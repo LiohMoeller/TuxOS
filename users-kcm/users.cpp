@@ -13,13 +13,21 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTemporaryFile>
 #include <QUrl>
 #include <QVariantList>
 #include <systemd/sd-bus.h>
+#include <systemd/sd-id128.h>
 #include <crypt.h>
 #include <sys/random.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <cerrno>
+#include <limits>
+#include "home_capacity.h"
+#include "home_storage_policy.h"
 #include <unistd.h>
 #include <grp.h>
 #include <cstring>
@@ -36,7 +44,7 @@ constexpr auto path = "/org/freedesktop/home1";
 constexpr auto iface = "org.freedesktop.home1.Manager";
 using Bus = std::unique_ptr<sd_bus, decltype(&sd_bus_flush_close_unref)>;
 using Message = std::unique_ptr<sd_bus_message, decltype(&sd_bus_message_unref)>;
-struct Result { QString error; QVariantList users; };
+struct Result { QString error; QVariantList users; QString storageMode; };
 QString json(const QJsonObject &obj) { return QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)); }
 // A home1 D-Bus "secret" argument is the inner object: upstream
 // bus_message_read_secret() wraps it under "secret" itself. A full identity
@@ -85,6 +93,7 @@ QString call(sd_bus *b, sd_bus_message *m, sd_bus_message **reply=nullptr) {
         qWarning().noquote() << "TuxOS home1" << sd_bus_message_get_member(m) << "failed:" << name << "errno" << -r;
     else
         qWarning() << "TuxOS home1 call failed; errno" << -r;
+    if (r==-ENOSPC || name.contains(QStringLiteral("NoDiskSpace")) || name.contains(QStringLiteral("NoSpace"))) return QStringLiteral("space");
     if (name.contains(QStringLiteral("LowPasswordQuality"))) return QStringLiteral("quality");
     if (name.contains(QStringLiteral("BadPassword"))) return QStringLiteral("password");
     if (name.contains(QStringLiteral("AccessDenied")) || name.contains(QStringLiteral("InteractiveAuthorizationRequired")))
@@ -138,14 +147,129 @@ Result list() {
     }
     return r<0 ? Result{QStringLiteral("operation"),{}} : Result{{},users};
 }
+// Use the local machine binding, which describes actual storage, not a
+// desired fileSystemType in the portable record. Unknown/unregistered or
+// mixed adaptive/legacy storage must not be guessed or overcommitted.
+QString homeStorageMode(const QVariantList &users) {
+    if (users.isEmpty()) return QStringLiteral("blocked");
+    sd_id128_t machine;
+    if (sd_id128_get_machine(&machine)<0) return QStringLiteral("blocked");
+    char machineText[SD_ID128_STRING_MAX]{};
+    sd_id128_to_string(machine,machineText);
+    const auto machineId=QString::fromLatin1(machineText);
+    struct stat home{};
+    if (access("/home",R_OK|X_OK)<0 || stat("/home",&home)<0) return QStringLiteral("blocked");
+    QSet<QString> images;
+    for (const auto &image:QDir(QStringLiteral("/home")).entryInfoList(
+             {QStringLiteral("*.home")},QDir::AllEntries|QDir::Hidden|QDir::System|QDir::NoDotAndDotDot)) {
+        struct stat st{};
+        if (lstat(QFile::encodeName(image.absoluteFilePath()).constData(),&st)<0 ||
+            !S_ISREG(st.st_mode) || st.st_dev!=home.st_dev) return QStringLiteral("blocked");
+        images.insert(image.absoluteFilePath());
+    }
+    bool dynamic=false, legacy=false;
+    auto b=bus();
+    for (const auto &entry:users) {
+        const auto name=entry.toMap().value(QStringLiteral("name")).toString();
+        if (!validName(name)) return QStringLiteral("blocked");
+        const auto image=QStringLiteral("/home/")+name+QStringLiteral(".home");
+        if (!images.remove(image)) return QStringLiteral("blocked");
+        auto m=request(b.get(),"GetUserRecordByName",false);
+        if (!m || sd_bus_message_append(m.get(),"s",name.toUtf8().constData())<0) return QStringLiteral("blocked");
+        sd_bus_message *raw=nullptr; const auto error=call(b.get(),m.get(),&raw);
+        Message reply(raw,sd_bus_message_unref);
+        if (!error.isEmpty() || !raw) return QStringLiteral("blocked");
+        const char *data,*object; int incomplete;
+        // Homed filters privileged fields for other users; only public
+        // regular and local-binding fields are consumed here, never logged.
+        if (sd_bus_message_read(raw,"sbo",&data,&incomplete,&object)<0 || !data) return QStringLiteral("blocked");
+        const auto document=QJsonDocument::fromJson(QByteArray(data));
+        if (!document.isObject()) return QStringLiteral("blocked");
+        const auto record=document.object();
+        if (record.value(QStringLiteral("userName")).toString()!=name ||
+            !TuxOS::safeDiskSizeOverrides(record.value(QStringLiteral("perMachine")))) return QStringLiteral("blocked");
+        const auto binding=record.value(QStringLiteral("binding")).toObject().value(machineId).toObject();
+        if (binding.value(QStringLiteral("storage")).toString()!=QStringLiteral("luks") ||
+            binding.value(QStringLiteral("imagePath")).toString()!=image) return QStringLiteral("blocked");
+        const auto fs=binding.value(QStringLiteral("fileSystemType")).toString();
+        if (fs==QStringLiteral("ext4")) { legacy=true; continue; }
+        if (fs!=QStringLiteral("btrfs")) return QStringLiteral("blocked");
+        const auto resize=record.value(QStringLiteral("autoResizeMode"));
+        const auto weight=record.value(QStringLiteral("rebalanceWeight"));
+        const auto discard=record.value(QStringLiteral("luksDiscard"));
+        const auto offline=record.value(QStringLiteral("luksOfflineDiscard"));
+        if (resize.toString()==QStringLiteral("shrink-and-grow") && weight.toInt(-1)==100 &&
+            discard.isBool() && !discard.toBool() && offline.isBool() && offline.toBool()) dynamic=true;
+        else if (resize.toString()==QStringLiteral("off") && weight.toInt(-1)==0 &&
+                 discard.isBool() && !discard.toBool() && offline.isBool() && !offline.toBool()) legacy=true;
+        else return QStringLiteral("blocked");
+    }
+    if (!images.isEmpty() || (dynamic && legacy)) return QStringLiteral("blocked");
+    return dynamic ? QStringLiteral("dynamic") : legacy ? QStringLiteral("legacy") : QStringLiteral("blocked");
+}
+Result listWithPolicy() {
+    auto result=list();
+    result.storageMode=result.error.isEmpty() ? homeStorageMode(result.users) : QStringLiteral("blocked");
+    return result;
+}
+// Read filesystem and inode allocation metadata only; never open another
+// user's encrypted image or identity. Home files live on the root-owned
+// /home filesystem. An inactive sparse image still needs all its logical
+// bytes reallocated on login with the standard homed discard policy.
+qint64 homeCapacity() {
+    struct stat home{};
+    struct statvfs fs{};
+    if (access("/home",R_OK|X_OK)<0 || stat("/home",&home)<0 || statvfs("/home",&fs)<0 || !fs.f_frsize)
+        return 0;
+    const auto max=std::numeric_limits<std::uint64_t>::max();
+    if (fs.f_blocks>max/fs.f_frsize || fs.f_bavail>max/fs.f_frsize)
+        return 0;
+    std::uint64_t available=fs.f_bavail*fs.f_frsize, outstanding=0;
+    const auto images=QDir(QStringLiteral("/home")).entryInfoList(
+        {QStringLiteral("*.home")}, QDir::Files|QDir::Hidden|QDir::System|QDir::NoSymLinks);
+    for (const auto &image:images) {
+        struct stat st{};
+        if (lstat(QFile::encodeName(image.absoluteFilePath()).constData(),&st)<0)
+            return 0;
+        if (!S_ISREG(st.st_mode) || st.st_dev!=home.st_dev)
+            continue;
+        if (st.st_size<0 || st.st_blocks<0 || std::uint64_t(st.st_blocks)>max/512)
+            return 0;
+        const auto logical=std::uint64_t(st.st_size), allocated=std::uint64_t(st.st_blocks)*512;
+        if (logical>allocated) {
+            const auto hole=logical-allocated;
+            if (hole>available || outstanding>available-hole)
+                return 0;
+            outstanding+=hole;
+        }
+    }
+    const auto capacity=TuxOS::newHomeCapacity(fs.f_blocks*fs.f_frsize,available,outstanding);
+    return capacity>std::uint64_t(std::numeric_limits<qint64>::max()) ? 0 : qint64(capacity);
+}
 QString create(const QString &name,const QString &real,const QString &password,bool administrator) {
     if (!validName(name) || !validPassword(password) || real.trimmed().isEmpty() || real.size()>80) return QStringLiteral("invalid");
+    const auto homes=list();
+    if (!homes.error.isEmpty()) return homes.error;
+    const auto mode=homeStorageMode(homes.users);
+    if (mode==QStringLiteral("blocked")) return QStringLiteral("mixedStorage");
+    const bool legacy=mode==QStringLiteral("legacy");
+    const auto capacity=legacy ? homeCapacity() : qint64(2)*1024*1024*1024;
+    if (!capacity) return QStringLiteral("space");
     auto hash=hashPassword(password);
     if (hash.isEmpty()) return QStringLiteral("operation");
     QJsonObject record=identitySecret(password);
     record.insert(QStringLiteral("userName"),name);
     record.insert(QStringLiteral("realName"),real.trimmed());
     record.insert(QStringLiteral("storage"),QStringLiteral("luks"));
+    // Fresh machines start modestly, then homed redistributes actual free
+    // space. Legacy-only machines must reserve old sparse commitments in
+    // a fully allocated fixed NEW Btrfs home; old records never change.
+    record.insert(QStringLiteral("fileSystemType"),QStringLiteral("btrfs"));
+    record.insert(QStringLiteral("diskSize"),QJsonValue(capacity));
+    record.insert(QStringLiteral("autoResizeMode"),legacy ? QStringLiteral("off") : QStringLiteral("shrink-and-grow"));
+    record.insert(QStringLiteral("rebalanceWeight"),legacy ? 0 : 100);
+    record.insert(QStringLiteral("luksDiscard"),false);
+    record.insert(QStringLiteral("luksOfflineDiscard"),!legacy);
     record.insert(QStringLiteral("disposition"),QStringLiteral("regular"));
     record.insert(QStringLiteral("enforcePasswordPolicy"),true);
     record.insert(QStringLiteral("privileged"),QJsonObject{{QStringLiteral("hashedPassword"),QJsonArray{hash}}});
@@ -263,12 +387,13 @@ class Users : public KQuickConfigModule {
     Q_PROPERTY(QVariantList users READ users NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
+    Q_PROPERTY(QString storageMode READ storageMode NOTIFY changed)
     Q_PROPERTY(QVariantList avatars READ avatars CONSTANT)
 public:
     Users(QObject *parent,const KPluginMetaData &data):KQuickConfigModule(parent,data) {
         setButtons({});
         connect(&watcher,&QFutureWatcher<Result>::finished,this,[this] {
-            auto result=watcher.result(); m_error=result.error; if(m_error.isEmpty()||m_error==QStringLiteral("avatarSync"))m_users=result.users;
+            auto result=watcher.result(); m_error=result.error; if(m_error.isEmpty()||m_error==QStringLiteral("avatarSync")){m_users=result.users; m_storageMode=result.storageMode;}
             m_busy=false; Q_EMIT changed();
         });
         refresh();
@@ -276,6 +401,7 @@ public:
     QVariantList users() const {return m_users;}
     bool busy() const {return m_busy;}
     QString error() const {return m_error;}
+    QString storageMode() const {return m_storageMode;}
     QVariantList avatars() const {
         QVariantList result;
         for (auto dir : {QStringLiteral("/usr/share/plasma/avatars"),QStringLiteral("/usr/share/pixmaps/faces"),QStringLiteral("/usr/share/sddm/faces")}) {
@@ -285,7 +411,7 @@ public:
         }
         return result;
     }
-    Q_INVOKABLE void refresh() { start([] {return list();}); }
+    Q_INVOKABLE void refresh() { start([] {return listWithPolicy();}); }
     Q_INVOKABLE void add(const QString &n,const QString &r,const QString &p,bool a) { change([=]{return create(n,r,p,a);}); }
     Q_INVOKABLE void password(const QString &n,const QString &old,const QString &p) { change([=]{return changePassword(n,old,p);}); }
     Q_INVOKABLE void erase(const QString &n) {change([=]{return remove(n);});}
@@ -301,8 +427,8 @@ private:
     void change(std::function<QString()> fn) {
         start([fn=std::move(fn)] {
             auto error=fn();
-            if (error.isEmpty()) return list();
-            if (error==QStringLiteral("avatarSync")) { auto result=list(); if(result.error.isEmpty())result.error=error; return result; }
+            if (error.isEmpty()) return listWithPolicy();
+            if (error==QStringLiteral("avatarSync")) { auto result=listWithPolicy(); if(result.error.isEmpty())result.error=error; return result; }
             return Result{error,{}};
         });
     }
@@ -310,6 +436,7 @@ private:
     QVariantList m_users;
     bool m_busy=false;
     QString m_error;
+    QString m_storageMode=QStringLiteral("blocked");
 };
 K_PLUGIN_CLASS_WITH_JSON(Users,"kcm_tuxos_users.json")
 #include "users.moc"

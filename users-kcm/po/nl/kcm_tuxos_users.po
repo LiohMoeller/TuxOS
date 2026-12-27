@@ -98,3 +98,12 @@ msgstr "Gebruikers"
 
 msgid "Picture saved, but the login screen could not be updated."
 msgstr "Afbeelding opgeslagen, maar het aanmeldscherm kon niet worden bijgewerkt."
+
+msgid "There is not enough storage to safely create another encrypted account."
+msgstr "Er is onvoldoende opslagruimte om veilig een versleuteld account toe te voegen."
+
+msgid "To protect older encrypted homes, this new account will have a fixed storage size."
+msgstr "Om oudere versleutelde thuismappen te beschermen, krijgt dit nieuwe account een vaste opslaggrootte."
+
+msgid "This storage configuration is not safe for adding another account. Please keep your existing data and contact support."
+msgstr "Met deze opslagconfiguratie kan niet veilig een nieuw account worden toegevoegd. Bewaar je bestaande gegevens en neem contact op met de ondersteuning."

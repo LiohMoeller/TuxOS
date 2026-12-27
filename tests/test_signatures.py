@@ -24,21 +24,38 @@ class Media(TestCase):
                                                          suite="sid",commit="test")))
             for file in ("packages.tsv","package-origins.tsv","update.fingerprint","commit.txt","changes.txt"):
                 (media/file).write_text("test\n")
-            iso=media/f"TuxOS-{version}.iso"
-            iso.write_bytes(b"test payload")
+            legacy=media/f"TuxOS-{version}.iso"
+            modern=media/f"TuxOS-{version[:8]}-{version[8:]}.iso"
             manifest=media/"SHA256SUMS"
-            manifest.write_text("".join(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.name+"\n"
-                                        for p in media.iterdir()))
             sig=media/"SHA256SUMS.sig"
-            ssl("dgst","-sha256","-sign",key,"-out",sig,manifest)
-            def check(fingerprint=fp):
-                return subprocess.run(["tools/verify-media",media,fingerprint],capture_output=True).returncode
-            self.assertEqual(check(),0)
-            self.assertNotEqual(check("00"*32),0)
-            iso.write_bytes(b"damaged")
-            self.assertNotEqual(check(),0)
-            iso.write_bytes(b"test payload")
-            sig.write_bytes(b"broken")
-            self.assertNotEqual(check(),0)
-            sig.unlink()
-            self.assertNotEqual(check(),0)
+            def sign():
+                manifest.write_text("".join(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.name+"\n"
+                                            for p in media.iterdir() if p not in (manifest, sig)))
+                ssl("dgst","-sha256","-sign",key,"-out",sig,manifest)
+            def verify(fingerprint=fp):
+                return subprocess.run(["tools/verify-media",media,fingerprint],capture_output=True,text=True)
+            for iso in (legacy, modern):
+                with self.subTest(iso=iso.name):
+                    iso.write_bytes(b"test payload")
+                    sign()
+                    result=verify()
+                    self.assertEqual(result.returncode,0,result.stderr)
+                    self.assertEqual(result.stdout.splitlines()[-1],iso.name)
+                    self.assertNotEqual(verify("00"*32).returncode,0)
+                    iso.write_bytes(b"damaged")
+                    self.assertNotEqual(verify().returncode,0)
+                    iso.write_bytes(b"test payload")
+                    sig.write_bytes(b"broken")
+                    self.assertNotEqual(verify().returncode,0)
+                    sig.unlink()
+                    self.assertNotEqual(verify().returncode,0)
+                    iso.unlink()
+            # A valid signature must not allow ambiguous or mismatched media.
+            for extra in ((legacy,modern), (media/"TuxOS-20261216-000001.iso",),
+                          (media/"TuxOS-202612-16000000.iso",)):
+                for iso in extra:
+                    iso.write_bytes(b"test payload")
+                sign()
+                self.assertNotEqual(verify().returncode,0)
+                for iso in extra:
+                    iso.unlink()
