@@ -74,12 +74,13 @@ int main(int argc, char **argv) {
             newPassword.size() >= 24 && oldPassword != newPassword, "INPUT");
     require(account(module, name).isEmpty(), "NEW_ACCOUNT");
     require(QMetaObject::invokeMethod(module, "add", Q_ARG(QString, name),
-        Q_ARG(QString, QStringLiteral("KCM QA user")), Q_ARG(QString, oldPassword),
+        Q_ARG(QString, QStringLiteral("Cosmonaut")), Q_ARG(QString, oldPassword),
         Q_ARG(bool, false)), "INVOKE_CREATE");
     waitFor(module, "CREATE");
     std::fprintf(stderr, "QA_KCM_CREATE_OK\n");
     auto created = account(module, name);
-    require(!created.isEmpty() && !created.value(QStringLiteral("administrator")).toBool() &&
+    require(!created.isEmpty() && created.value(QStringLiteral("realName")).toString() == QStringLiteral("Cosmonaut") &&
+            !created.value(QStringLiteral("administrator")).toBool() &&
             !created.value(QStringLiteral("own")).toBool() &&
             created.value(QStringLiteral("inactive")).toBool(), "STANDARD_USER");
     require(QMetaObject::invokeMethod(module, "password", Q_ARG(QString, name),
