@@ -199,6 +199,44 @@ PYTHON
         exit 1
     fi
     echo QA_USERS_KCM_DISCOVERY
+    if test -f "$inbox/peripheral-native-mode"; then
+        # Verify the actual runtime helper dependencies without enabling package
+        # transactions. Only this disposable VM opens native settings.
+        dpkg-query -W libcanberra-pulse system-config-printer-common system-config-printer-udev
+        test "$(systemctl is-enabled packagekit.service)" = masked
+        test -s /usr/share/dbus-1/services/org.fedoraproject.Config.Printing.service
+        test -s /usr/lib/udev/rules.d/70-printers.rules
+        user_session lpstat -r | grep -Fx "scheduler is running"
+        systemctl is-active --quiet cups.service
+        user_session systemd-run --user --unit=qa-sound-kcm --property=Type=exec kcmshell6 kcm_pulseaudio
+        for n in $(seq 1 40); do
+            if user_session systemctl --user is-active --quiet qa-sound-kcm.service; then break; fi
+            sleep 1
+        done
+        user_session systemctl --user is-active --quiet qa-sound-kcm.service
+        echo QA_PERIPHERAL_SOUND_KCM
+        for n in $(seq 1 120); do
+            if ! user_session systemctl --user is-active --quiet qa-sound-kcm.service; then break; fi
+            sleep 1
+        done
+        ! user_session systemctl --user is-active --quiet qa-sound-kcm.service
+        user_session busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus StartServiceByName su org.fedoraproject.Config.Printing 0
+        user_session busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.fedoraproject.Config.Printing | grep -Fx 'b true'
+        user_session systemd-run --user --unit=qa-printer-kcm --property=Type=exec kcmshell6 kcm_printer_manager
+        for n in $(seq 1 40); do
+            if user_session systemctl --user is-active --quiet qa-printer-kcm.service; then break; fi
+            sleep 1
+        done
+        user_session systemctl --user is-active --quiet qa-printer-kcm.service
+        echo QA_PERIPHERAL_PRINTER_KCM
+        for n in $(seq 1 120); do
+            if ! user_session systemctl --user is-active --quiet qa-printer-kcm.service; then break; fi
+            sleep 1
+        done
+        ! user_session systemctl --user is-active --quiet qa-printer-kcm.service
+        test "$(systemctl is-enabled packagekit.service)" = masked
+        echo QA_PERIPHERAL_NATIVE_DONE
+    fi
     if test -e /dev/virtio-ports/org.tuxos.kcm-qa; then
         # Actual encrypted home, actual KDE session and genuine Restic snapshot.
         # This disposable QA account and directory are never a real user's data.

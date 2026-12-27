@@ -396,7 +396,15 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not secure_boot and "QA_SECURE_BOOT_ACTIVE" not in (out/"serial.txt").read_text(errors="replace")
             use_secure_firmware()
             secure_boot = True
-        kcm_runtime = secure_boot and disk_bus == "virtio"
+        peripheral_native = os.environ.get("TUXOS_PERIPHERAL_NATIVE") == "1"
+        if peripheral_native:
+            # Emulated stereo HDA hardware and a private PCM capture implement
+            # a genuine audio endpoint with no host sound server dependency.
+            # Capture stays in the disposable temporary directory.
+            audio_capture = Path(tmp, "qa-speakers.wav")
+            command.extend(["-audiodev",f"wav,id=qa-audio,path={audio_capture},out.frequency=48000,out.channels=2,out.format=s16",
+                            "-device","ich9-intel-hda","-device","hda-output,audiodev=qa-audio"])
+        kcm_runtime = secure_boot and disk_bus == "virtio" and not peripheral_native
         kcm_socket = str(Path(tmp, "kcm-qa"))
         if kcm_runtime:
             # A private, disposable test-only input channel; not in the public ISO.
@@ -501,6 +509,59 @@ with tempfile.TemporaryDirectory() as tmp:
                 for app in ("tuxupdate", "plasma-discover"):
                     wait_for("APP_"+app,90)
                     qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
+                if peripheral_native:
+                    import array
+                    wait_for("PERIPHERAL_SOUND_KCM",90)
+                    click_label(out/"sound-kcm.ppm","Test",timeout=45,case_sensitive=True)
+                    # Verify real non-silent PCM after each native left/right
+                    # speaker click, not merely a rendered button or a loaded
+                    # library. The device delivers signed stereo 16-bit PCM.
+                    for label in ("Front Left","Front Right"):
+                        assert audio_capture.is_file()
+                        start=max(44,audio_capture.stat().st_size)
+                        start += (4-(start-44)%4)%4
+                        click_label(out/f"sound-{label.lower().replace(' ','-')}.ppm",label,timeout=20,case_sensitive=True)
+                        end=time.monotonic()+10
+                        while time.monotonic()<end:
+                            with audio_capture.open("rb") as f:
+                                f.seek(start)
+                                payload=f.read()
+                            data=array.array("h")
+                            data.frombytes(payload[:len(payload)//4*4])
+                            if sys.byteorder=="big": data.byteswap()
+                            selected=0 if label=="Front Left" else 1
+                            target=sum(abs(v) for v in data[selected::2])
+                            other=sum(abs(v) for v in data[1-selected::2])
+                            if sum(abs(v)>128 for v in data[selected::2])>100 and target>max(other*2,10000):
+                                print("QA_PERIPHERAL_PCM",label,"channel energy",target,other,flush=True)
+                                break
+                            time.sleep(.25)
+                        else:
+                            raise RuntimeError("Native speaker test produced no PCM: "+label)
+                        time.sleep(3)
+                        frame=out/f"sound-{label.lower().replace(' ','-')}-result.ppm"
+                        qmp("screendump",filename=str(frame.absolute()))
+                        visible=subprocess.check_output(["tesseract",str(frame),"stdout","--psm","11"],text=True,stderr=subprocess.DEVNULL).lower()
+                        if "no such driver" in visible or "unable to play" in visible:
+                            raise RuntimeError("Native speaker test rendered an audio error")
+                    press("esc")
+                    qmp("send-key",keys=[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f4"}],**{"hold-time":60})
+                    wait_for("PERIPHERAL_PRINTER_KCM",90)
+                    frame=out/"printer-kcm.ppm"
+                    end=time.monotonic()+45
+                    while time.monotonic()<end:
+                        qmp("screendump",filename=str(frame.absolute()))
+                        visible=subprocess.check_output(["tesseract",str(frame),"stdout","--psm","11"],text=True,stderr=subprocess.DEVNULL).lower()
+                        if "no printers" in visible and "set up" in visible and "add" in visible:
+                            if any(msg in visible for msg in ("support package","install it","packagekit","printing services not available")):
+                                raise RuntimeError("Native printer settings report missing support")
+                            break
+                        time.sleep(1)
+                    else:
+                        raise RuntimeError("Native printer controls did not render")
+                    print("QA_PERIPHERAL_PRINTER_UI",flush=True)
+                    qmp("send-key",keys=[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f4"}],**{"hold-time":60})
+                    wait_for("PERIPHERAL_NATIVE_DONE",30)
                 if kcm_runtime:
                     wait_for("APP_BACKUP_KCM",120)
                     click_label(out/"backup-kcm.ppm","Help")
