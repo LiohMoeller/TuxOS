@@ -43,11 +43,14 @@ for locale, page in [("en", OUT / "index.html"), *((l, OUT / l / "index.html") f
     assert doc.lang == locale
     assert {'de': 'Von Lioh Möller', 'en': 'By Lioh Möller', 'fr': 'Par Lioh Möller', 'it': 'Di Lioh Möller', 'es': 'De Lioh Möller', 'nl': 'Door Lioh Möller', 'pt': 'Por Lioh Möller', 'ja': '制作：Lioh Möller'}[locale] in page.read_text()
     assert page.read_text().count('class="brand-credit"') == 1
-    assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title", "apps", "programmes", "programmes-title", "image-viewer", "image-viewer-title"} <= doc.ids
+    assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title", "apps", "programmes", "programmes-title", "kde-connect", "kde-connect-title", "image-viewer", "image-viewer-title"} <= doc.ids
     assert {"#support", "https://liberapay.com/Lioh/", "https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS", "taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate", "https://kde.org/donate/"} <= set(doc.links)
     assert len(doc.images) >= 13
     assert page.read_text().count('class="programme"') == len(PROGRAMME_IMAGES)
     assert LOCALES[locale]["programmes_heading"] in page.read_text()
+    assert LOCALES[locale]["kde_connect_heading"] in page.read_text()
+    assert LOCALES[locale]["kde_connect_link"] in page.read_text()
+    assert {"https://kdeconnect.kde.org/", "https://tuxphone.spacefun.ch/"} <= set(doc.links)
     assert "#apps" in doc.links and "#programmes" not in doc.links
     assert LOCALES[locale]["image_viewer_title"] in page.read_text()
     images = [(page.parent / src).resolve().relative_to(OUT).as_posix() for src in doc.images]
