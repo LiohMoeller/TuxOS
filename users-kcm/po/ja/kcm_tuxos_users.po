@@ -98,3 +98,12 @@ msgstr "ユーザー"
 
 msgid "Picture saved, but the login screen could not be updated."
 msgstr "画像は保存されましたが、ログイン画面を更新できませんでした。"
+
+msgid "There is not enough storage to safely create another encrypted account."
+msgstr "別の暗号化アカウントを安全に作成するためのストレージ容量が不足しています。"
+
+msgid "To protect older encrypted homes, this new account will have a fixed storage size."
+msgstr "既存の古い暗号化ホームディレクトリを保護するため、新しいアカウントのストレージ容量は固定されます。"
+
+msgid "This storage configuration is not safe for adding another account. Please keep your existing data and contact support."
+msgstr "このストレージ構成では新しいアカウントを安全に追加できません。既存のデータを保持し、サポートにお問い合わせください。"
