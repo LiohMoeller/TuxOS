@@ -94,7 +94,8 @@ def check_nav(page, locale, d, base):
     assert page.locator(".languages summary").inner_text().startswith(d["name"])
     for link, (code, info) in zip(page.locator(".language-menu a").all(), LOCALES.items(), strict=True):
         assert link.get_attribute("hreflang") == code and link.get_attribute("lang") == code
-        assert link.inner_text() == info["name"] and link.evaluate("a => a.href") == base + code + "/"
+        assert link.text_content() == info["name"], (locale, code, link.text_content(), info["name"])
+        assert link.evaluate("a => a.href") == base + code + "/", (locale, code, link.evaluate("a => a.href"), base + code + "/")
         assert link.get_attribute("aria-current") == ("page" if code == locale else None)
 
 
