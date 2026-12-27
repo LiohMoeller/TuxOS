@@ -122,6 +122,17 @@ def main():
                     assert [img.get_attribute("alt") for img in programme_section.locator("img").all()] == [a["alt"] for a in d["programmes_apps"]]
                     assert programme_section.locator(".programme-extra a").get_attribute("href") == "../" + RESTORE_IMAGE
                     assert page.locator('header a[href="#apps"]').count() == 1
+                    kde_connect = page.locator("#kde-connect")
+                    assert kde_connect.locator("h2").inner_text() == d["kde_connect_heading"]
+                    assert kde_connect.locator("p").first.inner_text() == d["kde_connect_description"]
+                    assert kde_connect.locator('a[href="https://tuxphone.spacefun.ch/"]').inner_text() == "Tuxphone"
+                    assert kde_connect.locator('a[href="https://kdeconnect.kde.org/"]').inner_text() == d["kde_connect_link"] + " ↗"
+                    for width in (320, 390, 1440):
+                        page.set_viewport_size({"width": width, "height": 740})
+                        kde_connect.scroll_into_view_if_needed()
+                        assert kde_connect.evaluate("""el => [el, ...el.querySelectorAll('*')].every(
+                            node => { const r = node.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; })""")
+                    page.set_viewport_size({"width": 1440, "height": 900})
                     assert page.locator("#apps #programmes").count() == 1
                     assert page.locator("#programmes").evaluate("el => Math.abs(el.getBoundingClientRect().top - el.parentElement.getBoundingClientRect().top) < 1")
                     # Both new and previous public links land at the same heading.

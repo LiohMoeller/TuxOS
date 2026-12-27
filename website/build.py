@@ -105,6 +105,7 @@ def page(lang, prefix, auto=False):
         first, last = d["tagline"].split(" Linux ", 1)
         last = "Linux " + last
     overview_html = esc(d["intro"]).replace("Tuxphone", '<a href="https://tuxphone.spacefun.ch/">Tuxphone</a>', 1)
+    kde_connect_html = esc(d["kde_connect_description"]).replace("Tuxphone", '<a href="https://tuxphone.spacefun.ch/">Tuxphone</a>', 1)
     gallery = ""
     for path, caption in d["gallery"]:
         gallery += f'<figure><a href="{prefix}{path}" {LIGHTBOX_ATTRS}><img src="{prefix}{path}" alt="{esc(caption)}" width="1280" height="800" loading="lazy"></a><figcaption>{esc(caption)}</figcaption></figure>'
@@ -222,6 +223,11 @@ def page(lang, prefix, auto=False):
 <h2 id="programmes-title">{esc(d['programmes_heading'])}</h2>
 <p class="programmes-intro">{esc(d['programmes_intro'])}</p>
 <div class="programme-grid">{programmes}</div>
+</section>
+<section class="prose" id="kde-connect" aria-labelledby="kde-connect-title">
+<h2 id="kde-connect-title">{esc(d['kde_connect_heading'])}</h2>
+<p>{kde_connect_html}</p>
+<p><a href="https://kdeconnect.kde.org/">{esc(d['kde_connect_link'])} ↗</a></p>
 </section>
 <section class="screens" id="screenshots"><div class="section-title"><h2>{esc(d['screens'])}</h2></div><div class="gallery">{gallery}</div></section>
 <div class="documentation">{details}
