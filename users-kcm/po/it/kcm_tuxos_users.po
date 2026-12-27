@@ -98,3 +98,6 @@ msgstr "Utenti"
 
 msgid "Picture saved, but the login screen could not be updated."
 msgstr "Immagine salvata, ma non è stato possibile aggiornare la schermata di accesso."
+
+msgid "There is not enough reserved storage for another encrypted account."
+msgstr "Non c’è spazio di archiviazione riservabile sufficiente per un altro account cifrato."

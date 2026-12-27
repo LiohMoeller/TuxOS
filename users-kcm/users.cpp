@@ -20,6 +20,11 @@
 #include <systemd/sd-bus.h>
 #include <crypt.h>
 #include <sys/random.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <cerrno>
+#include <limits>
+#include "home_capacity.h"
 #include <unistd.h>
 #include <grp.h>
 #include <cstring>
@@ -85,6 +90,7 @@ QString call(sd_bus *b, sd_bus_message *m, sd_bus_message **reply=nullptr) {
         qWarning().noquote() << "TuxOS home1" << sd_bus_message_get_member(m) << "failed:" << name << "errno" << -r;
     else
         qWarning() << "TuxOS home1 call failed; errno" << -r;
+    if (r==-ENOSPC || name.contains(QStringLiteral("NoDiskSpace")) || name.contains(QStringLiteral("NoSpace"))) return QStringLiteral("space");
     if (name.contains(QStringLiteral("LowPasswordQuality"))) return QStringLiteral("quality");
     if (name.contains(QStringLiteral("BadPassword"))) return QStringLiteral("password");
     if (name.contains(QStringLiteral("AccessDenied")) || name.contains(QStringLiteral("InteractiveAuthorizationRequired")))
@@ -138,14 +144,58 @@ Result list() {
     }
     return r<0 ? Result{QStringLiteral("operation"),{}} : Result{{},users};
 }
+// Read filesystem and inode allocation metadata only; never open another
+// user's encrypted image or identity. Home files live on the root-owned
+// /home filesystem. An inactive sparse image still needs all its logical
+// bytes reallocated on login with the standard homed discard policy.
+qint64 homeCapacity() {
+    struct stat home{};
+    struct statvfs fs{};
+    if (access("/home",R_OK|X_OK)<0 || stat("/home",&home)<0 || statvfs("/home",&fs)<0 || !fs.f_frsize)
+        return 0;
+    const auto max=std::numeric_limits<std::uint64_t>::max();
+    if (fs.f_blocks>max/fs.f_frsize || fs.f_bavail>max/fs.f_frsize)
+        return 0;
+    std::uint64_t available=fs.f_bavail*fs.f_frsize, outstanding=0;
+    const auto images=QDir(QStringLiteral("/home")).entryInfoList(
+        {QStringLiteral("*.home")}, QDir::Files|QDir::Hidden|QDir::System|QDir::NoSymLinks);
+    for (const auto &image:images) {
+        struct stat st{};
+        if (lstat(QFile::encodeName(image.absoluteFilePath()).constData(),&st)<0)
+            return 0;
+        if (!S_ISREG(st.st_mode) || st.st_dev!=home.st_dev)
+            continue;
+        if (st.st_size<0 || st.st_blocks<0 || std::uint64_t(st.st_blocks)>max/512)
+            return 0;
+        const auto logical=std::uint64_t(st.st_size), allocated=std::uint64_t(st.st_blocks)*512;
+        if (logical>allocated) {
+            const auto hole=logical-allocated;
+            if (hole>available || outstanding>available-hole)
+                return 0;
+            outstanding+=hole;
+        }
+    }
+    const auto capacity=TuxOS::newHomeCapacity(fs.f_blocks*fs.f_frsize,available,outstanding);
+    return capacity>std::uint64_t(std::numeric_limits<qint64>::max()) ? 0 : qint64(capacity);
+}
 QString create(const QString &name,const QString &real,const QString &password,bool administrator) {
     if (!validName(name) || !validPassword(password) || real.trimmed().isEmpty() || real.size()>80) return QStringLiteral("invalid");
+    const auto capacity=homeCapacity();
+    if (!capacity) return QStringLiteral("space");
     auto hash=hashPassword(password);
     if (hash.isEmpty()) return QStringLiteral("operation");
     QJsonObject record=identitySecret(password);
     record.insert(QStringLiteral("userName"),name);
     record.insert(QStringLiteral("realName"),real.trimmed());
     record.insert(QStringLiteral("storage"),QStringLiteral("luks"));
+    // Match the installer: fixed-size, allocated LUKS/ext4 homes. Never
+    // let a new home rebalance into an inactive account's sparse capacity.
+    record.insert(QStringLiteral("fileSystemType"),QStringLiteral("ext4"));
+    record.insert(QStringLiteral("diskSize"),QJsonValue(capacity));
+    record.insert(QStringLiteral("autoResizeMode"),QStringLiteral("off"));
+    record.insert(QStringLiteral("rebalanceWeight"),0);
+    record.insert(QStringLiteral("luksDiscard"),false);
+    record.insert(QStringLiteral("luksOfflineDiscard"),false);
     record.insert(QStringLiteral("disposition"),QStringLiteral("regular"));
     record.insert(QStringLiteral("enforcePasswordPolicy"),true);
     record.insert(QStringLiteral("privileged"),QJsonObject{{QStringLiteral("hashedPassword"),QJsonArray{hash}}});

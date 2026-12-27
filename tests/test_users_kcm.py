@@ -49,6 +49,50 @@ class UsersKCM(TestCase):
         self.assertEqual(json.loads(scope["secret"](b"disposable-test-value")),
                          {"password": ["disposable-test-value"]})
 
+    def test_qa_home_logout_waits_for_authoritative_state(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        tree = ast.parse(Path("tests/kcm-guest.py").read_text())
+        helper, = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+                   and node.name == "wait_home_inactive"]
+        home = Mock()
+        home.ListHomes.side_effect = [[("kcmtest", 60001, state)] for state in
+                                      ("deactivating", "inactive", "inactive")]
+        mounted = Mock(side_effect=[False, True, False])
+        clock = SimpleNamespace(monotonic=Mock(return_value=0), sleep=Mock())
+        scope = {"home": home, "os": SimpleNamespace(path=SimpleNamespace(ismount=mounted)),
+                 "time": clock, "print": Mock()}
+        exec(compile(ast.Module(body=[helper], type_ignores=[]), "<qa-inactive>", "exec"), scope)
+        scope["wait_home_inactive"]("kcmtest")
+        self.assertEqual(home.ListHomes.call_count, 3)
+        self.assertEqual(clock.sleep.call_count, 2)
+
+    def test_qa_activate_retries_only_home_busy(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        tree = ast.parse(Path("tests/kcm-guest.py").read_text())
+        helper, = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+                   and node.name == "activate_after_logout"]
+
+        class DbusError(Exception):
+            def get_dbus_name(self):
+                return str(self)
+
+        home = Mock()
+        clock = SimpleNamespace(monotonic=Mock(return_value=0), sleep=Mock())
+        scope = {"home": home, "time": clock, "secret": Mock(return_value="disposable"),
+                 "dbus": SimpleNamespace(DBusException=DbusError), "print": Mock()}
+        exec(compile(ast.Module(body=[helper], type_ignores=[]), "<qa-activate>", "exec"), scope)
+        home.ActivateHome.side_effect = [DbusError("org.freedesktop.home1.HomeBusy"), None]
+        scope["activate_after_logout"]("kcmtest", b"test")
+        self.assertEqual(home.ActivateHome.call_count, 2)
+        self.assertEqual(clock.sleep.call_count, 1)
+        home.ActivateHome.reset_mock()
+        home.ActivateHome.side_effect = DbusError("org.freedesktop.home1.BadPassword")
+        with self.assertRaises(DbusError):
+            scope["activate_after_logout"]("kcmtest", b"test")
+        self.assertEqual(home.ActivateHome.call_count, 1)
+
     @unittest.skipUnless(shutil.which("node"), "requires Node.js for Polkit JS harness")
     def test_homed_admin_identity(self):
         rules = Path("config/homed-admin.rules").read_text()

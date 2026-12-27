@@ -149,7 +149,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        case: [public-media, welcome, secure-installed, usb, virtio, sata, nvme, secure-external, secure-after-install, avatar-native]
+        case: [public-media, welcome, secure-installed, usb, virtio, sata, nvme, secure-external, secure-after-install, avatar-native, guard-native]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -244,6 +244,18 @@ jobs:
           mv work/avatar-test.raw work/test-update.raw
           rm -rf work/avatar-visual-fixture
           TUXOS_AVATAR_NATIVE=1 TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/avatar-native python3 tests/boot.py
+      - name: Verify installed encrypted-home guard against real legacy overcommit
+        if: matrix.case == 'guard-native'
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends squashfs-tools
+          unsquashfs -d work/guard-native-fixture work/test-update.raw
+          touch work/guard-native-fixture/guard-native-mode
+          (cd work/guard-native-fixture && sha256sum --strict -c SHA256SUMS)
+          mksquashfs work/guard-native-fixture work/guard-test.raw -noappend -no-progress -noD -noI -processors 2
+          mv work/guard-test.raw work/test-update.raw
+          rm -rf work/guard-native-fixture
+          TUXOS_GUARD_NATIVE=1 TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/guard-native python3 tests/boot.py
       - name: Save KCM review screenshots
         if: always() && matrix.case == 'secure-installed' && hashFiles('evidence/secure-installed/users-kcm*.ppm') != ''
         run: |
