@@ -24,7 +24,7 @@ if ISO_ASSET not in {f"TuxOS-{VERSION}.iso", f"TuxOS-{VERSION[:8]}-{VERSION[8:]}
     raise ValueError("ISO filename does not match release version")
 ISO = f"{ASSETS}/{ISO_ASSET}"
 SUMS = f"{ASSETS}/SHA256SUMS"
-BASE = "https://liohmoeller.github.io/TuxOS/"
+BASE = "https://tuxos.spacefun.ch/"
 LOCALES = json.loads((ROOT / "website/locales.json").read_text())
 ICON = "branding/icons/256x256/tuxos.png"
 WALLPAPER = "branding/wallpaper/tuxos-saturn-4k.jpg"
