@@ -62,7 +62,9 @@
     "programmes_restore_alt": "Dateiauswahl zur Wiederherstellung von Dateien und Ordnern",
     "kde_connect_heading": "KDE Connect verbindet deine Geräte",
     "kde_connect_description": "Mit KDE Connect auf TuxOS und Tuxphone kannst du Fotos und Dateien direkt zwischen deinem Telefon und deinem Computer teilen. Verbinde beide Geräte mit demselben Netzwerk und kopple sie in KDE Connect. Die App kann auch Benachrichtigungen anzeigen und die Zwischenablage zwischen Geräten teilen.",
-    "kde_connect_link": "Mehr über KDE Connect erfahren"
+    "kde_connect_link": "Mehr über KDE Connect erfahren",
+    "patreon_description": "TuxNews ist unser kostenpflichtiger Newsletter auf Deutsch und Englisch. Alle zwei Wochen erwarten dich Einblicke hinter die Kulissen von TuxOS und Tuxphone. Mit deinem Abo hilfst du, beide Projekte weiterzuentwickeln.",
+    "patreon_cta": "TuxNews auf Patreon abonnieren"
   },
   "en": {
     "name": "English",
@@ -127,7 +129,9 @@
     "programmes_restore_alt": "File and folder selection for restoring a backup",
     "kde_connect_heading": "KDE Connect brings your devices together",
     "kde_connect_description": "With KDE Connect on TuxOS and Tuxphone, you can share photos and files directly between your phone and computer. Connect both devices to the same network and pair them in KDE Connect. The app can also show notifications and share the clipboard between devices.",
-    "kde_connect_link": "Learn more about KDE Connect"
+    "kde_connect_link": "Learn more about KDE Connect",
+    "patreon_description": "TuxNews is our paid newsletter in German and English. Every two weeks, take a look behind the scenes of TuxOS and Tuxphone. Your subscription helps support the development of both projects.",
+    "patreon_cta": "Subscribe to TuxNews on Patreon"
   },
   "fr": {
     "name": "Français",
@@ -192,7 +196,9 @@
     "programmes_restore_alt": "Choix des fichiers et dossiers à restaurer",
     "kde_connect_heading": "KDE Connect relie tes appareils",
     "kde_connect_description": "Avec KDE Connect sur TuxOS et Tuxphone, tu peux partager directement des photos et des fichiers entre ton téléphone et ton ordinateur. Connecte les deux appareils au même réseau et associe-les dans KDE Connect. L’application permet aussi d’afficher les notifications et de partager le presse-papiers entre les appareils.",
-    "kde_connect_link": "En savoir plus sur KDE Connect"
+    "kde_connect_link": "En savoir plus sur KDE Connect",
+    "patreon_description": "TuxNews est notre newsletter payante en allemand et en anglais. Toutes les deux semaines, découvre les coulisses de TuxOS et de Tuxphone. Ton abonnement contribue au développement des deux projets.",
+    "patreon_cta": "S’abonner à TuxNews sur Patreon"
   },
   "it": {
     "name": "Italiano",
@@ -257,7 +263,9 @@
     "programmes_restore_alt": "Selezione di file e cartelle da ripristinare",
     "kde_connect_heading": "KDE Connect collega i tuoi dispositivi",
     "kde_connect_description": "Con KDE Connect su TuxOS e Tuxphone puoi condividere foto e file direttamente tra il telefono e il computer. Collega entrambi i dispositivi alla stessa rete e associali in KDE Connect. L’app permette anche di visualizzare le notifiche e condividere gli appunti tra i dispositivi.",
-    "kde_connect_link": "Scopri di più su KDE Connect"
+    "kde_connect_link": "Scopri di più su KDE Connect",
+    "patreon_description": "TuxNews è la nostra newsletter a pagamento in tedesco e inglese. Ogni due settimane ti portiamo dietro le quinte di TuxOS e Tuxphone. Con il tuo abbonamento sostieni lo sviluppo di entrambi i progetti.",
+    "patreon_cta": "Abbonati a TuxNews su Patreon"
   },
   "es": {
     "name": "Español",
@@ -322,7 +330,9 @@
     "programmes_restore_alt": "Selección de archivos y carpetas que se restaurarán",
     "kde_connect_heading": "KDE Connect conecta tus dispositivos",
     "kde_connect_description": "Con KDE Connect en TuxOS y Tuxphone puedes compartir fotos y archivos directamente entre tu teléfono y tu ordenador. Conecta ambos dispositivos a la misma red y emparéjalos en KDE Connect. La aplicación también permite mostrar notificaciones y compartir el portapapeles entre dispositivos.",
-    "kde_connect_link": "Más información sobre KDE Connect"
+    "kde_connect_link": "Más información sobre KDE Connect",
+    "patreon_description": "TuxNews es nuestro boletín de pago en alemán e inglés. Cada dos semanas te acerca a lo que ocurre entre bastidores de TuxOS y Tuxphone. Con tu suscripción apoyas el desarrollo de ambos proyectos.",
+    "patreon_cta": "Suscríbete a TuxNews en Patreon"
   },
   "nl": {
     "name": "Nederlands",
@@ -387,7 +397,9 @@
     "programmes_restore_alt": "Selectie van bestanden en mappen om te herstellen",
     "kde_connect_heading": "KDE Connect verbindt je apparaten",
     "kde_connect_description": "Met KDE Connect op TuxOS en Tuxphone deel je foto's en bestanden rechtstreeks tussen je telefoon en je computer. Verbind beide apparaten met hetzelfde netwerk en koppel ze in KDE Connect. De app kan ook meldingen weergeven en het klembord delen tussen apparaten.",
-    "kde_connect_link": "Meer over KDE Connect"
+    "kde_connect_link": "Meer over KDE Connect",
+    "patreon_description": "TuxNews is onze betaalde nieuwsbrief in het Duits en Engels. Elke twee weken krijg je een kijkje achter de schermen bij TuxOS en Tuxphone. Met je abonnement steun je de ontwikkeling van beide projecten.",
+    "patreon_cta": "Abonneer je op TuxNews via Patreon"
   },
   "pt": {
     "name": "Português",
@@ -452,7 +464,9 @@
     "programmes_restore_alt": "Seleção dos arquivos e pastas a restaurar",
     "kde_connect_heading": "O KDE Connect conecta seus dispositivos",
     "kde_connect_description": "Com o KDE Connect no TuxOS e no Tuxphone, você pode compartilhar fotos e arquivos diretamente entre seu celular e seu computador. Conecte os dois dispositivos à mesma rede e emparelhe-os no KDE Connect. O aplicativo também permite exibir notificações e compartilhar a área de transferência entre dispositivos.",
-    "kde_connect_link": "Saiba mais sobre o KDE Connect"
+    "kde_connect_link": "Saiba mais sobre o KDE Connect",
+    "patreon_description": "TuxNews é nossa newsletter paga em alemão e inglês. A cada duas semanas, você acompanha os bastidores do TuxOS e do Tuxphone. Com sua assinatura, você apoia o desenvolvimento dos dois projetos.",
+    "patreon_cta": "Assine a TuxNews no Patreon"
   },
   "ja": {
     "name": "日本語",
@@ -517,6 +531,8 @@
     "programmes_restore_alt": "復元するファイルとフォルダーの選択画面",
     "kde_connect_heading": "KDE Connectでデバイスをつなごう",
     "kde_connect_description": "TuxOSとTuxphoneのKDE Connectを使えば、スマートフォンとパソコンの間で写真やファイルを直接共有できます。両方のデバイスを同じネットワークに接続し、KDE Connectでペアリングしてください。通知の表示やデバイス間のクリップボード共有にも対応しています。",
-    "kde_connect_link": "KDE Connectについて詳しく見る"
+    "kde_connect_link": "KDE Connectについて詳しく見る",
+    "patreon_description": "TuxNews はドイツ語と英語で発行する有料ニュースレターです。2週間ごとに TuxOS と Tuxphone の開発の舞台裏をお届けします。購読することで、両プロジェクトの開発を応援できます。",
+    "patreon_cta": "Patreon で TuxNews を購読"
   }
 }
