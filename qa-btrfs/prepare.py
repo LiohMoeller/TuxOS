@@ -22,14 +22,12 @@ guest=guest.replace(needle,'''    # Disposable PR29 fixture, exact QA DMI and ma
     assert not home.ListHomes(timeout=10)
     # Employ documented standard homed defaults explicitly. Active LUKS
     # files remain fully allocated; offline discard only after logout.
-    for name,label,value,admin in (("astronaut","Astronaut",values[0],True),
-                                  ("kcmtest","Cosmonaut",values[2],False),
-                                  ("qathird","Orion",values[1],False)):
+    def create_btrfs(name,label,value,admin):
         hashed=subprocess.check_output(["mkpasswd","--method=yescrypt","--stdin"],
                                        input=value+b"\\n").decode().strip()
         assert hashed.startswith("$y$")
         record=dict(userName=name,realName=label,storage="luks",fileSystemType="btrfs",
-                    autoResizeMode="shrink-and-grow",rebalanceWeight=100,
+                    diskSize=2*1024**3,autoResizeMode="shrink-and-grow",rebalanceWeight=100,
                     luksDiscard=False,luksOfflineDiscard=True,disposition="regular",
                     privileged={"hashedPassword":[hashed]},
                     secret={"password":[value.decode("ascii")]})
@@ -40,10 +38,21 @@ guest=guest.replace(needle,'''    # Disposable PR29 fixture, exact QA DMI and ma
             home.DeactivateHome(name,timeout=180)
         wait_home_inactive(name)
         subprocess.run(["/usr/lib/tuxos/verify-home","/home/"+name+".home"],check=True)
+        data,_,_=home.GetUserRecordByName(name,timeout=10)
+        actual=json.loads(str(data))
+        binding=actual["binding"][Path("/etc/machine-id").read_text().strip()]
+        assert binding["storage"]=="luks" and binding["fileSystemType"]=="btrfs"
+        assert actual.get("diskSize")==2*1024**3
+        assert actual.get("autoResizeMode")=="shrink-and-grow" and actual.get("rebalanceWeight")==100
+        assert actual.get("luksDiscard") is False and actual.get("luksOfflineDiscard") is True
+        print("QA_BTRFS_RECORD",name,"Btrfs shrink-and-grow weight 100; online discard off",flush=True)
+    create_btrfs("astronaut","Astronaut",values[0],True)
+    create_btrfs("kcmtest","Cosmonaut",values[2],False)
     def sample(label):
         v=os.statvfs("/home")
         info={"backing_free":v.f_bavail*v.f_frsize}
         for n in names:
+            if n=="qathird" and not Path("/home/qathird.home").exists(): continue
             st=Path("/home/"+n+".home").stat()
             item={"logical":st.st_size,"physical":st.st_blocks*512}
             if os.path.ismount("/home/"+n):
@@ -72,21 +81,33 @@ guest=guest.replace(needle,'''    # Disposable PR29 fixture, exact QA DMI and ma
         subprocess.run(["loginctl","terminate-session",sid],check=True)
         wait_until(lambda:not process_ids(name,"plasmashell"),name+" logout")
         wait_home_inactive(name)
-    sample("all-inactive")
+    baseline=sample("all-inactive")
+    assert all(baseline[n]["logical"]<=2*1024**3+64*1024**2 for n in names[:2]),"Fresh homes did not start modestly"
     # Refresh the actual greeter after recreating test identities. No PAM
     # or authorization override; every login remains interactive.
     subprocess.run(["systemctl","restart","plasmalogin.service"],check=True)
     normal,nshell=login_marker("NORMAL","kcmtest")
     place("kcmtest")
     wait_fresh_login_handoff("kcmtest")
-    sample("normal-alone")
+    normal_large=rebalance("normal-alone")
+    assert normal_large["kcmtest"]["logical"]>baseline["kcmtest"]["logical"],"Homed did not grow the active home"
+    # Create a third real LUKS home only after the first has already grown.
+    # No pre-shrinking, record changes or manual capacity reservations.
+    create_btrfs("qathird","Orion",values[1],False)
+    baseline["qathird"]=sample("third-created-while-large-active")["qathird"]
+    assert baseline["qathird"]["logical"]<=2*1024**3+64*1024**2
+    assert graphical("kcmtest")== (normal,nshell)
+    check("kcmtest")
+    print("QA_BTRFS_CREATED_AFTER_ACTIVE_GROWTH",flush=True)
     switch_screen("kcmtest",normal)
     admin,ashell=login_marker("ADMIN","astronaut")
     place("astronaut")
     assert process_ids("kcmtest","plasmashell")==nshell and session_property(normal,"LockedHint")=="yes"
     check_other_home("astronaut","kcmtest")
     check_other_home("kcmtest","astronaut")
-    rebalance("two-active-normal-first")
+    two=rebalance("two-active-normal-first")
+    assert two["kcmtest"]["logical"]<normal_large["kcmtest"]["logical"],"Homed did not redistribute capacity from active first home"
+    assert two["astronaut"]["logical"]>baseline["astronaut"]["logical"],"Homed did not grow the newly active home"
     check("kcmtest")
     check("astronaut")
     print("QA_BTRFS_NORMAL_TO_ADMIN",flush=True)
@@ -96,7 +117,8 @@ guest=guest.replace(needle,'''    # Disposable PR29 fixture, exact QA DMI and ma
     place("qathird")
     assert process_ids("astronaut","plasmashell")==ashell
     assert process_ids("kcmtest","plasmashell")==nshell
-    rebalance("three-active-pressured")
+    three=rebalance("three-active-pressured")
+    assert three["qathird"]["logical"]>baseline["qathird"]["logical"],"Third home did not participate in rebalance"
     for name in names: check(name)
     check_other_home("qathird","astronaut")
     check_other_home("qathird","kcmtest")
@@ -137,7 +159,8 @@ guest=guest.replace(needle,'''    # Disposable PR29 fixture, exact QA DMI and ma
     print("QA_BTRFS_INTEGRITY_AND_ISOLATION",flush=True)
     logout("qathird",third2)
     logout("astronaut",admin)
-    sample("all-inactive-final")
+    final=sample("all-inactive-final")
+    assert all(final[n]["logical"]<three[n]["logical"] for n in names),"Logged-out homes did not compact"
     assert not any(os.path.ismount("/home/"+n) for n in names)
     print("QA_BTRFS_COMPLETE",flush=True)
     while True: time.sleep(1)
@@ -155,7 +178,7 @@ assert host.count(needle)==1
 host=host.replace(needle,'''                        if "QA_BTRFS_COMPLETE" in output:
                             assert all(marker in output for marker in ("QA_BTRFS_NORMAL_TO_ADMIN",
                                 "QA_BTRFS_THREE_SESSIONS_PRESSURE","QA_BTRFS_ADMIN_TO_NORMAL",
-                                "QA_BTRFS_INTEGRITY_AND_ISOLATION"))
+                                "QA_BTRFS_INTEGRITY_AND_ISOLATION","QA_BTRFS_CREATED_AFTER_ACTIVE_GROWTH"))
                             for line in output.splitlines():
                                 if line.startswith("QA_BTRFS_"):
                                     print(line,flush=True)
