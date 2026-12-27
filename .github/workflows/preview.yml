@@ -149,7 +149,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        case: [public-media, welcome, secure-installed, usb, virtio, sata, nvme, secure-external, secure-after-install, avatar-native, guard-native, legacy-storage]
+        case: [public-media, welcome, secure-installed, usb, virtio, sata, nvme, secure-external, secure-after-install, avatar-native, guard-native, legacy-storage, peripheral-native]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -268,6 +268,18 @@ jobs:
           mv work/legacy-storage-test.raw work/test-update.raw
           rm -rf work/legacy-storage-fixture
           TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/legacy-storage python3 tests/boot.py
+      - name: Verify installed native sound and printer settings
+        if: matrix.case == 'peripheral-native'
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends squashfs-tools
+          unsquashfs -d work/peripheral-fixture work/test-update.raw
+          touch work/peripheral-fixture/peripheral-native-mode
+          (cd work/peripheral-fixture && sha256sum --strict -c SHA256SUMS)
+          mksquashfs work/peripheral-fixture work/peripheral-test.raw -noappend -no-progress -noD -noI -processors 2
+          mv work/peripheral-test.raw work/test-update.raw
+          rm -rf work/peripheral-fixture
+          TUXOS_PERIPHERAL_NATIVE=1 TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/peripheral-native python3 tests/boot.py
       - name: Save KCM review screenshots
         if: always() && matrix.case == 'secure-installed' && hashFiles('evidence/secure-installed/users-kcm*.ppm') != ''
         run: |
