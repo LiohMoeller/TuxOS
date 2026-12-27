@@ -49,6 +49,17 @@ if lsblk -dnro SERIAL | grep -qx TUXOSGUARD; then
     echo QA_USB_MOUNTS_OK
 fi
 findmnt -rn -M /usr -O ro
+# Host hardware diagnostics must work without any container or host package
+# transaction. Only read NVMe identify/list data on the disposable QEMU disk.
+command -v nvme
+nvme version
+if test -b /dev/nvme0n1; then
+    nvme list --output-format=json >/run/qa-nvme-list.json
+    python3 -I -c 'import json; assert "/dev/nvme0n1" in str(json.load(open("/run/qa-nvme-list.json")))'
+    nvme id-ctrl /dev/nvme0 --output-format=json >/run/qa-nvme-identify.json
+    python3 -I -c 'import json; assert "QEMU" in json.load(open("/run/qa-nvme-identify.json"))["mn"]'
+    echo QA_NVME_HOST_DIAGNOSTICS
+fi
 # Real package inspection remains available, but an accidental package
 # transaction cannot reach Debian's original APT or modify the package state.
 test -x /usr/lib/tuxos/debian-apt/apt

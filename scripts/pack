@@ -147,10 +147,7 @@ openssl x509 -in dist/test.pem -noout -fingerprint -sha256
 gpg --batch --with-colons --fingerprint | awk -F: '$1=="fpr"{print $10}' >dist/update.fingerprint
 stat -c '%n %s bytes' "$iso"
 # One directly bootable ISO must fit in a single persistent GitHub Release asset.
-if (( $(stat -c %s "$iso") >= 2147483648 )); then
-    echo "ISO exceeds GitHub's 2 GiB per-asset limit; optimise the image before release." >&2
-    exit 1
-fi
+tools/check-iso-size "$iso"
 (cd dist && sha256sum "${iso##*/}" build.json changes.txt commit.txt packages.tsv package-origins.tsv test.pem update.fingerprint | tee SHA256SUMS)
 openssl dgst -sha256 -sign "$keys/key" -out dist/SHA256SUMS.sig dist/SHA256SUMS
 tools/verify-media dist "$(openssl x509 -in dist/test.pem -noout -fingerprint -sha256 | cut -d= -f2)"
