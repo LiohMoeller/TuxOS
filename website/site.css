@@ -124,3 +124,7 @@ a[aria-controls="image-viewer"]:has(img):focus-visible{outline-offset:-4px}
 .image-viewer-body{display:block;padding:0}
 .image-viewer-body img{display:block;width:auto;height:auto;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);object-fit:contain}
 @media(max-width:740px){#image-viewer{border-radius:8px}}
+
+/* Featured newsletter membership, distinct from one-time donation options. */
+.patreon-support{background:#131c30;border:1px solid #bda06c;border-radius:16px;padding:clamp(16px,4vw,30px);margin:24px 0;max-width:75ch}
+.patreon-support h3{font-size:1.35rem;margin:0 0 12px}.patreon-support p{margin:0 0 18px}.patreon-support .primary{max-width:100%;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere}

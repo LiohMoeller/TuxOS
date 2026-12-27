@@ -193,7 +193,7 @@ def page(lang, prefix, auto=False):
 <header class="shell">
 <a class="brand" href="{prefix}{lang}/"><img src="{prefix}{ICON}" width="52" height="52" alt=""><span class="brand-label"><span>TUXOS</span><span class="brand-credit">{esc(AUTHOR_CREDIT[lang])}</span></span></a>
 <nav class="nav" aria-label="{esc(d['discover'])}">
-<a href="#detail-0">{esc(d['download'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="#apps">{esc(d['programmes_nav'])}</a><a href="#support">{esc(d['support'])}</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
+<a href="#detail-0">{esc(d['download'])}</a><a href="#installation">{esc(d['install'])}</a><a href="#discover">{esc(d['discover'])}</a><a href="#apps">{esc(d['programmes_nav'])}</a><a href="#support">{esc(d['support'])}</a><a href="#tuxnews">TuxNews</a><a href="https://spacefun.ch/community">Spacefun Community ↗</a></nav>
 <details class="languages"><summary>{esc(d['name'])}<span class="sr-only"> · {esc(d['language'])}</span></summary><div class="language-menu">{nav}</div></details>
 </header>
 <dialog id="tour" aria-labelledby="tour-title">
@@ -237,6 +237,11 @@ def page(lang, prefix, auto=False):
 <section class="support prose" id="support" aria-labelledby="support-title">
 <h2 id="support-title">{esc(d['support'])}</h2>
 <p><strong>{esc(d['support_appeal'])}</strong> {esc(d['support_why'])}</p>
+<article class="patreon-support" id="tuxnews" aria-labelledby="tuxnews-title">
+<h3 id="tuxnews-title">TuxNews · Patreon</h3>
+<p>{esc(d['patreon_description'])}</p>
+<a class="primary" href="https://www.patreon.com/tuxnews">{esc(d['patreon_cta'])}</a>
+</article>
 <div class="actions"><a class="primary" href="https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS">{esc(d['support_paypal'])}</a>
 <a class="primary" href="https://liberapay.com/Lioh/">{esc(d['support_liberapay'])}</a>
 <a href="taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate">{esc(d['support_taler'])}</a></div>

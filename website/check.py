@@ -80,7 +80,6 @@ def check_viewer(page, d, selector, open_method, close_method, capture=None):
     expect(image).to_have_count(0)
     assert page.url == url
 
-
 def main():
     with TemporaryDirectory() as tmp:
         shutil.copytree(ROOT / "_site", Path(tmp) / "TuxOS")
@@ -163,6 +162,20 @@ def main():
                     assert page.locator(".brand img").get_attribute("src").endswith("branding/icons/256x256/tuxos.png")
                     support = page.locator("#support")
                     assert support.locator("h2").inner_text() == d["support"]
+                    patreon = support.locator("#tuxnews")
+                    assert patreon.locator("h3").inner_text() == "TuxNews · Patreon"
+                    assert patreon.locator("p").inner_text() == d["patreon_description"]
+                    assert patreon.locator("a.primary").inner_text() == d["patreon_cta"]
+                    assert patreon.locator("a.primary").get_attribute("href") == "https://www.patreon.com/tuxnews"
+                    assert page.locator('header a[href="#tuxnews"]').count() == 1
+                    for width in (320, 390, 1440):
+                        page.set_viewport_size({"width": width, "height": 740})
+                        patreon.scroll_into_view_if_needed()
+                        assert patreon.evaluate("""el => [el, ...el.querySelectorAll('*')].every(node => {
+                            const r = node.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1;
+                        })""")
+                        assert patreon.locator("a.primary").evaluate("el => el.getBoundingClientRect().height >= 44")
+
                     assert support.locator('a[href^="https://www.paypal.com/donate/"]').inner_text() == d["support_paypal"]
                     assert support.locator('a.primary[href="https://liberapay.com/Lioh/"]').inner_text() == d["support_liberapay"]
                     assert support.locator('a[href^="taler:"]').inner_text() == d["support_taler"]
