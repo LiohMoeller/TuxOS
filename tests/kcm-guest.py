@@ -581,6 +581,12 @@ def prepare_legacy_fixture():
     uid=subprocess.check_output(["id","-u","astronaut"],text=True).strip()
     user_session=["runuser","-u","astronaut","--","env",f"XDG_RUNTIME_DIR=/run/user/{uid}",
                   f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus"]
+    # tests/update creates these persistence sentinels before this fixture
+    # replaces the disposable bootstrap home. Seed the actual legacy home,
+    # as its owner and before account creation/switching/OTA, so the unchanged
+    # post-update and rollback checks cover the ext4 data rather than the
+    # discarded bootstrap Btrfs data.
+    subprocess.run(user_session+["sh","-ec",'umask 077; echo TuxOS > "$HOME/keep"; echo Test > "$HOME/.config/qa-settings"'],check=True)
     print("QA_LEGACY_EXT4_FIXTURE_READY",flush=True)
 
 def record_policy(name):
