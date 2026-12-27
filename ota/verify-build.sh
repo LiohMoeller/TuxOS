@@ -26,8 +26,8 @@ export GH_HOST=github.com
 unset GH_REPO
 # Check the ISO, full media manifest, package audit, certificate and commit.
 iso=$(tools/verify-media "$media" "$cert_pin" | tail -n 1)
-[[ "$iso" =~ ^TuxOS-[0-9]{14}\.iso$ ]] || die 'invalid verified media filename'
-version=${iso#TuxOS-}; version=${version%.iso}
+[[ "$iso" =~ ^TuxOS-([0-9]{8})-?([0-9]{6})\.iso$ ]] || die 'invalid verified media filename'
+version=${BASH_REMATCH[1]}${BASH_REMATCH[2]}
 test "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$media/build.json")" = "$GITHUB_SHA"
 test "$(cat "$media/update.fingerprint")" = "$gpg_pin"
 actual=$(gpg --batch --no-options --show-keys --with-colons "$keyring")

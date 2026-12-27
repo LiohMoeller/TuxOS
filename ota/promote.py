@@ -117,13 +117,15 @@ def upload(paths, assets):
         subprocess.run(["gh", "release", "upload", TAG, "--repo", REPO, *todo], check=True)
 
 
-def promote(media, ota, keyring, version, tmp):
+def promote(media, ota, keyring, version, tmp, iso_name):
     commit = os.environ["GITHUB_SHA"]
     require(api("branches/main")["commit"]["sha"] == commit, "main has moved")
     iso = release("iso-amd64-" + version)
     require(iso["target_commitish"] == commit, "ISO commit differs")
     iso_assets = {a["name"]: a for a in iso["assets"]}
-    for filename in (f"TuxOS-{version}.iso", "SHA256SUMS", "SHA256SUMS.sig"):
+    require(iso_name in {f"TuxOS-{version}.iso", f"TuxOS-{version[:8]}-{version[8:]}.iso"},
+            "ISO filename differs from verified build version")
+    for filename in (iso_name, "SHA256SUMS", "SHA256SUMS.sig"):
         check(iso_assets, filename, digest(media/filename))
     old = tmp/"old"
     old.mkdir()
@@ -187,5 +189,5 @@ def promote(media, ota, keyring, version, tmp):
 
 
 if __name__ == "__main__":
-    media, ota, keyring, version, tmp = sys.argv[1:]
-    promote(Path(media), Path(ota), Path(keyring), version, Path(tmp))
+    media, ota, keyring, version, tmp, iso_name = sys.argv[1:]
+    promote(Path(media), Path(ota), Path(keyring), version, Path(tmp), iso_name)
