@@ -847,7 +847,7 @@ with tempfile.TemporaryDirectory() as tmp:
                         wait_for(marker, 5)
                     print("QA_KCM_REAL_POLKIT_AUTHORIZATION", flush=True)
                     (out/"kcm-polkit-current.ppm").unlink(missing_ok=True)
-            wait_for(result,600)
+            wait_for(result,900 if disk_bus == "nvme" else 600)
             if kcm_runtime and attempt > 1:
                 wait_for("KCM_AVATAR_PERSISTED", 10, occurrence=attempt-1)
             if disk_bus == "usb":
@@ -859,6 +859,12 @@ with tempfile.TemporaryDirectory() as tmp:
         for marker in ("REJECTED","TUXUPDATE_NAVIGATION","USER_UPDATE_PERMISSIONS","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","EFI_MIGRATED","UPDATED","ROLLED_BACK"):
             if "QA_"+marker not in serial.read_text(errors="replace"):
                 raise RuntimeError("Missing evidence for "+marker)
+        if disk_bus == "nvme":
+            for marker in ("TOOLBOX_NO_NATIVE_SUBID", "TOOLBOX_ROOTLESS_EMPTY_ENCRYPTED",
+                           "TOOLBOX_ENTERED", "TOOLBOX_DEBIAN_USER", "TOOLBOX_APT_UPDATED", "TOOLBOX_APT_INSTALLED",
+                           "TOOLBOX_NATIVE_APT_OK", "TOOLBOX_HOST_UNCHANGED", "TOOLBOX_PERSISTED", "LOCKED"):
+                if "QA_" + marker not in serial.read_text(errors="replace"):
+                    raise RuntimeError("Missing native encrypted Toolbx evidence: " + marker)
         if disk_bus == "virtio" and "QA_USER_OTA" not in serial.read_text(errors="replace"):
             raise RuntimeError("Missing unprivileged OTA evidence")
         for line in serial.read_text(errors="replace").splitlines():
