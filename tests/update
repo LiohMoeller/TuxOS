@@ -272,11 +272,20 @@ QA_SUBID_FIXTURE
             podman pull "$image"
             podman tag "$image" localhost/tuxos-qa-debian-toolbox:unstable
             toolbox --assumeyes create --image localhost/tuxos-qa-debian-toolbox:unstable qa-sid
-            toolbox run --container qa-sid test -e /run/.toolbxenv
-            toolbox run --container qa-sid sh -ec "test \$(id -u) != 0; grep -Fx ID=debian /etc/os-release"
+            # Debian podman-toolbox 0.0.99.4 creates .toolboxenv (not
+            # the newer upstream .toolbxenv name). Check exact actual marker.
+            toolbox run --container qa-sid test -f /run/.toolboxenv
+            echo QA_TOOLBOX_ENTERED
+            uid=$(id -u)
+            test "$uid" != 0
+            toolbox run --container qa-sid sh -ec "test \$(id -u) = $uid; grep -Fx ID=debian /etc/os-release"
+            echo QA_TOOLBOX_DEBIAN_USER
             toolbox run --container qa-sid sudo -n apt-get update
+            echo QA_TOOLBOX_APT_UPDATED
             toolbox run --container qa-sid sudo -n apt-get install --no-install-recommends -y hello
-            toolbox run --container qa-sid hello | grep -F "Hello"
+            echo QA_TOOLBOX_APT_INSTALLED
+            output=$(toolbox run --container qa-sid hello)
+            printf "%s\n" "$output" | grep -F "Hello"
             if command -v hello; then exit 1; fi
             echo QA_TOOLBOX_NATIVE_APT_OK
         '
@@ -437,7 +446,8 @@ else
             podman unshare cat /proc/self/gid_map | awk "\$1 == 1 && \$2 == 1048576 && \$3 == 65536 { ok=1 } END { exit !ok }"
             graph=$(podman info --format "{{.Store.GraphRoot}}")
             test "$(findmnt -rn -T "$graph" -o TARGET)" = "$HOME"
-            toolbox run --container qa-sid hello | grep -F "Hello"
+            output=$(toolbox run --container qa-sid hello)
+            printf "%s\n" "$output" | grep -F "Hello"
             if command -v hello; then exit 1; fi
         '
         echo QA_TOOLBOX_PERSISTED

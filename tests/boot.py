@@ -861,6 +861,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 raise RuntimeError("Missing evidence for "+marker)
         if disk_bus == "nvme":
             for marker in ("TOOLBOX_NO_NATIVE_SUBID", "TOOLBOX_ROOTLESS_EMPTY_ENCRYPTED",
+                           "TOOLBOX_ENTERED", "TOOLBOX_DEBIAN_USER", "TOOLBOX_APT_UPDATED", "TOOLBOX_APT_INSTALLED",
                            "TOOLBOX_NATIVE_APT_OK", "TOOLBOX_HOST_UNCHANGED", "TOOLBOX_PERSISTED", "LOCKED"):
                 if "QA_" + marker not in serial.read_text(errors="replace"):
                     raise RuntimeError("Missing native encrypted Toolbx evidence: " + marker)
