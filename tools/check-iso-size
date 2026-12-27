@@ -1,0 +1,12 @@
+#!/bin/sh
+# Conservative decimal 2 GB ceiling, even though GitHub's asset limit is 2 GiB.
+# This check applies to one bootable ISO, never to splitting or changing it.
+set -eu
+test "$#" -eq 1
+test -f "$1"
+size=$(stat -c %s -- "$1")
+if [ "$size" -le 0 ] || [ "$size" -ge 2000000000 ]; then
+    echo "ISO outside the allowed size: $size bytes (must be below 2000000000)." >&2
+    exit 1
+fi
+printf 'ISO size verified: %s bytes (< 2000000000)\n' "$size"
