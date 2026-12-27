@@ -21,7 +21,7 @@ Für die neue Bootarchitektur ist eine Neuinstallation erforderlich. Debian Shim
 **[ISO herunterladen · Prüfsummen](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [Alle Versionen](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> Die Installation löscht das gesamte ausgewählte Laufwerk. Verwende eine leere virtuelle Festplatte. Die Installation wurde in QEMU mit VirtIO, SATA und NVMe getestet.
+> Die Installation löscht das gesamte ausgewählte Laufwerk. Installierst du in einer virtuellen Maschine, verwende eine leere virtuelle Festplatte.
 
 ## TuxOS mit dem grafischen Installer installieren
 

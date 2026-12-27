@@ -71,6 +71,14 @@ def check_page(locale, page):
     html = page.read_text()
     assert doc.lang == locale
     assert doc.headings.count(1) == 1 and doc.headings[0] == 1
+    assert "status" not in doc.ids
+    download = re.search(r'<section class="prose download" id="detail-0">(.*?)</section>', html, re.S)
+    assert download, (locale, "download section missing")
+    safety = re.search(r'<p id="install-warning"><strong>(.*?)</strong></p>\s*<div class="actions">', download[1], re.S)
+    assert safety, (locale, "destructive-install warning missing before download actions")
+    from html import unescape
+    assert unescape(safety[1]) == overview(locale)["warning"]
+    assert all(word not in safety[1] for word in ("VirtIO", "SATA", "NVMe"))
     assert all(label in doc.ids for label in doc.labels), (locale, "unresolved ARIA reference")
     assert doc.canonicals == [BASE + locale + "/"], (locale, "canonical")
     assert doc.alternates == {**{k: BASE + k + "/" for k in LOCALES}, "x-default": BASE}
@@ -83,7 +91,7 @@ def check_page(locale, page):
             and (link.endswith(".iso") or link.endswith("/SHA256SUMS"))} == {ISO, SUMS}
     assert {'de': 'Von Lioh Möller', 'en': 'By Lioh Möller', 'fr': 'Par Lioh Möller', 'it': 'Di Lioh Möller', 'es': 'De Lioh Möller', 'nl': 'Door Lioh Möller', 'pt': 'Por Lioh Möller', 'ja': '制作：Lioh Möller'}[locale] in page.read_text()
     assert page.read_text().count('class="brand-credit"') == 1
-    assert {"discover", "installation", "technology", "screenshots", "status", "support", "support-title", "tuxnews", "tuxnews-title", "apps", "programmes", "programmes-title", "kde-connect", "kde-connect-title", "image-viewer", "image-viewer-title"} <= doc.ids
+    assert {"discover", "installation", "technology", "screenshots", "install-warning", "support", "support-title", "tuxnews", "tuxnews-title", "apps", "programmes", "programmes-title", "kde-connect", "kde-connect-title", "image-viewer", "image-viewer-title"} <= doc.ids
     assert {"#support", "https://liberapay.com/Lioh/", "https://www.paypal.com/donate/?hosted_button_id=ZDGRBW8FZWWQS", "taler://pay-template/my.taler-ops.ch/instances/liohmoeller/donate", "https://kde.org/donate/"} <= set(doc.links)
     assert {"#tuxnews", "https://www.patreon.com/tuxnews"} <= set(doc.links)
     assert LOCALES[locale]["patreon_cta"] in page.read_text()

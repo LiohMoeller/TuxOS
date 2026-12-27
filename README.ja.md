@@ -21,7 +21,7 @@ UKI を使用する従来のバージョンから移行する場合は、デー�
 **[ISO をダウンロード · チェックサム](https://github.com/LiohMoeller/TuxOS/releases/latest)** · [すべてのバージョン](https://github.com/LiohMoeller/TuxOS/releases)
 
 > [!WARNING]
-> インストールすると選択したディスクのデータがすべて消去されます。空の仮想ディスクを使用してください。QEMU で VirtIO、SATA、NVMe を使ったインストールを確認しました。
+> インストールすると選択したディスクのデータがすべて消去されます。仮想マシンにインストールする場合は空の仮想ディスクを使用してください。
 
 ## グラフィカルインストーラーで TuxOS をインストール
 

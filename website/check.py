@@ -165,7 +165,12 @@ def main():
                     assert page.locator("#detail-0 .checksums").get_attribute("href") == SUMS
                     assert download.evaluate("a => a.scrollWidth <= a.clientWidth + 1")
                     assert page.locator("html").get_attribute("lang") == locale
-                    assert page.locator("h1").text_content() == d["tagline"]
+                    assert page.locator("h1").text_content() == d["hero_first"] + " " + d["hero_last"]
+                    assert page.title() == "TuxOS – " + d["tagline"]
+                    assert page.locator('meta[name="description"]').get_attribute("content") == d["intro"]
+                    assert page.locator('meta[property="og:title"]').get_attribute("content") == "TuxOS – " + d["tagline"]
+                    assert page.locator('meta[property="og:description"]').get_attribute("content") == d["intro"]
+                    assert json.loads(page.locator('script[type="application/ld+json"]').text_content())["description"] == d["intro"]
                     assert page.locator("h1 em").count() == 1
                     check_nav(page, locale, d, base)
                     if locale == "de":
@@ -184,7 +189,11 @@ def main():
                     assert page.locator(".hero-copy .intro").inner_text() == d["hero_intro"]
                     assert page.locator("#discover .feature h2").all_text_contents() == [d[f"f{i}"] for i in range(1, 4)]
                     assert page.locator("#discover .feature p").all_text_contents() == [d[f"d{i}"] for i in range(1, 4)]
-                    assert page.locator(".status h2").inner_text() == d["status"]
+                    assert page.locator(".status").count() == 0
+                    warning = page.locator("#detail-0 #install-warning")
+                    assert warning.is_visible() and warning.inner_text() == d["warning"]
+                    assert warning.evaluate("el => el.nextElementSibling.classList.contains('actions')")
+                    assert not any(word in warning.inner_text() for word in ("VirtIO", "SATA", "NVMe"))
                     assert page.locator(".overview").inner_text() == d["intro"]
                     labels = re.search(r"\*\*\[([^\]]+) · ([^\]]+)\]\(https://github\.com/LiohMoeller/TuxOS/releases/latest\)\*\* · \[([^\]]+)\]",
                                        (ROOT / d["file"]).read_text())
@@ -200,7 +209,6 @@ def main():
                     check_tour(page, locale, ".cosmos", "touch", "touch")
                     page.set_viewport_size({"width": 1440, "height": 900})
                     assert page.locator(".laptop-screen img").get_attribute("src") == "../" + WALLPAPER
-                    assert d["warning"] in page.locator(".status").inner_text()
                     assert page.locator(".gallery img").count() == len(d["gallery"])
                     programme_section = page.locator("#apps")
                     assert programme_section.locator("h2").inner_text() == d["programmes_heading"]
@@ -282,6 +290,9 @@ def main():
                     for size in (1440, 1024, 390, 320):
                         page.set_viewport_size({"width": size, "height": 900})
                         page.evaluate("document.fonts.ready")
+                        assert page.locator(".hero-copy").evaluate("""el => [...el.querySelectorAll('h1, h1 span, h1 em, .intro, .primary, .watch')].every(node => {
+                            const r = node.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && node.scrollWidth <= node.clientWidth + 1;
+                        })"""), (locale, size, "hero text or actions overflow")
                         assert programme_section.locator(".programme-grid").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == (1 if size <= 740 else 2), (locale, size)
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (locale, size)
                         for img in page.locator("img[src]").all():
@@ -323,7 +334,7 @@ def main():
                 context = browser.new_context(java_script_enabled=False)
                 page = context.new_page()
                 page.goto(base)
-                assert page.locator("h1").text_content() == overview("en")["tagline"]
+                assert page.locator("h1").text_content() == overview("en")["hero_first"] + " " + overview("en")["hero_last"]
                 page.locator(".languages summary").click()
                 page.locator('.language-menu a[hreflang="de"]').click()
                 page.wait_for_url(base + "de/")
