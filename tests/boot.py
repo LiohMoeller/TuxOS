@@ -275,9 +275,7 @@ with tempfile.TemporaryDirectory() as tmp:
             return " ".join(subprocess.check_output(["tesseract",str(frame),"stdout","--psm","11"],
                                             text=True,stderr=subprocess.DEVNULL).lower().split())
 
-        def verify_update_state(state):
-            wait_for("TUXUPDATE_STATE_"+state,120)
-            frame=out/("tuxupdate-native-"+state.lower()+".ppm")
+        def wait_update_state(state,frame):
             deadline=time.monotonic()+120
             stable=0
             while time.monotonic()<deadline:
@@ -287,16 +285,44 @@ with tempfile.TemporaryDirectory() as tmp:
                     match=restart and "update installed" in visible
                 elif state=="CURRENT":
                     match="system is up to date" in visible and not restart
-                else:
+                elif state=="ACQUIRED":
                     match=("available version" in visible and not restart and
-                           ("download and install" in visible or "install update" in visible))
+                           "update downloaded and verified" in visible and "install update" in visible)
+                elif state=="AVAILABLE":
+                    match=("available version" in visible and not restart and
+                           "download and install" in visible and "update downloaded and verified" not in visible)
+                else:
+                    raise ValueError("Unknown native update state: "+state)
                 stable=stable+1 if match else 0
                 if stable>=2:
-                    print("QA_TUXUPDATE_NATIVE_"+state,flush=True)
-                    close_native()
                     return
                 time.sleep(1)
             raise RuntimeError("Unexpected actual Tuxupdate restart state: "+state)
+
+        def verify_update_state(state):
+            wait_for("TUXUPDATE_STATE_"+state,120)
+            frame=out/("tuxupdate-native-"+state.lower()+".ppm")
+            wait_update_state(state,frame)
+            print("QA_TUXUPDATE_NATIVE_"+state,flush=True)
+            if state=="ACQUIRED":
+                # v263 updatectl update starts with Acquire, which returns
+                # EALREADY for an already acquired version; it never calls
+                # Install in that case. Use the real unprivileged Tuxupdate
+                # Install action, including its visible confirmation dialog.
+                click_label(out/"tuxupdate-native-install-click.ppm","Install update",require_enabled=True)
+                confirm=out/"tuxupdate-native-install-confirm.ppm"
+                deadline=time.monotonic()+40
+                while time.monotonic()<deadline:
+                    visible=native_text(confirm)
+                    if "install system update" in visible and "personal files" in visible:
+                        break
+                    time.sleep(1)
+                else:
+                    raise RuntimeError("Native Tuxupdate install confirmation did not appear")
+                click_label(confirm,"OK",require_enabled=True)
+                wait_update_state("INSTALLED",out/"tuxupdate-native-install-transition.ppm")
+                print("QA_TUXUPDATE_NATIVE_INSTALL_TRANSITION",flush=True)
+            close_native()
 
         def wait_printer_page(frame, expected):
             # CUPS auth, if needed, must select the actual administrator. Do

@@ -64,7 +64,10 @@ probe_update_state() {
     user_session systemctl --user is-active --quiet "$unit"
     echo "QA_TUXUPDATE_STATE_$state"
     # Real host optical verification closes the actual app; no fake backend.
-    for n in $(seq 1 180); do
+    # ACQUIRED now also exercises the genuine install dialog and transition.
+    wait_limit=180
+    if test "$state" = ACQUIRED; then wait_limit=360; fi
+    for n in $(seq 1 "$wait_limit"); do
         if ! user_session systemctl --user is-active --quiet "$unit"; then break; fi
         sleep 1
     done
@@ -354,12 +357,14 @@ PYTHON
             systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
             for entry in /efi/loader/entries/tuxos_"$expected"*.conf; do test ! -e "$entry"; done
             sha256sum --strict -c /run/qa-active.sha256
+            # Host clicks the actual Install update button and confirms the
+            # installed state in the same unprivileged GUI before it closes.
             probe_update_state ACQUIRED
-        fi
-        user_session updatectl --no-ask-password update "host@$expected"
-        if test -f "$inbox/peripheral-native-mode"; then
             test -f "/efi/loader/entries/tuxos_$expected+3-0.conf"
+            # Cold launch must independently show the pending restart.
             probe_update_state INSTALLED
+        else
+            user_session updatectl --no-ask-password update "host@$expected"
         fi
         echo QA_USER_OTA
         echo QA_PROVIDER_TRANSFER
