@@ -103,7 +103,7 @@ fi
 test "$(findmnt -rn -M /tmp -o FSTYPE)" = tmpfs
 test "$(systemctl is-enabled packagekit.service)" = masked
 command -v tuxupdate
-test "$(dpkg-query -W -f='${Version}' tuxupdate)" = '0.1.0~alpha17'
+test "$(dpkg-query -W -f='${Version}' tuxupdate)" = '0.1.0~alpha19'
 dpkg-query -W tuxupdate
 test -s /usr/lib/tuxupdate/provider.py
 test "$(systemctl --global is-enabled tuxupdate-clean.timer)" = enabled

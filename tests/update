@@ -53,6 +53,23 @@ probe_app() {
     sleep 4
     user_session systemctl --user stop "$unit"
 }
+probe_update_state() {
+    state=$1
+    unit="qa-tuxupdate-state-$state.service"
+    user_session systemd-run --user --unit="$unit" --property=Type=exec /usr/bin/tuxupdate
+    for n in $(seq 1 40); do
+        if user_session systemctl --user is-active --quiet "$unit"; then break; fi
+        sleep 1
+    done
+    user_session systemctl --user is-active --quiet "$unit"
+    echo "QA_TUXUPDATE_STATE_$state"
+    # Real host optical verification closes the actual app; no fake backend.
+    for n in $(seq 1 180); do
+        if ! user_session systemctl --user is-active --quiet "$unit"; then break; fi
+        sleep 1
+    done
+    ! user_session systemctl --user is-active --quiet "$unit"
+}
 probe_device_places() {
     python3 -I - <<'DEVICE_HINTS'
 import dbus, pathlib, time, sys, os, re, subprocess
@@ -165,7 +182,7 @@ PY
     test "$IMAGE_VERSION" != "$expected"
     # Test the real ResourceProvider transport. Only the isolated QA VM
     # mounts a loopback feed on top of the verified production URL.
-    test "$(dpkg-query -W -f='${Version}' tuxupdate)" = "0.1.0~alpha17"
+    test "$(dpkg-query -W -f='${Version}' tuxupdate)" = "0.1.0~alpha19"
     test "$(cat /usr/lib/tuxupdate/feed)" = "https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64-bls-v1"
     for definition in /usr/lib/sysupdate.d/*.transfer; do
         grep -Fxq 'Path=provider:[/run/tuxupdate-provider.sock]/feed' "$definition"
@@ -192,6 +209,9 @@ PYTHON
     echo QA_TUXUPDATE_NAVIGATION
     probe_app tuxupdate
     probe_app plasma-discover
+    if test -f "$inbox/peripheral-native-mode"; then
+        probe_update_state AVAILABLE
+    fi
     user_session systemd-run --user --wait --pipe --collect --unit=qa-users-kcm-list kcmshell6 --list >/run/qa-kcms
     grep -q kcm_tuxos_users /run/qa-kcms
     if grep -Eq '^[[:space:]]*kcm_users[[:space:]]' /run/qa-kcms; then
@@ -229,12 +249,55 @@ PYTHON
         done
         user_session systemctl --user is-active --quiet qa-printer-kcm.service
         echo QA_PERIPHERAL_PRINTER_KCM
-        for n in $(seq 1 120); do
+        for n in $(seq 1 180); do
             if ! user_session systemctl --user is-active --quiet qa-printer-kcm.service; then break; fi
             sleep 1
         done
         ! user_session systemctl --user is-active --quiet qa-printer-kcm.service
+        # The real desktop administrator uses CUPS peer credentials; no root
+        # password, polkit override, or change to immutable PackageKit policy.
+        grep -Fxq 'SystemGroup root lpadmin sudo' /etc/cups/cups-files.conf
+        user_session id -nG | tr ' ' '\n' | grep -x sudo
+        user_session timeout 45 lpadmin -h /run/cups/cups.sock -p TuxOSQA -D TuxOSQA -E -v ipp://10.0.2.2:8631/ipp/print -m everywhere </dev/null
+        user_session lpstat -v TuxOSQA | grep -F 'ipp://10.0.2.2:8631/ipp/print'
+        # A distinct real local, non-administrator account must be denied.
+        useradd -M -s /usr/sbin/nologin qa-print-user
+        if id -nG qa-print-user | tr ' ' '\n' | grep -Eq '^(sudo|lpadmin|root)$'; then exit 1; fi
+        status=0
+        runuser -u qa-print-user -- timeout 20 lpadmin -h /run/cups/cups.sock -x TuxOSQA </dev/null >/run/qa-cups-denial 2>&1 || status=$?
+        case "$status" in 0|124|125|126|127) echo "CUPS denial not established"; exit 1;; esac
+        grep -Ei 'forbidden|unauthorized|not authorized|not permitted|authentication' /run/qa-cups-denial
+        user_session lpstat -p TuxOSQA
+        userdel qa-print-user
+        echo QA_PERIPHERAL_CUPS_ADMIN_NORMAL_DENIED
+        user_session systemd-run --user --unit=qa-printer-testpage --property=Type=exec kcmshell6 kcm_printer_manager
+        for n in $(seq 1 40); do
+            if user_session systemctl --user is-active --quiet qa-printer-testpage.service; then break; fi
+            sleep 1
+        done
+        user_session systemctl --user is-active --quiet qa-printer-testpage.service
+        echo QA_PERIPHERAL_PRINTER_TESTPAGE
+        for n in $(seq 1 180); do
+            if ! user_session systemctl --user is-active --quiet qa-printer-testpage.service; then break; fi
+            sleep 1
+        done
+        ! user_session systemctl --user is-active --quiet qa-printer-testpage.service
+        user_session lpadmin -h /run/cups/cups.sock -x TuxOSQA </dev/null
         test "$(systemctl is-enabled packagekit.service)" = masked
+        # Model an existing installation with the untouched Debian default
+        # persisted in /etc, and a custom config which must stay intact.
+        cp /usr/share/cups/cups-files.conf.default /etc/cups/cups-files.conf
+        printf '\n# QA administrator custom config\n' >>/etc/cups/cups-files.conf
+        sha256sum /etc/cups/cups-files.conf >/run/qa-cups-custom.sha256
+        test -f /var/lib/tuxos/cups-admin-v1
+        rm /var/lib/tuxos/cups-admin-v1
+        python3 -I /usr/lib/tuxos/cups-admin.py --once
+        grep -Fxq custom-preserved /var/lib/tuxos/cups-admin-v1
+        sha256sum --strict -c /run/qa-cups-custom.sha256
+        cp /usr/share/cups/cups-files.conf.default /etc/cups/cups-files.conf
+        grep -Fxq 'SystemGroup root lpadmin' /etc/cups/cups-files.conf
+        rm /var/lib/tuxos/cups-admin-v1
+        echo QA_PERIPHERAL_CUPS_OLD_CONFIG_STAGED
         echo QA_PERIPHERAL_NATIVE_DONE
     fi
     if test -e /dev/virtio-ports/org.tuxos.kcm-qa; then
@@ -287,7 +350,17 @@ PYTHON
     echo QA_USER_UPDATE_PERMISSIONS
     /usr/lib/systemd/systemd-sysupdate list
     if test "$(lsblk -dnro SERIAL /dev/vda 2>/dev/null || :)" = TUXOSTEST; then
+        if test -f "$inbox/peripheral-native-mode"; then
+            systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
+            for entry in /efi/loader/entries/tuxos_"$expected"*.conf; do test ! -e "$entry"; done
+            sha256sum --strict -c /run/qa-active.sha256
+            probe_update_state ACQUIRED
+        fi
         user_session updatectl --no-ask-password update "host@$expected"
+        if test -f "$inbox/peripheral-native-mode"; then
+            test -f "/efi/loader/entries/tuxos_$expected+3-0.conf"
+            probe_update_state INSTALLED
+        fi
         echo QA_USER_OTA
         echo QA_PROVIDER_TRANSFER
         systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
@@ -348,6 +421,25 @@ else
     previous=$(cat "$stamp")
     if [ ! -e /var/lib/tuxos/return ]; then
         test "$IMAGE_VERSION" = "$expected"
+        if test -f "$inbox/peripheral-native-mode" && test ! -f /var/lib/tuxos/qa-peripheral-current; then
+            systemctl start cups.service
+            grep -Fxq 'SystemGroup root lpadmin sudo' /etc/cups/cups-files.conf
+            grep -Fxq changed /var/lib/tuxos/cups-admin-v1
+            sha256sum /etc/cups/cups-files.conf /var/lib/tuxos/cups-admin-v1 >/run/qa-cups-migrated.sha256
+            systemctl restart cups.service
+            sha256sum --strict -c /run/qa-cups-migrated.sha256
+            cupsd -t
+            echo QA_PERIPHERAL_CUPS_OTA_MIGRATION
+            printf '%s\n' http://127.0.0.1:8080 >/run/tuxos-qa-feed-url
+            mount --bind /run/tuxos-qa-feed-url /usr/lib/tuxupdate/feed
+            systemctl start tuxupdate-provider.socket
+            systemd-run --unit=tuxos-qa-feed /usr/bin/python3 -m http.server 8080 --bind 127.0.0.1 --directory "$inbox"
+            sleep 6
+            probe_update_state CURRENT
+            systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
+            umount /usr/lib/tuxupdate/feed
+            touch /var/lib/tuxos/qa-peripheral-current
+        fi
         if [ ! -e /var/lib/tuxos/efi-staged ]; then
             if [ -f /var/lib/tuxos/qa-boot-order ]; then
                 efi_check awaiting-fallback

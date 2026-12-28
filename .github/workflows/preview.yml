@@ -272,7 +272,7 @@ jobs:
         if: matrix.case == 'peripheral-native'
         run: |
           set -euo pipefail
-          sudo apt-get install -y --no-install-recommends squashfs-tools
+          sudo apt-get install -y --no-install-recommends squashfs-tools cups-ipp-utils
           unsquashfs -d work/peripheral-fixture work/test-update.raw
           touch work/peripheral-fixture/peripheral-native-mode
           (cd work/peripheral-fixture && sha256sum --strict -c SHA256SUMS)
