@@ -1,3 +1,3 @@
-Qualified source commit: 81d710ec5c167d52cc0f6b521f9b957084f13483
-Qualified source run: https://github.com/LiohMoeller/TuxOS/actions/runs/52036798698
-Reason: promote the approved combined TuxOS-owned storage presentation and encrypted-home avatar update after a fresh full native qualification on main.
+Qualified source commit: 34f717150213eb33d1ebbe41a3899b1bf43fa69e
+Qualified source run: https://github.com/LiohMoeller/TuxOS/actions/runs/52303666903
+Reason: promote approved PR #45 desktop peripheral improvements and the real Tuxupdate alpha20 installed-state transition on the existing signed OTA feed after fresh full native qualification on main. Only documentation screenshots changed since the qualified source.
