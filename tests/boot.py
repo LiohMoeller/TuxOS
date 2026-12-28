@@ -679,8 +679,8 @@ with tempfile.TemporaryDirectory() as tmp:
                         for path in printer_spool.iterdir():
                             if not path.is_file() or path.stat().st_size<100:
                                 continue
-                            with path.open("rb") as stream:
-                                header=stream.read(8)
+                            with path.open("rb") as spool_file:
+                                header=spool_file.read(8)
                             if header.startswith((b"%PDF",b"RaS2",b"RaSt",b"RaS3",b"UNIRAST")):
                                 candidates.append((path.name,path.stat().st_size))
                         if candidates and candidates==last:
