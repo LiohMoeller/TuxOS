@@ -137,7 +137,7 @@ initrd="$root/boot/tuxos.img"
 installed_options=splash
 # Assert that the release initramfs contains no automated installer fixtures.
 lsinitramfs "$initrd" > work/public-initramfs.list
-if grep -E '(^|/)tuxos-installer/(guest\.py|installed|update)$' work/public-initramfs.list >/dev/null; then
+if grep -E '(^|/)tuxos-installer/(guest\.py|installed|update|wifi-live)$' work/public-initramfs.list >/dev/null; then
     echo 'Refusing to package QA installation hooks in public media.' >&2
     exit 1
 fi

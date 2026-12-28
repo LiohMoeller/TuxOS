@@ -230,7 +230,7 @@ jobs:
       - name: Install with Secure Boot and verify signed OTA and both rollback paths
         if: matrix.case == 'secure-installed'
         run: |
-          TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
+          TUXOS_WIFI_NATIVE=1 TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/secure-installed python3 tests/boot.py
       - name: Verify native avatar from the installed signed candidate with both homes locked
         if: matrix.case == 'avatar-native'
         run: |
@@ -272,7 +272,9 @@ jobs:
         if: matrix.case == 'peripheral-native'
         run: |
           set -euo pipefail
-          sudo apt-get install -y --no-install-recommends squashfs-tools cups-ipp-utils
+          sudo apt-get install -y --no-install-recommends squashfs-tools cups-ipp-utils avahi-daemon
+          sudo systemctl start avahi-daemon.service
+          systemctl is-active --quiet avahi-daemon.service
           unsquashfs -d work/peripheral-fixture work/test-update.raw
           touch work/peripheral-fixture/peripheral-native-mode
           (cd work/peripheral-fixture && sha256sum --strict -c SHA256SUMS)

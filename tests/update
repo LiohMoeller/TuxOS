@@ -182,7 +182,7 @@ PY
     test "$IMAGE_VERSION" != "$expected"
     # Test the real ResourceProvider transport. Only the isolated QA VM
     # mounts a loopback feed on top of the verified production URL.
-    test "$(dpkg-query -W -f='${Version}' tuxupdate)" = "0.1.0~alpha19"
+    test "$(dpkg-query -W -f='${Version}' tuxupdate)" = "0.1.0~alpha20"
     test "$(cat /usr/lib/tuxupdate/feed)" = "https://github.com/LiohMoeller/TuxOS/releases/download/ota-amd64-bls-v1"
     for definition in /usr/lib/sysupdate.d/*.transfer; do
         grep -Fxq 'Path=provider:[/run/tuxupdate-provider.sock]/feed' "$definition"

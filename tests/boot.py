@@ -38,6 +38,9 @@ out = Path(os.environ.get("TUXOS_EVIDENCE", "evidence"))
 out.mkdir(parents=True, exist_ok=True)
 clean_smoke = os.environ.get("TUXOS_SMOKE_CLEAN") == "1"
 welcome_only = os.environ.get("TUXOS_WELCOME_ONLY") == "1"
+wifi_native = os.environ.get("TUXOS_WIFI_NATIVE") == "1"
+if wifi_native and (clean_smoke or welcome_only):
+    raise ValueError("Wi-Fi QA requires a disposable installed VM")
 secure_boot = os.environ.get("TUXOS_SECURE_BOOT") == "1"
 enable_after_install = os.environ.get("TUXOS_SECURE_AFTER_INSTALL") == "1"
 reject_untrusted = os.environ.get("TUXOS_SECURE_REJECT") == "1"
@@ -92,6 +95,8 @@ with tempfile.TemporaryDirectory() as tmp:
         "-smbios","type=1,manufacturer=QEMU,product=TUXOS-CI","-m","6144","-smp","2","-display","none","-vga","virtio","-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd","-drive","if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd",
         "-nic","user,model=virtio-net-pci","-device","virtio-tablet-pci",*drive,*target_device,
         *live_device,"-serial","file:"+str(out/"kernel.txt"),"-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"]
+    if wifi_native:
+        command[command.index("type=1,manufacturer=QEMU,product=TUXOS-CI")] += ",serial=TUXOS-WIFI-QA"
     def use_secure_firmware():
         import shutil
         varstore = Path(tmp, "vars.fd")
@@ -320,6 +325,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 time.sleep(1)
             raise RuntimeError("Native authorized printer page did not render: "+expected)
 
+        if wifi_native:
+            wait_for("WIFI_ACTIVE_PERSISTED",180)
         wait_for("WIZARD")
         qmp("screendump",filename=str((out/"welcome.ppm").absolute()))
         if welcome_only:
@@ -372,6 +379,9 @@ with tempfile.TemporaryDirectory() as tmp:
         press("f7")
         wait_for("CONFIRM")
         qmp("screendump",filename=str((out/"review.ppm").absolute()))
+        if wifi_native:
+            click_label(out/"wifi-opt-in.ppm","Keep current Wi-Fi")
+            qmp("screendump",filename=str((out/"wifi-review.ppm").absolute()))
         press("f8")
         wait_for("CONSOLE")
         qmp("screendump",filename=str((out/"confirmation.ppm").absolute()))
@@ -398,6 +408,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 or not re.search(r"all data on drive " + expected_path + r" will be erased", rendered)
                 or "cancel" not in rendered):
             raise RuntimeError("Independent graphical drive confirmation not visible")
+        if wifi_native and "unencrypted system partition" not in " ".join(rendered.split()):
+            raise RuntimeError("Trusted Wi-Fi consent disclosure was not rendered")
         with Image.open(out/"confirmation.ppm") as frame:
             width, height = frame.size
         qmp("input-send-event", events=[
@@ -464,7 +476,7 @@ with tempfile.TemporaryDirectory() as tmp:
             printer_spool.mkdir(mode=0o700)
             printer_log=(out/"qa-ipp-server.txt").open("wb")
             printer_proc=subprocess.Popen(
-                ["ippeveprinter","-roff","-n","localhost","-p","8631","-k","-d",str(printer_spool),
+                ["ippeveprinter","-r","off","-n","localhost","-p","8631","-k","-d",str(printer_spool),
                  "-f","application/pdf,image/pwg-raster,image/urf","TuxOS QA Printer"],
                 stdout=printer_log,stderr=subprocess.STDOUT)
             for _ in range(50):
@@ -513,6 +525,8 @@ with tempfile.TemporaryDirectory() as tmp:
             results.append("AUTO_FALLBACK")
         for attempt, result in enumerate(results, 1):
             wait_for("GREETER",360 if result == "AUTO_FALLBACK" else 180,attempt)
+            if wifi_native and attempt == 1:
+                wait_for("WIFI_INSTALLED_RECONNECTED",30)
             if secure_boot:
                 wait_for("SECURE_BOOT_ACTIVE",30,attempt)
             # KWin's process can exist long before the login screen renders.

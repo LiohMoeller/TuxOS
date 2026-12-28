@@ -65,6 +65,7 @@ K.ApplicationWindow {
     property bool manual: false
     property bool keyboardOK: true
     property int stageNo: 0
+    property int wifiResult: -1
     readonly property bool protectedInputs: pass.echoMode===TextInput.Password && repeatPass.echoMode===TextInput.Password
     property string issue: ""
     property bool unmounting: false
@@ -90,7 +91,7 @@ K.ApplicationWindow {
     readonly property string selectedDiskId: chosen ? chosen.id : ""
     property var request: ({user:user.text, name:full.text, host:host.text, password:pass.text,
         disk:selectedDiskId, zone:times[zone.currentIndex], layout:keys.currentText,
-        region:regions[languageIndex], language:lang, erase:true})
+        region:regions[languageIndex], language:lang, erase:true, copyWifi:copyWifi.checked})
     title: "TuxOS · " + heading
     onClosing: event => {
         event.accepted = pageNo !== 6 || issue.length > 0
@@ -215,6 +216,7 @@ K.ApplicationWindow {
             win.diskNotice = ok ? 72 : 71
         }
         function onStage(n) { stageNo = n }
+        function onWifiTransferred(copied) { wifiResult = copied ? 98 : 99 }
         function onResult(ok,detail) {
             if (ok) pageNo=7
             else if (detail==="error cancelled") issue=words[56]
@@ -704,6 +706,14 @@ K.ApplicationWindow {
                 SummaryTitle { titleText: words[14]; symbol: "drive-harddisk" }
                 Note { text: chosen ? chosen.label : ""; font.bold: true }
                 Note { text: words[22]; color: K.Theme.negativeTextColor }
+                C.CheckBox {
+                    id: copyWifi
+                    objectName: "copyWifi"
+                    Layout.fillWidth: true
+                    text: words[94]
+                    checked: false
+                }
+                Note { text: words[95]; visible: copyWifi.checked }
                 C.ToolButton {
                     id: partitionDetails
                     text: ["Partitionen","Partitions","Partitions","Partizioni","Particiones","Partities","Partições","パーティション"][win.lang] + " (" + inventory.layout.length + ")"
@@ -746,6 +756,7 @@ K.ApplicationWindow {
                 spacing: K.Units.largeSpacing
                 SummaryTitle { titleText: words[36]; symbol: "emblem-success" }
                 Note { text: words[53] }
+                Note { visible: wifiResult >= 0; text: wifiResult >= 0 ? words[wifiResult] : "" }
                 SummaryRow { caption: words[14]; value: chosen ? chosen.label : "" }
                 SummaryRow { caption: words[17]; value: user.text }
                 SummaryRow { caption: words[18]; value: host.text }

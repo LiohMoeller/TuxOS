@@ -15,6 +15,7 @@ class Controller(QObject):
     confirming=pyqtSignal()
     stage=pyqtSignal(int)
     result=pyqtSignal(bool,str)
+    wifiTransferred=pyqtSignal(bool)
     languageFailed=pyqtSignal()
     def __init__(self, state_path=None):
         super().__init__()
@@ -147,6 +148,8 @@ class Controller(QObject):
         while self.process.canReadLine():
             line=bytes(self.process.readLine()).decode().strip()
             if line=="confirm": self.confirming.emit()
+            elif line in ("wifi copied","wifi skipped"):
+                self.wifiTransferred.emit(line=="wifi copied")
             if line.startswith("error "): self.detail=line
             elif line.isdigit():
                 self.step=int(line)

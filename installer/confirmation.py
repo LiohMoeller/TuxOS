@@ -30,7 +30,7 @@ def release_console(console):
                 raise
     # Already blanked, restored and closed. Never evict another console user.
 
-def presentation(target, language):
+def presentation(target, language, wifi=None):
     words = (Path(__file__).with_name("strings").read_text().splitlines()[language]).split("|")
     # Never show control characters or bidi overrides from device metadata.
     model = " ".join((target.get(k) or "").strip() for k in ("vendor","model"))
@@ -47,8 +47,13 @@ def presentation(target, language):
     label = f"{target['path']}  {target['size']/2**30:.1f} GiB  {model}"
     if target.get("tran") == "usb":
         label = words[59] + "  " + label
-    return dict(target=label, warning=words[54].replace("%1",target["path"]),
+    data = dict(target=label, warning=words[54].replace("%1",target["path"]),
                 erase=words[55], cancel=words[39])
+    if wifi is not None:
+        if wifi not in ("available","unavailable"):
+            raise ValueError("Wi-Fi confirmation")
+        data["wifi"] = words[96 if wifi=="available" else 97]
+    return data
 
 
 def consent_valid(returncode, vt):
@@ -113,8 +118,8 @@ def reopen_vt(path, device):
     raise last
 
 
-def confirm(target, language):
-    data = presentation(target, language)
+def confirm(target, language, wifi=None):
+    data = presentation(target, language, wifi)
     path = f"/dev/tty{VT}"
     with open("/dev/tty0", "rb", buffering=0) as console:
         # Keep this descriptor on the original console throughout the

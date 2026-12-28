@@ -51,6 +51,9 @@ done
 systemctl --failed
 journalctl -b -u plasmalogin -n 20 --no-pager
 test -e /opt/installer/ci || exit 0
+if test "$(cat /sys/class/dmi/id/product_serial)" = TUXOS-WIFI-QA; then
+    if ! /bin/sh /opt/installer/wifi-live live; then echo QA_FAIL_WIFI_LIVE; exit 1; fi
+fi
 order=/sys/firmware/efi/efivars/BootOrder-8be4df61-93ca-11d2-aa0d-00e098032b8c
 if lsblk -dnro SERIAL | grep -qx TUXOSGUARD; then
     cp "$order" /run/qa-boot-order || { echo QA_FAIL_BOOT_ORDER; exit 1; }

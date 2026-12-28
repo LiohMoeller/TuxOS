@@ -31,7 +31,7 @@ for size in 16 22 24 32 48 64 96 128 256 512 1024; do
 done
 install -Dm644 branding/icons/256x256/tuxos.png "$root/usr/share/pixmaps/tuxos.png"
 
-fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha19/tuxupdate_0.1.0.alpha19_amd64.deb b9ae9ef5eeaf7a8a4c317a7877ba12a1f749564269660d418c95c769e9e297f8 "$root/tmp/tuxupdate.deb"
+fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha20/tuxupdate_0.1.0.alpha20_amd64.deb b11306bab0441b7397f2722604f8bc50f18984d3e7e24672663f4e0c80c33d5f "$root/tmp/tuxupdate.deb"
 mkdir -p "$root/usr/lib/sysupdate.d" "$root/var/lib/tuxos/inbox"
 cp ota/*.transfer "$root/usr/lib/sysupdate.d/"
 cp work/update-key.gpg "$root/etc/systemd/import-pubring.pgp"
@@ -62,7 +62,7 @@ rm -f "$root/tmp/installer/CMakeLists.txt" "$root/tmp/installer/kpmcore-inventor
 cp work/public.pem "$root/tmp/installer/"
 if [[ ${TUXOS_VM_TEST:-0} == 1 ]]; then
     mkdir -p "$root/tmp/tuxos-qa"
-    cp tests/guest.py tests/installed tests/update "$root/tmp/tuxos-qa/"
+    cp tests/guest.py tests/installed tests/update tests/wifi-live "$root/tmp/tuxos-qa/"
 fi
 mount -t proc proc "$root/proc"
 mount --rbind /dev "$root/dev"

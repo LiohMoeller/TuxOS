@@ -4,7 +4,7 @@ import unicodedata
 from pathlib import Path
 
 MIB = 1024**2
-CATALOG_COLUMNS = 94
+CATALOG_COLUMNS = 100
 LANGUAGES = ["Deutsch","English","Français","Italiano","Español","Nederlands","Português (Brasil)","日本語"]
 LANGUAGE_CODES = ["de", "en_US", "fr", "it", "es", "nl", "pt_BR", "ja"]
 REGIONS = {
@@ -94,6 +94,8 @@ def validate(r, zones):
         raise ValueError("language")
     if type(r) is not dict or r.get("erase") is not True:
         raise ValueError("erase")
+    if type(r.get("copyWifi", False)) is not bool:
+        raise ValueError("copyWifi")
     for k in ("disk","region","layout","zone"):
         if type(r.get(k)) is not str or not r[k] or any(unicodedata.category(c)=="Cc" for c in r[k]):
             raise ValueError(k)
