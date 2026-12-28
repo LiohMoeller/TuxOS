@@ -47,6 +47,8 @@ def main():
     warning = label(data["warning"], 24)
     warning.setStyleSheet("color: #ffb9b9; font-weight: bold")
     layout.addWidget(warning)
+    if "wifi" in data:
+        layout.addWidget(label(data["wifi"], 18))
     layout.addStretch(1)
     buttons = QHBoxLayout()
     cancel = QPushButton(data["cancel"])

@@ -1,0 +1,77 @@
+#!/bin/sh
+# Test-only synthetic AP and station on mac80211_hwsim. No physical network,
+# no user credentials, and no installer/confirmation bypass.
+set -eu
+mode=$1
+test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
+test "$(cat /sys/class/dmi/id/product_serial)" = TUXOS-WIFI-QA
+station_uuid=12345678-1234-1234-1234-123456789abc
+ap_uuid=22345678-1234-1234-1234-123456789abc
+inactive_uuid=32345678-1234-1234-1234-123456789abc
+ssid=TuxOS-WiFi-QA
+# This is a public test fixture password, never a real user's credential.
+fixture_psk=synthetic-fixture-123
+
+modprobe mac80211_hwsim radios=2
+udevadm settle --timeout=30
+nmcli --wait 10 radio wifi on
+for _ in $(seq 1 30); do
+    radios=$(nmcli -t -f DEVICE,TYPE device status | awk -F: '$2=="wifi" {print $1}' | sort)
+    set -- $radios
+    test "$#" != 2 || break
+    sleep 1
+done
+test "$#" = 2
+ap=$1
+station=$2
+if test "$mode" = installed; then
+    stored=$(nmcli -g connection.interface-name connection show uuid "$station_uuid")
+    if test "$stored" = "$ap"; then ap=$2; station=$1; fi
+    test "$stored" = "$station"
+    test "$(nmcli -t -f UUID connection show | grep -xc "$ap_uuid" || :)" = 0
+    test "$(nmcli -t -f UUID connection show | grep -xc "$inactive_uuid" || :)" = 0
+fi
+# The virtual stations are stable across this customer's simulated hardware.
+# A manual test-net address on the AP, no default route or external DHCP.
+nmcli --wait 20 connection add type wifi ifname "$ap" con-name TuxOS-QA-AP ssid "$ssid" \
+  connection.uuid "$ap_uuid" connection.autoconnect no 802-11-wireless.mode ap \
+  wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$fixture_psk" \
+  ipv4.method manual ipv4.addresses 192.0.2.1/24 ipv4.never-default yes ipv6.method disabled >/dev/null
+nmcli --wait 45 connection up uuid "$ap_uuid" >/dev/null
+
+if test "$mode" = live; then
+    nmcli --wait 20 connection add type wifi ifname "$station" con-name TuxOS-QA-Station ssid "$ssid" \
+      connection.uuid "$station_uuid" connection.autoconnect yes 802-11-wireless.mode infrastructure \
+      wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$fixture_psk" \
+      ipv4.method disabled ipv6.method link-local ipv6.never-default yes >/dev/null
+    nmcli --wait 20 connection add type wifi ifname "$station" con-name TuxOS-QA-Inactive ssid TuxOS-QA-Other \
+      connection.uuid "$inactive_uuid" connection.autoconnect no 802-11-wireless.mode infrastructure \
+      wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$fixture_psk" \
+      ipv4.method disabled ipv6.method link-local >/dev/null
+    nmcli --wait 60 connection up uuid "$station_uuid" >/dev/null
+    # Must be the actual production reader of an actual NM connection.
+    /usr/bin/python3 -I - <<'PY'
+import sys
+sys.path.insert(0, "/opt/installer")
+from wifi import current_profile
+profile = current_profile()
+assert profile and profile.uuid == "12345678-1234-1234-1234-123456789abc"
+PY
+    echo QA_WIFI_ACTIVE_PERSISTED
+elif test "$mode" = installed; then
+    keyfile=/etc/NetworkManager/system-connections/tuxos-live-wifi-$station_uuid.nmconnection
+    test -f "$keyfile"
+    test "$(stat -c '%u:%g:%a' "$keyfile")" = 0:0:600
+    # Except the new AP above, neither an inactive profile nor other live
+    # profiles may appear; the live AP profile is not the installed one.
+    test "$(nmcli -t -f UUID connection show | grep -xc "$inactive_uuid" || :)" = 0
+    test "$(find /etc/NetworkManager/system-connections -maxdepth 1 -type f -name 'tuxos-live-wifi-*.nmconnection' | wc -l)" = 1
+    test "$(nmcli -t -f UUID connection show | grep -xc "$station_uuid")" = 1
+    # New cold boot, real NM association, no secret entered or supplied.
+    nmcli --wait 60 connection up uuid "$station_uuid" >/dev/null
+    nmcli -t -f UUID connection show --active | grep -Fxq "$station_uuid"
+    echo QA_WIFI_INSTALLED_RECONNECTED
+    nmcli --wait 20 connection delete uuid "$ap_uuid" >/dev/null
+else
+    exit 1
+fi

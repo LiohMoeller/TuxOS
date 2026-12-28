@@ -38,6 +38,9 @@ out = Path(os.environ.get("TUXOS_EVIDENCE", "evidence"))
 out.mkdir(parents=True, exist_ok=True)
 clean_smoke = os.environ.get("TUXOS_SMOKE_CLEAN") == "1"
 welcome_only = os.environ.get("TUXOS_WELCOME_ONLY") == "1"
+wifi_native = os.environ.get("TUXOS_WIFI_NATIVE") == "1"
+if wifi_native and (clean_smoke or welcome_only):
+    raise ValueError("Wi-Fi QA requires a disposable installed VM")
 secure_boot = os.environ.get("TUXOS_SECURE_BOOT") == "1"
 enable_after_install = os.environ.get("TUXOS_SECURE_AFTER_INSTALL") == "1"
 reject_untrusted = os.environ.get("TUXOS_SECURE_REJECT") == "1"
@@ -92,6 +95,8 @@ with tempfile.TemporaryDirectory() as tmp:
         "-smbios","type=1,manufacturer=QEMU,product=TUXOS-CI","-m","6144","-smp","2","-display","none","-vga","virtio","-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd","-drive","if=pflash,format=raw,snapshot=on,file=/usr/share/OVMF/OVMF_VARS_4M.fd",
         "-nic","user,model=virtio-net-pci","-device","virtio-tablet-pci",*drive,*target_device,
         *live_device,"-serial","file:"+str(out/"kernel.txt"),"-serial","file:"+str(serial),"-qmp",f"unix:{mon},server=on,wait=off"]
+    if wifi_native:
+        command[command.index("type=1,manufacturer=QEMU,product=TUXOS-CI")] += ",serial=TUXOS-WIFI-QA"
     def use_secure_firmware():
         import shutil
         varstore = Path(tmp, "vars.fd")
@@ -178,7 +183,7 @@ with tempfile.TemporaryDirectory() as tmp:
         def press(key):
             qmp("send-key",keys=[{"type":"qcode","data":key}],**{"hold-time":60})
             time.sleep(.14)
-        def click_label(frame, label, timeout=30, case_sensitive=False, require_enabled=False, wake_greeter=False):
+        def click_label(frame, label, timeout=30, case_sensitive=False, require_enabled=False, wake_greeter=False, upper_fraction=None):
             import csv, io
             from PIL import Image, ImageOps
             wanted = label.split() if case_sensitive else label.lower().split()
@@ -223,7 +228,9 @@ with tempfile.TemporaryDirectory() as tmp:
                         words=[w["text"] if case_sensitive else w["text"].lower() for w in line]
                         for i in range(len(words)-len(wanted)+1):
                             if words[i:i+len(wanted)]==wanted:
-                                matches.append(line[i:i+len(wanted)])
+                                match=line[i:i+len(wanted)]
+                                if upper_fraction is None or max(int(w["top"])/scale for w in match)<height*upper_fraction:
+                                    matches.append(match)
                     if len(matches)==1:
                         boxes=matches[0]
                         break
@@ -260,6 +267,92 @@ with tempfile.TemporaryDirectory() as tmp:
             qmp("screendump",filename=str((out/"error.ppm").absolute()))
             observed = [line.strip() for line in output.splitlines() if line.startswith("QA_")]
             raise RuntimeError("Did not reach "+marker+"; latest QA markers: "+", ".join(observed[-10:]))
+        def close_native():
+            qmp("send-key",keys=[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f4"}],**{"hold-time":60})
+
+        def native_text(frame):
+            qmp("screendump",filename=str(frame.absolute()))
+            return " ".join(subprocess.check_output(["tesseract",str(frame),"stdout","--psm","11"],
+                                            text=True,stderr=subprocess.DEVNULL).lower().split())
+
+        def wait_update_state(state,frame):
+            deadline=time.monotonic()+120
+            stable=0
+            while time.monotonic()<deadline:
+                visible=native_text(frame)
+                restart="restart now" in visible
+                if state=="INSTALLED":
+                    match=restart and "update installed" in visible
+                elif state=="CURRENT":
+                    match="system is up to date" in visible and not restart
+                elif state=="ACQUIRED":
+                    match=("available version" in visible and not restart and
+                           "update downloaded and verified" in visible and "install update" in visible)
+                elif state=="AVAILABLE":
+                    match=("available version" in visible and not restart and
+                           "download and install" in visible and "update downloaded and verified" not in visible)
+                else:
+                    raise ValueError("Unknown native update state: "+state)
+                stable=stable+1 if match else 0
+                if stable>=2:
+                    return
+                time.sleep(1)
+            raise RuntimeError("Unexpected actual Tuxupdate restart state: "+state)
+
+        def verify_update_state(state):
+            wait_for("TUXUPDATE_STATE_"+state,120)
+            frame=out/("tuxupdate-native-"+state.lower()+".ppm")
+            wait_update_state(state,frame)
+            print("QA_TUXUPDATE_NATIVE_"+state,flush=True)
+            if state=="ACQUIRED":
+                # v263 updatectl update starts with Acquire, which returns
+                # EALREADY for an already acquired version; it never calls
+                # Install in that case. Use the real unprivileged Tuxupdate
+                # Install action, including its visible confirmation dialog.
+                click_label(out/"tuxupdate-native-install-click.ppm","Install update",require_enabled=True)
+                confirm=out/"tuxupdate-native-install-confirm.ppm"
+                deadline=time.monotonic()+40
+                while time.monotonic()<deadline:
+                    visible=native_text(confirm)
+                    if "install system update" in visible and "personal files" in visible:
+                        break
+                    time.sleep(1)
+                else:
+                    raise RuntimeError("Native Tuxupdate install confirmation did not appear")
+                click_label(confirm,"OK",require_enabled=True)
+                wait_update_state("INSTALLED",out/"tuxupdate-native-install-transition.ppm")
+                print("QA_TUXUPDATE_NATIVE_INSTALL_TRANSITION",flush=True)
+            close_native()
+
+        def wait_printer_page(frame, expected):
+            # CUPS auth, if needed, must select the actual administrator. Do
+            # not send a credential into an unreadable/locked-root prompt.
+            deadline=time.monotonic()+90
+            authorized=False
+            stable=0
+            while time.monotonic()<deadline:
+                visible=native_text(frame)
+                prompt=("password" in visible and ("username" in visible or "user name" in visible)
+                        and ("complete the task" in visible or "authentication" in visible))
+                if prompt:
+                    stable=0
+                    if "root" in visible or "wrong username" in visible:
+                        raise RuntimeError("CUPS offered root or rejected administrator authentication")
+                    if "astronaut" in visible and not authorized:
+                        for key in password: press(key)
+                        press("ret")
+                        authorized=True
+                elif expected in visible:
+                    stable+=1
+                    if stable>=2:
+                        return authorized
+                else:
+                    stable=0
+                time.sleep(1)
+            raise RuntimeError("Native authorized printer page did not render: "+expected)
+
+        if wifi_native:
+            wait_for("WIFI_ACTIVE_PERSISTED",180)
         wait_for("WIZARD")
         qmp("screendump",filename=str((out/"welcome.ppm").absolute()))
         if welcome_only:
@@ -312,6 +405,9 @@ with tempfile.TemporaryDirectory() as tmp:
         press("f7")
         wait_for("CONFIRM")
         qmp("screendump",filename=str((out/"review.ppm").absolute()))
+        if wifi_native:
+            click_label(out/"wifi-opt-in.ppm","Keep current Wi-Fi")
+            qmp("screendump",filename=str((out/"wifi-review.ppm").absolute()))
         press("f8")
         wait_for("CONSOLE")
         qmp("screendump",filename=str((out/"confirmation.ppm").absolute()))
@@ -338,6 +434,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 or not re.search(r"all data on drive " + expected_path + r" will be erased", rendered)
                 or "cancel" not in rendered):
             raise RuntimeError("Independent graphical drive confirmation not visible")
+        if wifi_native and "unencrypted system partition" not in " ".join(rendered.split()):
+            raise RuntimeError("Trusted Wi-Fi consent disclosure was not rendered")
         with Image.open(out/"confirmation.ppm") as frame:
             width, height = frame.size
         qmp("input-send-event", events=[
@@ -398,6 +496,25 @@ with tempfile.TemporaryDirectory() as tmp:
             secure_boot = True
         peripheral_native = os.environ.get("TUXOS_PERIPHERAL_NATIVE") == "1"
         if peripheral_native:
+            # Official IPP Everywhere server is a disposable host-side printer.
+            # No production packages or network settings are added to the ISO.
+            printer_spool=Path(tmp,"qa-print-spool")
+            printer_spool.mkdir(mode=0o700)
+            printer_log=(out/"qa-ipp-server.txt").open("wb")
+            printer_proc=subprocess.Popen(
+                ["ippeveprinter","-r","off","-n","localhost","-p","8631","-k","-d",str(printer_spool),
+                 "-f","application/pdf,image/pwg-raster,image/urf","TuxOS QA Printer"],
+                stdout=printer_log,stderr=subprocess.STDOUT)
+            for _ in range(50):
+                if printer_proc.poll() is not None:
+                    raise RuntimeError("Disposable IPP printer could not start")
+                try:
+                    with socket.create_connection(("127.0.0.1",8631),timeout=1):
+                        break
+                except OSError:
+                    time.sleep(.2)
+            else:
+                raise RuntimeError("Disposable IPP printer is not listening")
             # Emulated stereo HDA hardware and a private PCM capture implement
             # a genuine audio endpoint with no host sound server dependency.
             # Capture stays in the disposable temporary directory.
@@ -434,6 +551,8 @@ with tempfile.TemporaryDirectory() as tmp:
             results.append("AUTO_FALLBACK")
         for attempt, result in enumerate(results, 1):
             wait_for("GREETER",360 if result == "AUTO_FALLBACK" else 180,attempt)
+            if wifi_native and attempt == 1:
+                wait_for("WIFI_INSTALLED_RECONNECTED",30)
             if secure_boot:
                 wait_for("SECURE_BOOT_ACTIVE",30,attempt)
             # KWin's process can exist long before the login screen renders.
@@ -510,6 +629,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     wait_for("APP_"+app,90)
                     qmp("screendump",filename=str((out/f"{app}.ppm").absolute()))
                 if peripheral_native:
+                    verify_update_state("AVAILABLE")
                     import array
                     wait_for("PERIPHERAL_SOUND_KCM",90)
                     click_label(out/"sound-kcm.ppm","Test",timeout=45,case_sensitive=True)
@@ -560,8 +680,44 @@ with tempfile.TemporaryDirectory() as tmp:
                     else:
                         raise RuntimeError("Native printer controls did not render")
                     print("QA_PERIPHERAL_PRINTER_UI",flush=True)
-                    qmp("send-key",keys=[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f4"}],**{"hold-time":60})
-                    wait_for("PERIPHERAL_NATIVE_DONE",30)
+                    # Use the actual Add entry point; restrict OCR to the
+                    # toolbar because the empty-screen explanation also says Add.
+                    for label in ("Add…","Add...","Add"):
+                        try:
+                            click_label(out/"printer-add.ppm",label,timeout=3,case_sensitive=True,upper_fraction=.48)
+                            break
+                        except RuntimeError:
+                            pass
+                    else:
+                        raise RuntimeError("Could not locate native Add printer action")
+                    wait_printer_page(out/"printer-add-authorized.ppm","set up a printer connection")
+                    print("QA_PERIPHERAL_CUPS_NATIVE_ADD",flush=True)
+                    close_native()
+                    wait_for("PERIPHERAL_CUPS_ADMIN_NORMAL_DENIED",90)
+                    wait_for("PERIPHERAL_PRINTER_TESTPAGE",60)
+                    click_label(out/"printer-real-queue.ppm","TuxOSQA",timeout=45,case_sensitive=True)
+                    wait_printer_page(out/"printer-testpage-controls.ppm","print test page")
+                    click_label(out/"printer-testpage-click.ppm","Print Test Page",timeout=45,case_sensitive=True)
+                    deadline=time.monotonic()+90
+                    last=None
+                    while time.monotonic()<deadline:
+                        candidates=[]
+                        for path in printer_spool.iterdir():
+                            if not path.is_file() or path.stat().st_size<100:
+                                continue
+                            with path.open("rb") as spool_file:
+                                header=spool_file.read(8)
+                            if header.startswith((b"%PDF",b"RaS2",b"RaSt",b"RaS3",b"UNIRAST")):
+                                candidates.append((path.name,path.stat().st_size))
+                        if candidates and candidates==last:
+                            print("QA_PERIPHERAL_REAL_TEST_PRINT",candidates,flush=True)
+                            break
+                        last=candidates
+                        time.sleep(1)
+                    else:
+                        raise RuntimeError("Native CUPS test page never reached the actual IPP printer")
+                    close_native()
+                    wait_for("PERIPHERAL_NATIVE_DONE",60)
                 if kcm_runtime:
                     wait_for("APP_BACKUP_KCM",120)
                     click_label(out/"backup-kcm.ppm","Help")
@@ -847,6 +1003,12 @@ with tempfile.TemporaryDirectory() as tmp:
                         wait_for(marker, 5)
                     print("QA_KCM_REAL_POLKIT_AUTHORIZATION", flush=True)
                     (out/"kcm-polkit-current.ppm").unlink(missing_ok=True)
+            if peripheral_native and attempt==1:
+                verify_update_state("ACQUIRED")
+                verify_update_state("INSTALLED")
+            if peripheral_native and attempt==2:
+                wait_for("PERIPHERAL_CUPS_OTA_MIGRATION",60)
+                verify_update_state("CURRENT")
             wait_for(result,600)
             if kcm_runtime and attempt > 1:
                 wait_for("KCM_AVATAR_PERSISTED", 10, occurrence=attempt-1)
@@ -867,5 +1029,9 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         if locals().get("kcm_channel") is not None:
             kcm_channel.close()
+        if locals().get("printer_proc") is not None:
+            printer_proc.terminate()
+            printer_proc.wait(15)
+            printer_log.close()
         proc.terminate()
         proc.wait(15)

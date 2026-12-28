@@ -8,9 +8,11 @@ from model import MEDIA, BASE, LANGUAGE_CODES, definitions, eligible, minimum, p
 try:
     from storage import inventory_entry, usb_mounts, desktop_mounts
     from confirmation import confirm
+    from wifi import current_profile, install_profile
 except ImportError:  # unit-test package import
     from installer.storage import inventory_entry, usb_mounts, desktop_mounts
     from installer.confirmation import confirm
+    from installer.wifi import current_profile, install_profile
 
 def run(*args, data=None):
     return subprocess.run(args,input=data,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
@@ -350,8 +352,15 @@ def install(r,layout,version,work):
     # CI instrumentation is restricted to disposable QEMU media. Installation
     # eligibility itself is platform-independent for this experimental build.
     ci_target = is_ci_test_disk(target)
+    # Read only the explicitly requested active Wi-Fi. This private snapshot
+    # never becomes part of the unprivileged request or renderer arguments.
+    copy_wifi = r.get("copyWifi", False)
+    approved_wifi = current_profile() if copy_wifi else None
     try:
-        confirm(target,r.get("language",1))
+        if copy_wifi:
+            confirm(target, r.get("language",1), wifi="available" if approved_wifi else "unavailable")
+        else:
+            confirm(target,r.get("language",1))
     except OSError as exc:
         if str(exc)=="cancelled":
             raise
@@ -417,6 +426,9 @@ def install(r,layout,version,work):
             config=root/"etc/systemd/system"
             shutil.copyfile("/opt/installer/installed",config/"qa-probe")
             shutil.copyfile("/opt/installer/update",config/"qa-update")
+            if (Path("/sys/class/dmi/id/product_serial").read_text().strip() == "TUXOS-WIFI-QA"
+                    and Path("/opt/installer/wifi-live").is_file()):
+                shutil.copyfile("/opt/installer/wifi-live",config/"qa-wifi")
             (config/"qa.service").write_text("[Unit]\nAfter=plasmalogin.service systemd-homed.service\n[Service]\nExecStart=/bin/sh -e /etc/systemd/system/qa-probe\nStandardOutput=tty\nTTYPath=/dev/ttyS1\n")
             wants=config/"graphical.target.wants"
             wants.mkdir(exist_ok=True)
@@ -466,6 +478,13 @@ def install(r,layout,version,work):
             run("cmp",MEDIA/name,dest)
         (esp/"loader").mkdir(exist_ok=True)
         (esp/"loader/loader.conf").write_text("timeout 4\neditor no\n")
+        if copy_wifi:
+            # The target is still our verified installation; no other
+            # profile, live user secret agent or network state is copied.
+            check_fd(fd,target)
+            verify_owned_mounts(parts,root,owned)
+            copied = install_profile(root, approved_wifi)
+            print("wifi copied" if copied else "wifi skipped", flush=True)
         run("sync")
     progress(7)
 

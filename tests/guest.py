@@ -131,6 +131,9 @@ def exercise(window, controller):
                 report("INPUT_ERROR")
                 return
             next_page()
+            if not obj("copyWifi") or obj("copyWifi").property("checked"):
+                report("INPUT_ERROR")
+                return
             report("CONFIRM" if window.property("pageNo") == 5 else "INPUT_ERROR")
     def approve():
         if window.property("restartConfirmationVisible"):

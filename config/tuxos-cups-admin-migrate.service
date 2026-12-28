@@ -1,0 +1,9 @@
+[Unit]
+Description=One-time CUPS administrator role migration
+ConditionPathExists=!/var/lib/tuxos/cups-admin-v1
+Before=cups.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/lib/tuxos/cups-admin.py --once
+RemainAfterExit=yes
