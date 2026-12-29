@@ -67,6 +67,7 @@ probe_update_state() {
     # ACQUIRED now also exercises the genuine install dialog and transition.
     wait_limit=180
     if test "$state" = ACQUIRED; then wait_limit=360; fi
+    if test "$state" = DIRTY; then wait_limit=720; fi
     for n in $(seq 1 "$wait_limit"); do
         if ! user_session systemctl --user is-active --quiet "$unit"; then break; fi
         sleep 1
@@ -190,6 +191,16 @@ PY
     for definition in /usr/lib/sysupdate.d/*.transfer; do
         grep -Fxq 'Path=provider:[/run/tuxupdate-provider.sock]/feed' "$definition"
     done
+    if test -f "$inbox/dirty-slot-mode"; then
+        # Keep the manual GUI transaction isolated from the optional background
+        # downloader, without changing any installed files or its settings.
+        test "$(lsblk -dnro SERIAL /dev/vda)" = TUXOSTEST
+        test "$(lsblk -dnro RO "$update_dev")" = 1
+        for service in tuxupdate-check.service tuxupdate-retry.service; do
+            ! user_session systemctl --user is-active --quiet "$service"
+            user_session systemctl --user mask --runtime "$service"
+        done
+    fi
     printf '%s\n' http://127.0.0.1:8080 >/run/tuxos-qa-feed-url
     mount --bind /run/tuxos-qa-feed-url /usr/lib/tuxupdate/feed
     systemctl start tuxupdate-provider.socket
@@ -286,6 +297,12 @@ PYTHON
         done
         ! user_session systemctl --user is-active --quiet qa-printer-testpage.service
         user_session lpadmin -h /run/cups/cups.sock -x TuxOSQA </dev/null
+        # Query genuine CUPS model discovery, not just packaged PPD names.
+        timeout 120 lpinfo -m >/run/qa-cups-models
+        for driver in brlaser hpcups escpr gutenprint; do
+            grep -i -m1 "$driver" /run/qa-cups-models
+        done
+        echo QA_PERIPHERAL_DRIVER_CATALOG
         test "$(systemctl is-enabled packagekit.service)" = masked
         # Model an existing installation with the untouched Debian default
         # persisted in /etc, and a custom config which must stay intact.
@@ -345,7 +362,9 @@ PYTHON
     # not necessarily an active logind session. Test that context too.
     user_session systemd-run --user --wait --pipe --collect --unit=qa-updatectl-check \
         /usr/bin/updatectl --no-ask-password check host
-    user_session updatectl --no-ask-password vacuum host
+    if test ! -f "$inbox/dirty-slot-mode"; then
+        user_session updatectl --no-ask-password vacuum host
+    fi
     if runuser -u nobody -- updatectl --no-ask-password vacuum host; then
         echo "Unexpected vacuum authorization for non-administrator"
         exit 1
@@ -353,7 +372,86 @@ PYTHON
     echo QA_USER_UPDATE_PERMISSIONS
     /usr/lib/systemd/systemd-sysupdate list
     if test "$(lsblk -dnro SERIAL /dev/vda 2>/dev/null || :)" = TUXOSTEST; then
-        if test -f "$inbox/peripheral-native-mode"; then
+        if test -f "$inbox/dirty-slot-mode"; then
+            # The fixture uses the real native GPT partial marker and signed
+            # source, not a mocked backend or hand-written partition state.
+            test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
+            test "$(lsblk -dnro SERIAL /dev/vda)" = TUXOSTEST
+            test "$(lsblk -dnro RO "$update_dev")" = 1
+            (cd "$inbox" && sha256sum --strict -c SHA256SUMS)
+            active_dev=$(lsblk -nrpo PATH,PARTLABEL /dev/vda | awk -v label="tuxos-$IMAGE_VERSION" '$2==label{print $1}')
+            test -b "$active_dev"
+            sha256sum "$active_dev" "$home/keep" "$home/.config/qa-settings" >/run/qa-dirty-active.sha256
+            for file in /efi/loader/entries/tuxos_"$expected"*.conf; do test ! -e "$file"; done
+            systemctl stop tuxos-qa-feed.service
+            systemd-run --collect --unit=tuxos-qa-dirty-feed --property=Type=exec \
+                /usr/bin/python3 -I "$inbox/dirty-slot.py" serve "$inbox" "$expected" /run/qa-dirty-gated
+            for n in $(seq 1 30); do
+                if python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/SHA256SUMS", timeout=2).close()' 2>/dev/null; then break; fi
+                sleep 1
+            done
+            python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/SHA256SUMS", timeout=2).close()'
+            systemd-run --unit=tuxos-qa-interrupted-acquire --property=Type=exec \
+                /usr/lib/systemd/systemd-sysupdate acquire "$expected"
+            for n in $(seq 1 60); do
+                test ! -f /run/qa-dirty-gated || break
+                systemctl is-active --quiet tuxos-qa-interrupted-acquire.service
+                sleep 1
+            done
+            test -f /run/qa-dirty-gated
+            systemctl is-active --quiet tuxos-qa-interrupted-acquire.service
+            timeout 20 /usr/lib/systemd/systemd-sysupdate --offline --json=short list "$expected" >/run/qa-dirty-before.json
+            python3 -I "$inbox/dirty-slot.py" partial "$expected" /run/qa-dirty-before.json
+            # Interrupt only the uniquely named disposable acquisition cgroup.
+            systemctl kill --kill-whom=all --signal=SIGKILL tuxos-qa-interrupted-acquire.service
+            for n in $(seq 1 30); do
+                ! systemctl is-active --quiet tuxos-qa-interrupted-acquire.service && break
+                sleep 1
+            done
+            ! systemctl is-active --quiet tuxos-qa-interrupted-acquire.service
+            test "$(systemctl show -p ExecMainStatus --value tuxos-qa-interrupted-acquire.service)" = 9
+            systemctl stop tuxos-qa-dirty-feed.service
+            systemctl reset-failed tuxos-qa-interrupted-acquire.service
+            timeout 20 /usr/lib/systemd/systemd-sysupdate --offline --json=short list "$expected" >/run/qa-dirty-after.json
+            python3 -I "$inbox/dirty-slot.py" partial "$expected" /run/qa-dirty-after.json
+            /usr/lib/systemd/systemd-sysupdate --offline --json=short list "$IMAGE_VERSION" >/run/qa-dirty-protected.json
+            python3 -I "$inbox/dirty-slot.py" protected "$IMAGE_VERSION" /run/qa-dirty-protected.json
+            sha256sum --strict -c /run/qa-dirty-active.sha256
+            sha256sum --strict -c /run/qa-active.sha256
+            echo QA_DIRTY_NATIVE_PARTIAL
+            systemd-run --collect --unit=tuxos-qa-dirty-resumed-feed /usr/bin/python3 -m http.server 8080 --bind 127.0.0.1 --directory "$inbox"
+            for n in $(seq 1 30); do
+                if python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/SHA256SUMS", timeout=2).close()' 2>/dev/null; then break; fi
+                sleep 1
+            done
+            python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/SHA256SUMS", timeout=2).close()'
+            # The stock CLI must encounter this exact partial state and fail,
+            # without performing the preparatory manual vacuum of the clean tests.
+            if user_session env LC_ALL=C updatectl --no-ask-password update "host@$expected" >/run/qa-dirty-cli.txt 2>&1; then
+                echo "Unexpected success of stock CLI with partially installed version"
+                exit 1
+            fi
+            cat /run/qa-dirty-cli.txt
+            grep -Fq 'Vacuum it to try installing again' /run/qa-dirty-cli.txt
+            /usr/lib/systemd/systemd-sysupdate --offline --json=short list "$expected" >/run/qa-dirty-cli.json
+            python3 -I "$inbox/dirty-slot.py" partial "$expected" /run/qa-dirty-cli.json
+            echo QA_DIRTY_CLI_REJECTED
+            # Start the real passive monitor with a readiness notification.
+            systemd-run --collect --unit=tuxos-qa-dirty-monitor --property=Type=notify \
+                --property=StandardOutput=file:/run/qa-dirty-bus.jsonl \
+                /usr/bin/busctl --system --json=short monitor org.freedesktop.sysupdate1
+            probe_update_state DIRTY
+            systemctl stop tuxos-qa-dirty-monitor.service
+            python3 -I "$inbox/dirty-slot.py" trace "$expected" /run/qa-dirty-bus.jsonl
+            sha256sum --strict -c /run/qa-dirty-active.sha256
+            sha256sum --strict -c /run/qa-active.sha256
+            test -f "/efi/loader/entries/tuxos_$expected+3-0.conf"
+            /usr/lib/systemd/systemd-sysupdate --offline --json=short list "$expected" >/run/qa-dirty-installed.json
+            python3 -I "$inbox/dirty-slot.py" installed "$expected" /run/qa-dirty-installed.json
+            (cd "$inbox" && sha256sum --strict -c SHA256SUMS)
+            echo QA_DIRTY_GUI_RECOVERED
+            probe_update_state INSTALLED
+        elif test -f "$inbox/peripheral-native-mode"; then
             systemd-inhibit --what=sleep --mode=block /usr/lib/systemd/systemd-sysupdate acquire "$expected"
             for entry in /efi/loader/entries/tuxos_"$expected"*.conf; do test ! -e "$entry"; done
             sha256sum --strict -c /run/qa-active.sha256
@@ -368,7 +466,12 @@ PYTHON
         fi
         echo QA_USER_OTA
         echo QA_PROVIDER_TRANSFER
-        systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
+        if test -f "$inbox/dirty-slot-mode"; then
+            systemctl stop tuxos-qa-dirty-resumed-feed.service tuxupdate-provider.socket
+            user_session systemctl --user unmask --runtime tuxupdate-check.service tuxupdate-retry.service
+        else
+            systemctl stop tuxos-qa-feed.service tuxupdate-provider.socket
+        fi
         umount /usr/lib/tuxupdate/feed
         umount "$inbox"
     else

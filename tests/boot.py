@@ -275,8 +275,8 @@ with tempfile.TemporaryDirectory() as tmp:
             return " ".join(subprocess.check_output(["tesseract",str(frame),"stdout","--psm","11"],
                                             text=True,stderr=subprocess.DEVNULL).lower().split())
 
-        def wait_update_state(state,frame):
-            deadline=time.monotonic()+120
+        def wait_update_state(state,frame,timeout=120):
+            deadline=time.monotonic()+timeout
             stable=0
             while time.monotonic()<deadline:
                 visible=native_text(frame)
@@ -288,7 +288,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 elif state=="ACQUIRED":
                     match=("available version" in visible and not restart and
                            "update downloaded and verified" in visible and "install update" in visible)
-                elif state=="AVAILABLE":
+                elif state in ("AVAILABLE","DIRTY"):
                     match=("available version" in visible and not restart and
                            "download and install" in visible and "update downloaded and verified" not in visible)
                 else:
@@ -300,16 +300,17 @@ with tempfile.TemporaryDirectory() as tmp:
             raise RuntimeError("Unexpected actual Tuxupdate restart state: "+state)
 
         def verify_update_state(state):
-            wait_for("TUXUPDATE_STATE_"+state,120)
+            wait_for("TUXUPDATE_STATE_"+state,300 if state=="DIRTY" else 120)
             frame=out/("tuxupdate-native-"+state.lower()+".ppm")
             wait_update_state(state,frame)
             print("QA_TUXUPDATE_NATIVE_"+state,flush=True)
-            if state=="ACQUIRED":
+            if state in ("ACQUIRED","DIRTY"):
                 # v263 updatectl update starts with Acquire, which returns
                 # EALREADY for an already acquired version; it never calls
                 # Install in that case. Use the real unprivileged Tuxupdate
                 # Install action, including its visible confirmation dialog.
-                click_label(out/"tuxupdate-native-install-click.ppm","Install update",require_enabled=True)
+                click_label(out/"tuxupdate-native-install-click.ppm",
+                            "Download and install" if state=="DIRTY" else "Install update", require_enabled=True)
                 confirm=out/"tuxupdate-native-install-confirm.ppm"
                 deadline=time.monotonic()+40
                 while time.monotonic()<deadline:
@@ -320,7 +321,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 else:
                     raise RuntimeError("Native Tuxupdate install confirmation did not appear")
                 click_label(confirm,"OK",require_enabled=True)
-                wait_update_state("INSTALLED",out/"tuxupdate-native-install-transition.ppm")
+                wait_update_state("INSTALLED",out/"tuxupdate-native-install-transition.ppm",
+                                  timeout=600 if state=="DIRTY" else 120)
                 print("QA_TUXUPDATE_NATIVE_INSTALL_TRANSITION",flush=True)
             close_native()
 
@@ -521,7 +523,10 @@ with tempfile.TemporaryDirectory() as tmp:
             audio_capture = Path(tmp, "qa-speakers.wav")
             command.extend(["-audiodev",f"wav,id=qa-audio,path={audio_capture},out.frequency=48000,out.channels=2,out.format=s16",
                             "-device","ich9-intel-hda","-device","hda-output,audiodev=qa-audio"])
-        kcm_runtime = secure_boot and disk_bus == "virtio" and not peripheral_native
+        dirty_slot_native = os.environ.get("TUXOS_DIRTY_SLOT_NATIVE") == "1"
+        if dirty_slot_native and (not secure_boot or disk_bus != "virtio" or peripheral_native):
+            raise RuntimeError("Dirty-slot fixture requires its own disposable Secure Boot virtio VM")
+        kcm_runtime = secure_boot and disk_bus == "virtio" and not peripheral_native and not dirty_slot_native
         kcm_socket = str(Path(tmp, "kcm-qa"))
         if kcm_runtime:
             # A private, disposable test-only input channel; not in the public ISO.
@@ -717,6 +722,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     else:
                         raise RuntimeError("Native CUPS test page never reached the actual IPP printer")
                     close_native()
+                    wait_for("PERIPHERAL_DRIVER_CATALOG",150)
                     wait_for("PERIPHERAL_NATIVE_DONE",60)
                 if kcm_runtime:
                     wait_for("APP_BACKUP_KCM",120)
@@ -1003,6 +1009,9 @@ with tempfile.TemporaryDirectory() as tmp:
                         wait_for(marker, 5)
                     print("QA_KCM_REAL_POLKIT_AUTHORIZATION", flush=True)
                     (out/"kcm-polkit-current.ppm").unlink(missing_ok=True)
+            if dirty_slot_native and attempt==1:
+                verify_update_state("DIRTY")
+                verify_update_state("INSTALLED")
             if peripheral_native and attempt==1:
                 verify_update_state("ACQUIRED")
                 verify_update_state("INSTALLED")
@@ -1021,6 +1030,10 @@ with tempfile.TemporaryDirectory() as tmp:
         for marker in ("REJECTED","TUXUPDATE_NAVIGATION","USER_UPDATE_PERMISSIONS","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","EFI_MIGRATED","UPDATED","ROLLED_BACK"):
             if "QA_"+marker not in serial.read_text(errors="replace"):
                 raise RuntimeError("Missing evidence for "+marker)
+        if dirty_slot_native:
+            for marker in ("DIRTY_NATIVE_PARTIAL","DIRTY_CLI_REJECTED","DIRTY_BUS_GUARDS","DIRTY_GUI_RECOVERED"):
+                if "QA_"+marker not in serial.read_text(errors="replace"):
+                    raise RuntimeError("Missing dirty-slot evidence for "+marker)
         if disk_bus == "virtio" and "QA_USER_OTA" not in serial.read_text(errors="replace"):
             raise RuntimeError("Missing unprivileged OTA evidence")
         for line in serial.read_text(errors="replace").splitlines():

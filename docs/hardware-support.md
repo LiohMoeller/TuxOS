@@ -54,3 +54,59 @@ The experimental writer accepts eligible physical and virtual disks. QEMU identi
 - Validate firmware, graphics, network and storage controller coverage on representative physical machines.
 - Complete the trusted privileged authorization and device-exclusivity path before enabling physical writes.
 - Only then publish an alpha that advertises installation to physical disks.
+
+## Desktop firmware and printing
+
+TuxOS uses Debian Sid packages from `main` and `non-free-firmware` without
+external driver repositories. It already includes both Intel and AMD CPU
+microcode and the main Intel, AMD and Nouveau graphics, audio and wireless
+firmware families. The additional PC/laptop firmware covers older Intel and
+Atheros wireless USB, Marvell, TI and ZD1211 wireless, additional Intel
+devices, Cirrus audio, Broadcom, Cavium, QLogic, NetXen, Myricom and Netronome
+network/storage adapters, ASpeed graphics and USB/video peripherals.
+
+Debian's `printer-driver-all-enforce` installs its complete recommended
+hardware printer-driver set even when the image disables Recommends.
+The image also includes IPP-over-USB, Canon BJNP, HPLIP's native HP
+backend and IJS PPDs, Foomatic model data and Gutenprint localizations.
+CUPS continues to prefer driverless IPP where compatible. No external HP
+plugin, proprietary NVIDIA driver or third-party printer download is
+bundled. Some device models may still require unavailable firmware or a
+manufacturer-specific plugin; support is not guaranteed for every model.
+
+Firmware packages for ARM/mobile-only Qualcomm/Samsung hardware, robotics
+boards, Marvell Prestera switch ASICs and version-specific proprietary NVIDIA
+GSP drivers are intentionally not included in this x86 desktop image.
+The Debian package copyright and redistribution notices remain intact.
+
+Two older packages are deliberately excluded from the public images:
+`firmware-ipw2x00` (Intel PRO/Wireless 2100, 2200 and 2915, ipw2100/ipw2200)
+and `firmware-ivtv` (Hauppauge/Conexant iTVC15-family MPEG TV capture cards,
+ivtv/pvrusb2). The Debian packages require affirmative individual acceptance
+of the Intel single-user agreement or Hauppauge end-user agreement before
+installation, with default refusal. Their transfers require the recipient to
+agree to the terms; the Hauppauge license also specifies separate terms for
+certain vendors. TuxOS does not accept these agreements for users, preseed
+acceptance or bypass the Debian maintainer scripts. The normal upstream Intel
+iwlwifi firmware and other supported firmware remain included. The package
+audit also rejects either excluded package if a future dependency pulls it in.
+
+### Size and qualification
+
+On 2026-12-29, the authenticated Debian Sid indices resolved the new
+firmware/printing set with no removals. Relative to the signed
+20261228152538 ISO package manifest, the original dependency-closure estimate
+(including the two now-excluded EULA packages) was 48,171,160 download bytes
+and 325,551 KiB installed; these are conservative upper bounds for the
+remaining set. Per-1MiB XZ/BCJ recompression
+of the actual authenticated archive files estimates about 61 MB more
+compressed root data; compressing all new firmware with zstd gives a
+conservative ~39 MB additional initrd estimate. The projected ISO is
+~1.871 GB (current 1,769,046,016 bytes), not a substitute for the measured
+new image. The existing strict decimal 2 GB gate stays mandatory.
+
+The build checks package presence, installed firmware payloads and actual
+printer driver/filter executables. Native VM qualification queries CUPS
+model discovery, verifies administrator vs normal-user authorization and
+prints an actual PDF through a disposable IPP Everywhere device. This is
+not a claim of physical compatibility or validation of every printer.

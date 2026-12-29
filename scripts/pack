@@ -4,6 +4,7 @@ export LC_ALL=C
 root=$PWD/work/desktop
 mkdir -p dist work/iso/live work/esp/EFI/BOOT work/iso/boot/grub work/iso/.disk
 chroot "$root" dpkg-query -W >dist/packages.tsv
+python3 -I tools/check-hardware-support.py dist/packages.tsv "$root"
 # Extract the official signed Debian binaries without running bootloader maintainer
 # scripts inside the build container. APT authenticates the repository metadata.
 mkdir -p work/shim-packages work/shim
@@ -158,6 +159,16 @@ ln "$base.verity" "work/ota/tuxos_$VERSION.verity.raw"
 for suffix in linux initrd conf; do
     ln "work/iso/tuxos.$suffix" "work/ota/tuxos_$VERSION.$suffix"
 done
+# Preserve compatibility with the smallest existing BLS installation layout:
+# 4096 MiB root slots, 128 MiB verity slots and a 1536 MiB ESP for two boot sets.
+usr_bytes=$(stat -c %s "work/ota/tuxos_$VERSION.usr.raw")
+verity_bytes=$(stat -c %s "work/ota/tuxos_$VERSION.verity.raw")
+boot_bytes=$(( $(stat -c %s "work/ota/tuxos_$VERSION.linux") + $(stat -c %s "work/ota/tuxos_$VERSION.initrd") + $(stat -c %s "work/ota/tuxos_$VERSION.conf") ))
+(( usr_bytes > 0 && usr_bytes <= 4096 * 1024 * 1024 ))
+(( verity_bytes > 0 && verity_bytes <= 128 * 1024 * 1024 ))
+# Retain at least 64 MiB for bootloader/EFI recovery copies and metadata.
+(( boot_bytes > 0 && 2 * boot_bytes <= (1536 - 64) * 1024 * 1024 ))
+printf 'BLS payload capacity verified: usr=%s verity=%s boot-set=%s bytes\n' "$usr_bytes" "$verity_bytes" "$boot_bytes"
 (cd work/ota && sha256sum tuxos_* > SHA256SUMS && gpg --batch --detach-sign -o SHA256SUMS.gpg SHA256SUMS)
 gpgv --keyring "$PWD/work/update-key.gpg" work/ota/SHA256SUMS.gpg work/ota/SHA256SUMS
 (cd work/ota && sha256sum --strict -c SHA256SUMS)
