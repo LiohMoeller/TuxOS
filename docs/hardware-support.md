@@ -79,12 +79,26 @@ boards, Marvell Prestera switch ASICs and version-specific proprietary NVIDIA
 GSP drivers are intentionally not included in this x86 desktop image.
 The Debian package copyright and redistribution notices remain intact.
 
+Two older packages are deliberately excluded from the public images:
+`firmware-ipw2x00` (Intel PRO/Wireless 2100, 2200 and 2915, ipw2100/ipw2200)
+and `firmware-ivtv` (Hauppauge/Conexant iTVC15-family MPEG TV capture cards,
+ivtv/pvrusb2). The Debian packages require affirmative individual acceptance
+of the Intel single-user agreement or Hauppauge end-user agreement before
+installation, with default refusal. Their transfers require the recipient to
+agree to the terms; the Hauppauge license also specifies separate terms for
+certain vendors. TuxOS does not accept these agreements for users, preseed
+acceptance or bypass the Debian maintainer scripts. The normal upstream Intel
+iwlwifi firmware and other supported firmware remain included. The package
+audit also rejects either excluded package if a future dependency pulls it in.
+
 ### Size and qualification
 
 On 2026-12-29, the authenticated Debian Sid indices resolved the new
 firmware/printing set with no removals. Relative to the signed
-20261228152538 ISO package manifest the dependency closure is 48,171,160
-download bytes and 325,551 KiB installed. Per-1MiB XZ/BCJ recompression
+20261228152538 ISO package manifest, the original dependency-closure estimate
+(including the two now-excluded EULA packages) was 48,171,160 download bytes
+and 325,551 KiB installed; these are conservative upper bounds for the
+remaining set. Per-1MiB XZ/BCJ recompression
 of the actual authenticated archive files estimates about 61 MB more
 compressed root data; compressing all new firmware with zstd gives a
 conservative ~39 MB additional initrd estimate. The projected ISO is

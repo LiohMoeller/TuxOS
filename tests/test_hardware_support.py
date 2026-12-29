@@ -33,6 +33,14 @@ class HardwareSupportTests(unittest.TestCase):
     def test_complete_package_payloads(self):
         audit.check(self.manifest, self.root)
 
+    def test_individual_license_packages_must_not_be_bundled(self):
+        original = self.manifest.read_text()
+        for name in audit.EXCLUDED_EULA:
+            with self.subTest(package=name):
+                self.manifest.write_text(original + name + "\t1\n")
+                with self.assertRaisesRegex(ValueError, name):
+                    audit.check(self.manifest, self.root)
+
     def test_missing_package_fails(self):
         self.manifest.write_text(self.manifest.read_text().replace("printer-driver-brlaser\t1\n", ""))
         with self.assertRaisesRegex(ValueError, "printer-driver-brlaser"):
@@ -55,6 +63,7 @@ class HardwareSupportTests(unittest.TestCase):
     def test_build_and_native_gates_use_audit(self):
         config = (ROOT / "mkosi.conf").read_text().split("Packages=\n", 1)[1].split()
         self.assertTrue(set(audit.NEW_FIRMWARE) <= set(config))
+        self.assertFalse(audit.EXCLUDED_EULA & set(config))
         self.assertIn("printer-driver-all-enforce", config)
         self.assertIn("WithRecommends=no", (ROOT / "mkosi.conf").read_text())
         self.assertIn("tools/check-hardware-support.py dist/packages.tsv", (ROOT / "scripts/pack").read_text())

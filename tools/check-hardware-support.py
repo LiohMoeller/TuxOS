@@ -22,8 +22,6 @@ REQUIRED = [
     "firmware-intel-graphics",
     "firmware-intel-misc",
     "firmware-intel-sound",
-    "firmware-ipw2x00",
-    "firmware-ivtv",
     "firmware-iwlwifi",
     "firmware-libertas",
     "firmware-linux-free",
@@ -70,6 +68,10 @@ REQUIRED = [
     "printer-driver-sag-gdi",
     "printer-driver-splix"
 ]
+# These Debian packages demand the recipient's explicit EULA acceptance.
+# Never preseed or bundle them into the unattended public image.
+EXCLUDED_EULA = {"firmware-ipw2x00", "firmware-ivtv"}
+
 NEW_FIRMWARE = [
     "firmware-ast",
     "firmware-bnx2",
@@ -77,8 +79,6 @@ NEW_FIRMWARE = [
     "firmware-cavium",
     "firmware-cirrus",
     "firmware-intel-misc",
-    "firmware-ipw2x00",
-    "firmware-ivtv",
     "firmware-libertas",
     "firmware-misc-nonfree",
     "firmware-myricom",
@@ -124,6 +124,9 @@ EXECUTABLES = [
 
 def check(manifest, root):
     packages = {line.split("\t", 1)[0].split(":", 1)[0] for line in manifest.read_text().splitlines()}
+    excluded = sorted(EXCLUDED_EULA & packages)
+    if excluded:
+        raise ValueError("Firmware requiring individual license acceptance must not be bundled: " + ", ".join(excluded))
     missing = sorted(set(REQUIRED) - packages)
     if missing:
         raise ValueError("Missing Debian hardware support packages: " + ", ".join(missing))

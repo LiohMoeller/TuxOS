@@ -26,6 +26,8 @@ class ReleaseNotesTests(unittest.TestCase):
                     self.assertIn("Tuxupdate", part)
                     self.assertIn("Debian", part)
                     self.assertIn("IPP", part)
+                    self.assertIn("Intel", part)
+                    self.assertIn("Hauppauge", part)
                 self.assertIn("SHA-256", body)
                 self.assertIn("https://github.com/LiohMoeller/TuxOS/actions/runs/123456", body)
 
