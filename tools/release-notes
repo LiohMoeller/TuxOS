@@ -22,9 +22,15 @@ def notes(image, tag, commit, run):
     url = f"{repo}/releases/download/{tag}"
     sums = "ISO-SHA256SUMS" if feed else "SHA256SUMS"
     channel = f"{repo}/releases/tag/ota-amd64-bls-v1"
-    return f"""[Deutsch](#deutsch) · [English](#english)
+    return f"""[Deutsch](#deutsch) · [English](#english) · [Français](#français) · [Italiano](#italiano) · [Español](#español) · [Nederlands](#nederlands) · [Português (Brasil)](#português-brasil) · [日本語](#日本語)
 
 ## Deutsch
+
+### Neu in dieser Ausgabe
+
+- Mehr offizielle Debian-Firmware für ältere und aktuelle PC- und Laptop-Hardware, darunter WLAN, Netzwerk, Audio und Grafik.
+- Mehr Druckertreiber aus Debian, einschliesslich IPP-over-USB und Modellen von Brother, HP, Epson und weiteren Herstellern. Wo möglich bleibt treiberloses IPP die bevorzugte Lösung. Einzelne Geräte können zusätzliche Hersteller-Firmware oder Plugins benötigen.
+- Tuxupdate prüft nach einer unterbrochenen Systemaktualisierung, ob die unvollständige Version sicher bereinigt werden kann. Danach versucht es die Aktualisierung erneut. Die laufende Systemversion und persönliche Dateien bleiben erhalten. Die automatische Wiederherstellung wurde mit einer echten unterbrochenen Aktualisierung in einer VM geprüft; sie ersetzt keine Prüfung aller physischen Geräte.
 
 ### Brauche ich die neue ISO?
 
@@ -58,6 +64,12 @@ Secure Boot prüft den Bootloader und den Linux-Kernel. Das separate Startabbild
 
 ## English
 
+### New in this release
+
+- More official Debian firmware for older and newer PC and laptop hardware, including Wi-Fi, networking, audio and graphics.
+- More Debian printer drivers, including IPP-over-USB and models from Brother, HP, Epson and other manufacturers. Driverless IPP remains preferred where available. Individual devices may require additional manufacturer firmware or plugins.
+- After an interrupted system update, Tuxupdate checks whether the partial version can safely be cleaned up and retries the update. The running system version and personal files are preserved. Automatic recovery was tested with a genuinely interrupted update in a VM; this does not establish compatibility with every physical device.
+
 ### Do I need the new ISO?
 
 - **Already using TuxOS with the new Debian boot method?** Open Tuxupdate and check for updates. Once this version is available on your channel, you can install it there. Your files are preserved.
@@ -87,6 +99,54 @@ Installer feedback is available in all eight languages. System updates keep the 
 Secure Boot checks the bootloader and Linux kernel. The separate initial filesystem and boot parameters are outside that check. Verify the ISO before installation.
 
 [Download ISO]({url}/{name}) · [Checksums]({url}/{sums}) · [Update channel]({channel}) · [Build log]({repo}/actions/runs/{run})
+
+## Français
+
+- Davantage de micrologiciels officiels de Debian pour les PC et ordinateurs portables (Wi-Fi, réseau, audio et graphismes).
+- Davantage de pilotes d’imprimantes Debian, dont IPP sur USB et des modèles Brother, HP, Epson et d’autres fabricants. IPP sans pilote reste privilégié lorsqu’il est disponible. Certains appareils peuvent nécessiter un micrologiciel ou un module supplémentaire.
+- Après une mise à jour interrompue, Tuxupdate vérifie si la version partielle peut être supprimée en toute sécurité, puis réessaie sans modifier la version en cours ni les fichiers personnels. Cette récupération a été testée dans une machine virtuelle, pas sur tous les appareils physiques.
+
+Pour une première installation ou un passage depuis l’ancienne version UKI, utilise la [nouvelle ISO]({url}/{name}). **Une nouvelle installation efface entièrement le disque cible.** [Sommes de contrôle]({url}/{sums}) · [Canal de mise à jour]({channel})
+
+## Italiano
+
+- Più firmware ufficiali Debian per PC e portatili, inclusi Wi-Fi, rete, audio e grafica.
+- Più driver di stampa Debian, tra cui IPP su USB e modelli Brother, HP, Epson e di altri produttori. IPP senza driver resta la scelta preferita quando disponibile. Alcuni dispositivi possono richiedere firmware o plugin aggiuntivi.
+- Dopo un aggiornamento interrotto, Tuxupdate verifica se la versione parziale può essere rimossa in sicurezza, quindi riprova senza modificare il sistema in uso né i file personali. Il recupero è stato verificato in una macchina virtuale, non su tutti i dispositivi fisici.
+
+Per una prima installazione o per passare dalla vecchia versione UKI, usa la [nuova ISO]({url}/{name}). **Una nuova installazione cancella l’intera unità di destinazione.** [Checksum]({url}/{sums}) · [Canale di aggiornamento]({channel})
+
+## Español
+
+- Más firmware oficial de Debian para PC y portátiles, incluido Wi-Fi, redes, audio y gráficos.
+- Más controladores de impresora de Debian, incluido IPP por USB y modelos de Brother, HP, Epson y otros fabricantes. Se sigue prefiriendo IPP sin controladores cuando está disponible. Algunos dispositivos pueden requerir firmware o complementos adicionales.
+- Tras una actualización interrumpida, Tuxupdate comprueba si la versión parcial puede limpiarse de forma segura y vuelve a intentarlo sin modificar el sistema en uso ni los archivos personales. La recuperación se ha comprobado en una máquina virtual, no en todos los dispositivos físicos.
+
+Para una primera instalación o para pasar de la antigua versión UKI, utiliza la [nueva ISO]({url}/{name}). **Una instalación nueva borra toda la unidad de destino.** [Sumas de comprobación]({url}/{sums}) · [Canal de actualización]({channel})
+
+## Nederlands
+
+- Meer officiële Debian-firmware voor pc's en laptops, waaronder wifi, netwerk, audio en grafische hardware.
+- Meer Debian-printerstuurprogramma's, waaronder IPP via USB en Brother-, HP-, Epson- en andere modellen. Driverless IPP blijft de voorkeur houden waar beschikbaar. Sommige apparaten vereisen extra firmware of plug-ins.
+- Na een onderbroken update controleert Tuxupdate of de gedeeltelijke versie veilig kan worden opgeruimd en probeert het opnieuw, met behoud van het actieve systeem en persoonlijke bestanden. Dit herstel is getest in een virtuele machine, niet op alle fysieke apparaten.
+
+Gebruik voor een eerste installatie of overgang van de oudere UKI-versie de [nieuwe ISO]({url}/{name}). **Een nieuwe installatie wist de gehele doelschijf.** [Controlesommen]({url}/{sums}) · [Updatekanaal]({channel})
+
+## Português (Brasil)
+
+- Mais firmware oficial do Debian para PCs e notebooks, incluindo Wi-Fi, rede, áudio e gráficos.
+- Mais drivers de impressoras do Debian, incluindo IPP via USB e modelos Brother, HP, Epson e de outros fabricantes. IPP sem driver continua sendo preferido quando disponível. Alguns dispositivos podem exigir firmware ou plugins adicionais.
+- Após uma atualização interrompida, o Tuxupdate verifica se a versão parcial pode ser removida com segurança e tenta novamente, preservando o sistema em execução e os arquivos pessoais. A recuperação foi testada em uma máquina virtual, não em todos os dispositivos físicos.
+
+Para uma primeira instalação ou a migração da versão UKI antiga, use a [nova ISO]({url}/{name}). **Uma nova instalação apaga toda a unidade de destino.** [Somas de verificação]({url}/{sums}) · [Canal de atualização]({channel})
+
+## 日本語
+
+- PC やノートパソコン向けの Debian 公式ファームウェアを拡充しました。Wi-Fi、ネットワーク、オーディオ、グラフィックスなどに対応します。
+- Debian のプリンタードライバーを拡充しました。IPP over USB のほか、Brother、HP、Epson などの機種向けドライバーが含まれます。利用できる場合はドライバーレス IPP を優先します。一部の機器には追加のファームウェアやプラグインが必要な場合があります。
+- 更新が中断された場合、Tuxupdate は不完全なバージョンを安全に整理できるか確認し、現在のシステムと個人ファイルを保持したまま更新を再試行します。この復旧処理は仮想マシンで検証しましたが、すべての実機での動作を保証するものではありません。
+
+初めてインストールする場合、または旧 UKI バージョンから移行する場合は、[新しい ISO]({url}/{name}) を使用してください。**新規インストールでは対象ドライブのデータがすべて消去されます。** [チェックサム]({url}/{sums}) · [更新チャンネル]({channel})
 
 **SHA-256 · {name}**
 

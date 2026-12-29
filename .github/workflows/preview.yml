@@ -50,6 +50,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 20
+      - name: Check hardware manifest, update recovery evidence and localized release notes
+        run: python3 -m unittest tests.test_hardware_support tests.test_dirty_slot tests.test_release_notes
       - uses: actions/download-artifact@v5
         with:
           name: sysupdated
@@ -149,7 +151,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        case: [public-media, welcome, secure-installed, usb, virtio, sata, nvme, secure-external, secure-after-install, avatar-native, guard-native, legacy-storage, peripheral-native]
+        case: [public-media, welcome, secure-installed, usb, virtio, sata, nvme, secure-external, secure-after-install, avatar-native, guard-native, legacy-storage, peripheral-native, dirty-slot-native]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -282,6 +284,20 @@ jobs:
           mv work/peripheral-test.raw work/test-update.raw
           rm -rf work/peripheral-fixture
           TUXOS_PERIPHERAL_NATIVE=1 TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/peripheral-native python3 tests/boot.py
+      - name: Recover a genuine interrupted sysupdate acquisition through Tuxupdate
+        if: matrix.case == 'dirty-slot-native'
+        run: |
+          set -euo pipefail
+          python3 -m unittest tests.test_dirty_slot
+          sudo apt-get install -y --no-install-recommends squashfs-tools
+          unsquashfs -d work/dirty-slot-fixture work/test-update.raw
+          touch work/dirty-slot-fixture/dirty-slot-mode
+          install -m644 tests/dirty-slot.py work/dirty-slot-fixture/dirty-slot.py
+          (cd work/dirty-slot-fixture && sha256sum --strict -c SHA256SUMS)
+          mksquashfs work/dirty-slot-fixture work/dirty-slot-test.raw -noappend -no-progress -noD -noI -processors 2
+          mv work/dirty-slot-test.raw work/test-update.raw
+          rm -rf work/dirty-slot-fixture
+          TUXOS_DIRTY_SLOT_NATIVE=1 TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/dirty-slot-native python3 tests/boot.py
       - name: Save KCM review screenshots
         if: always() && matrix.case == 'secure-installed' && hashFiles('evidence/secure-installed/users-kcm*.ppm') != ''
         run: |
