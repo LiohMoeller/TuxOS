@@ -15,6 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("printer_driverctl", ROOT / "printer-drivers/driverctl.py")
 driverctl = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(driverctl)
+UI_SPEC=importlib.util.spec_from_file_location("printer_ui",ROOT/"printer-drivers/ui.py")
+printer_ui=importlib.util.module_from_spec(UI_SPEC)
+UI_SPEC.loader.exec_module(printer_ui)
 
 PAYLOAD = b"#!/bin/sh\nexit 0\n"
 FILE = "usr/lib/cups/filter/cmdtocanonij2"
@@ -27,7 +30,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 def fixture():
-    return {"id":"canon-ij", "status":"qualified", "qualification_evidence":"fixture only", "cups_model_tokens":["TuxOS fixture"],
+    return {"id":"canon-ij", "status":"qualified", "qualification_evidence":"fixture only", "cups_model_tokens":["canon-fixture.ppd"],
             "host_files_sha256": {ABI: digest(DATA)},
             "artifacts":[{"sha256":digest(DATA), "package":"cnijfilter2", "version":"6.90-1",
                           "architecture":"amd64", "files": {FILE:{"to":FILE, "mode":0o755, "sha256":digest(PAYLOAD)}}}]}
@@ -144,42 +147,128 @@ class Drivers(unittest.TestCase):
         with self.assertRaises(driverctl.DriverError):
             driverctl.verify_abi(fixture(),self.host)
 
-    def test_generator_scopes_to_cups_and_current_version(self):
-        work = Path(self.work.name)
-        state = work/"state"
-        version = "20261229142107"
-        directory = state/version/"canon-ij"
-        directory.mkdir(parents=True)
-        image = directory/"tuxos-canon-ij.raw"
-        image.write_bytes(b"fixture squashfs")
-        (directory/"manifest.json").write_text(json.dumps({
-            "schema":1,"driver":"canon-ij","host":version,"artifacts":[digest(DATA)],"image_sha256":digest(image.read_bytes())
-        }))
-        catalog = work/"catalog.json"
-        catalog.write_text(json.dumps({"schema":1,"drivers":[fixture()]}))
-        osrelease = work/"os-release"
+    def installed(self):
+        work=Path(self.work.name)
+        state=work/"state"; runtime=work/"runtime"
+        version="20261229142107"
+        directory=state/version/"canon-ij"
+        directory.mkdir(parents=True); runtime.mkdir()
+        driver=fixture()
+        (directory/"manifest.json").write_text(json.dumps(driverctl.manifest_for(driver,version)))
+        (directory/driverctl.artifact_name(0)).write_bytes(DATA)
+        catalog=work/"catalog.json"
+        catalog.write_text(json.dumps({"schema":1,"drivers":[driver]}))
+        osrelease=work/"os-release"
         osrelease.write_text("ID=tuxos\nVERSION_ID="+version+"\n")
-        # Unit tests run as non-root; separately exercise actual root ownership in native QA.
-        with patch.object(driverctl,"safe_state_directory",lambda *a,**k: None), patch.object(driverctl,"secure_file",lambda p: p.is_file() and not p.is_symlink()):
-            dest = work/"generator"
-            driverctl.generate(dest,catalog,state,self.host,osrelease)
-            result = dest/"cups.service.d/60-tuxos-printer-drivers.conf"
-            self.assertEqual(result.read_text(),"[Service]\nExtensionImages=-"+str(image)+":ro,nosuid,nodev\n")
+        return work,state,runtime,directory,catalog,osrelease,version,driver
+
+    def test_generator_scopes_to_cups_and_current_version(self):
+        work,state,runtime,directory,catalog,osrelease,version,driver=self.installed()
+        (directory/"tuxos-canon-ij.raw").write_bytes(b"untrusted persisted raw")
+        # Non-root unit fixtures mock only ownership checks. Native VM tests
+        # must exercise the real root-owned preparation service and helper.
+        with patch.object(driverctl,"safe_state_directory",lambda *a,**k:None), patch.object(driverctl,"secure_file",lambda p:p.is_file() and not p.is_symlink()):
+            dest=work/"generator"
+            driverctl.generate(dest,catalog,state,self.host,osrelease,runtime)
+            result=dest/"cups.service.d/60-tuxos-printer-drivers.conf"
+            self.assertEqual(result.read_text(),
+                "[Unit]\nWants=tuxos-printer-drivers-prepare.service\nAfter=tuxos-printer-drivers-prepare.service\n[Service]\nExtensionImages=-"+str(runtime/"tuxos-canon-ij.raw")+":ro,nosuid,nodev\n")
+            self.assertNotIn(str(state),result.read_text())
             osrelease.write_text("ID=tuxos\nVERSION_ID=20261230142107\n")
-            driverctl.generate(work/"next",catalog,state,self.host,osrelease)
+            driverctl.generate(work/"next",catalog,state,self.host,osrelease,runtime)
             self.assertFalse((work/"next").exists())
             osrelease.write_text("ID=tuxos\nVERSION_ID="+version+"\n")
-            image.write_bytes(b"tampered")
-            driverctl.generate(work/"forged",catalog,state,self.host,osrelease)
+            (directory/"manifest.json").write_text(json.dumps({"schema":2,"driver":"canon-ij","host":version,"artifacts":[digest(b"forged")]}))
+            driverctl.generate(work/"forged",catalog,state,self.host,osrelease,runtime)
             self.assertFalse((work/"forged").exists())
 
-    def test_ui_no_unattended_vendor_network(self):
+    def test_prepare_ignores_mutable_image_and_rechecks_exact_archive_every_time(self):
+        work,state,runtime,directory,catalog,osrelease,version,driver=self.installed()
+        (directory/"tuxos-canon-ij.raw").write_bytes(b"malicious persisted image")
+        image=runtime/"tuxos-canon-ij.raw"; image.write_bytes(b"stale runtime image")
+        calls=[]
+        def build(d,v,artifacts,destination,temporary):
+            self.assertEqual(list(artifacts)[0][1],DATA)
+            self.assertEqual(v,version)
+            destination.write_bytes(b"fresh catalog-bound image")
+            calls.append(d["id"])
+        with patch.object(driverctl,"safe_state_directory",lambda *a,**k:None), patch.object(driverctl,"secure_file",lambda p:p.is_file() and not p.is_symlink()), patch.object(driverctl,"build_extension",build):
+            driverctl.prepare(catalog,state,self.host,osrelease,runtime)
+            self.assertEqual(image.read_bytes(),b"fresh catalog-bound image")
+            self.assertEqual(calls,["canon-ij"])
+            self.assertEqual(json.loads((runtime/"status.json").read_text())["prepared"],["canon-ij"])
+            # Tamper cached bytes while retaining the exact signed marker.
+            (directory/driverctl.artifact_name(0)).write_bytes(b"forged")
+            driverctl.prepare(catalog,state,self.host,osrelease,runtime)
+            self.assertFalse(image.exists())
+            self.assertEqual(calls,["canon-ij"])
+            self.assertEqual(json.loads((runtime/"status.json").read_text())["prepared"],[])
+            # Restoring the pinned bytes allows a new image, then withdrawal
+            # and version mismatch independently force stale output removal.
+            (directory/driverctl.artifact_name(0)).write_bytes(DATA)
+            driverctl.prepare(catalog,state,self.host,osrelease,runtime)
+            driver["status"]="withdrawn"
+            catalog.write_text(json.dumps({"schema":1,"drivers":[driver]}))
+            driverctl.prepare(catalog,state,self.host,osrelease,runtime)
+            self.assertFalse(image.exists())
+            driver["status"]="qualified"
+            catalog.write_text(json.dumps({"schema":1,"drivers":[driver]}))
+            driverctl.prepare(catalog,state,self.host,osrelease,runtime)
+            osrelease.write_text("ID=tuxos\nVERSION_ID=20261230142107\n")
+            driverctl.prepare(catalog,state,self.host,osrelease,runtime)
+            self.assertFalse(image.exists())
+
+    def test_publish_restores_prior_opt_in_on_invalid_model_or_restart(self):
+        work=Path(self.work.name)
+        state=work/"state"; state.mkdir()
+        target=state/"driver"; target.mkdir(); (target/"old").write_bytes(DATA)
+        staging=work/"staging"; staging.mkdir(); (staging/"new").write_bytes(PAYLOAD)
+        with patch.object(driverctl,"STATE",state), patch.object(driverctl,"cups_idle"), patch.object(driverctl,"safe_state_directory"), patch.object(driverctl,"reconfigure") as restart, patch.object(driverctl,"verify_visible",side_effect=driverctl.DriverError("model absent")):
+            with self.assertRaisesRegex(driverctl.DriverError,"model absent"):
+                driverctl.publish(staging,target,fixture())
+            self.assertEqual((target/"old").read_bytes(),DATA)
+            self.assertFalse((target/"new").exists())
+            self.assertEqual(restart.call_count,2)
+
+    def test_remove_unknown_but_strict_local_id_not_installable(self):
+        work=Path(self.work.name)
+        with patch.object(driverctl,"STATE",work),patch.object(driverctl.os,"geteuid",return_value=0),patch.object(driverctl,"safe_state_directory"),patch.object(driverctl,"remove") as remove:
+            driverctl.main(["remove","old-driver"])
+            remove.assert_called_once_with({"id":"old-driver"})
+            for argv in (["install","old-driver"],["remove","../etc"],["prepare","extra"]):
+                with self.assertRaises(driverctl.DriverError):
+                    driverctl.main(argv)
+
+    def test_ui_native_guidance_status_and_withdrawn_removal(self):
+        catalog=list(driverctl.load_catalog().values())
+        by_id={d["id"]:d for d in catalog}
+        with patch.object(printer_ui,"language",return_value="en"):
+            self.assertIn("Epson ET-2710 Series",printer_ui.driver_guidance(by_id["epson-escpr"]))
+            self.assertIn("AirPrint",printer_ui.driver_guidance(by_id["brother-dcpj4120dw"]))
+            self.assertNotIn("install",printer_ui.menu_actions(by_id["canon-ij"],set(),False))
+            # Old and withdrawn IDs are never allowed to install, but are
+            # removable through the fixed helper when available.
+            unknown=printer_ui.entries(catalog,{"retired-driver"})[-1]
+            self.assertEqual(unknown["status"],"withdrawn")
+            self.assertEqual(printer_ui.status_label(unknown,{"retired-driver"},set(),set()),"Disabled / inactive")
+            self.assertIn("remove",printer_ui.menu_actions(unknown,{"retired-driver"},True))
+            self.assertNotIn("install",printer_ui.menu_actions(unknown,{"retired-driver"},True))
+            qualified=fixture()
+            self.assertEqual(printer_ui.status_label(qualified,{"canon-ij"},{"canon-ij"},{"canon-fixture.ppd"}),"Active")
+            self.assertEqual(printer_ui.status_label(qualified,{"canon-ij"},{"canon-ij"},{"canon-fixture.ppd-extra"}),"Disabled / inactive")
+            self.assertIn("remove",printer_ui.menu_actions(by_id["canon-ij"],{"canon-ij"},True))
+
+    def test_ui_no_unattended_vendor_network_and_production_gate(self):
         code=(ROOT/"printer-drivers/ui.py").read_text()
-        self.assertIn("driver[\"status\"] != \"qualified\"", code)
-        self.assertIn('dialog("--yesno", t[8] + "\\n" + t[7]',code)
+        self.assertIn('driver["status"]!="qualified"',code)
+        self.assertIn(r'dialog("--yesno", t[8] + "\n" + t[7]',code)
         self.assertNotIn("curl",code)
         self.assertNotIn("dpkg -i",code)
         self.assertIn("--disable-internal-agent",code)
+        config=(ROOT/"scripts/configure").read_text()
+        self.assertIn('d["status"] in ("qualified","withdrawn")',config)
+        self.assertIn('d["status"] == "qualified"',config)
+        self.assertFalse(any(d["status"] in ("qualified","withdrawn") for d in driverctl.load_catalog().values()))
 
 class IppEvidence(unittest.TestCase):
     def setUp(self):

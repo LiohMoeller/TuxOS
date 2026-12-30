@@ -1,0 +1,19 @@
+[Unit]
+Description=Prepare locally approved printer driver extensions
+After=local-fs.target
+Before=cups.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/lib/tuxos/printer-drivers/driverctl.py prepare
+TimeoutStartSec=90s
+RuntimeDirectory=tuxos-printer-drivers
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/run/tuxos-printer-drivers
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

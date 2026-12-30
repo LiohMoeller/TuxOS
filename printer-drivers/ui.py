@@ -4,11 +4,16 @@ import hashlib
 import json
 import locale
 import os
+import re
 from pathlib import Path
 import struct
 import subprocess
 
 CATALOG = Path(__file__).resolve().parent / "catalog.json"
+MANAGE = Path("/usr/lib/tuxos/printer-drivers/manage")
+STATE = Path("/var/lib/tuxos/printer-drivers")
+RUNTIME = Path("/run/tuxos-printer-drivers")
+OS_RELEASE = Path("/usr/lib/os-release")
 MAX = 32 * 1024 * 1024
 # title, instruction, settings, native, discovery, qualified, browse, consent,
 # choose, digest failure, install success, error, remove, remove confirmation.
@@ -63,9 +68,130 @@ WORDS = {
            "追加ドライバーを削除", "このドライバーを削除しますか？既存の印刷キューは保持されます。"),
 }
 
-def words():
+# active, disabled, install, explicit no proprietary support, exact free model,
+# Brother guidance, discovery support. Keep model names unchanged.
+EXTRA = {
+    "en": ("Active","Disabled / inactive","Install optional driver","Manufacturer driver not available in TuxOS.",
+           "For Epson ET-2715 select Epson ET-2710 Series from the built-in ESC/P-R driver if IPP is unavailable.",
+           "For Brother DCP-J4120DW try network IPP/AirPrint first. The older manufacturer packages are not yet supported.",
+           "Manufacturer support"),
+    "de": ("Aktiv","Deaktiviert / inaktiv","Optionalen Treiber installieren","Herstellertreiber in TuxOS noch nicht verfügbar.",
+           "Wähle für den Epson ET-2715 den integrierten ESC/P-R-Treiber Epson ET-2710 Series, falls IPP nicht verfügbar ist.",
+           "Versuche beim Brother DCP-J4120DW zuerst Netzwerk-IPP/AirPrint. Die älteren Herstellerpakete werden noch nicht unterstützt.",
+           "Hersteller-Support"),
+    "fr": ("Actif","Désactivé / inactif","Installer le pilote facultatif","Pilote du fabricant indisponible dans TuxOS.",
+           "Pour Epson ET-2715, choisissez Epson ET-2710 Series du pilote intégré ESC/P-R si IPP est indisponible.",
+           "Pour Brother DCP-J4120DW, essayez d’abord IPP/AirPrint en réseau. Les anciens paquets ne sont pas encore pris en charge.",
+           "Assistance du fabricant"),
+    "it": ("Attivo","Disattivato / inattivo","Installa driver opzionale","Driver del produttore non disponibile in TuxOS.",
+           "Per Epson ET-2715 scegli Epson ET-2710 Series dal driver ESC/P-R integrato se IPP non è disponibile.",
+           "Per Brother DCP-J4120DW prova prima IPP/AirPrint in rete. I vecchi pacchetti del produttore non sono ancora supportati.",
+           "Supporto del produttore"),
+    "es": ("Activo","Desactivado / inactivo","Instalar controlador opcional","Controlador del fabricante no disponible en TuxOS.",
+           "Para Epson ET-2715, selecciona Epson ET-2710 Series del controlador ESC/P-R integrado si IPP no está disponible.",
+           "Para Brother DCP-J4120DW, prueba primero IPP/AirPrint en red. Los paquetes antiguos aún no son compatibles.",
+           "Soporte del fabricante"),
+    "nl": ("Actief","Uitgeschakeld / inactief","Optioneel stuurprogramma installeren","Stuurprogramma van fabrikant niet beschikbaar in TuxOS.",
+           "Kies voor Epson ET-2715 het ingebouwde ESC/P-R-stuurprogramma Epson ET-2710 Series als IPP niet beschikbaar is.",
+           "Probeer voor Brother DCP-J4120DW eerst IPP/AirPrint via het netwerk. De oude pakketten worden nog niet ondersteund.",
+           "Ondersteuning fabrikant"),
+    "pt": ("Ativo","Desativado / inativo","Instalar driver opcional","Driver do fabricante indisponível no TuxOS.",
+           "Para Epson ET-2715, selecione Epson ET-2710 Series no driver ESC/P-R integrado se IPP não estiver disponível.",
+           "Para Brother DCP-J4120DW, tente primeiro IPP/AirPrint pela rede. Os pacotes antigos ainda não são compatíveis.",
+           "Suporte do fabricante"),
+    "ja": ("有効","無効 / 非アクティブ","追加ドライバーをインストール","メーカーのドライバーは TuxOS で未対応です。",
+           "Epson ET-2715 で IPP が利用できない場合は内蔵 ESC/P-R の Epson ET-2710 Series を選択してください。",
+           "Brother DCP-J4120DW はまずネットワーク IPP/AirPrint をお試しください。古いメーカー製パッケージは未対応です。",
+           "メーカーサポート"),
+}
+
+def language():
     lang = (locale.getlocale()[0] or os.environ.get("LANG", "en")).split("_")[0]
-    return WORDS.get(lang, WORDS["en"])
+    return lang if lang in WORDS else "en"
+
+def current_version(osrelease=OS_RELEASE):
+    try:
+        lines=osrelease.read_text().splitlines()
+        version=[line.split("=",1)[1] for line in lines if line.startswith("VERSION_ID=")]
+        if "ID=tuxos" in lines and len(version)==1 and re.fullmatch(r"[0-9]{14}",version[0]):
+            return version[0]
+    except OSError:
+        pass
+    return None
+
+def stored_ids(state=STATE):
+    result=set()
+    try:
+        for version in state.iterdir():
+            if version.is_symlink() or not version.is_dir() or not re.fullmatch(r"[0-9]{14}",version.name):
+                continue
+            for item in version.iterdir():
+                if not item.is_symlink() and item.is_dir() and re.fullmatch(r"[a-z][a-z0-9-]{0,47}",item.name):
+                    result.add(item.name)
+    except OSError:
+        pass
+    return result
+
+def prepared_ids(version, runtime=RUNTIME):
+    try:
+        metadata=json.loads((runtime/"status.json").read_text())
+        if metadata.get("schema")==1 and metadata.get("host")==version:
+            return set(metadata["prepared"])
+    except (OSError,ValueError,KeyError,TypeError):
+        pass
+    return set()
+
+def model_ids():
+    try:
+        result=subprocess.run(["/usr/sbin/lpinfo","-m"],capture_output=True,text=True,timeout=12,check=True)
+        return {line.split()[0] for line in result.stdout.splitlines() if line.strip()}
+    except (OSError,subprocess.SubprocessError):
+        return set()
+
+def entries(catalog, installed):
+    result=list(catalog)
+    known={d["id"] for d in result}
+    # Safe recovery/removal even when a formerly supported ID is no longer
+    # enumerated in the catalog. Never enable installation from local state.
+    for key in sorted(installed-known):
+        result.append({"id":key,"title":key,"status":"withdrawn","models":[]})
+    return result
+
+def status_label(driver, installed, prepared, models):
+    t=words(); x=EXTRA[language()]
+    if driver["status"]=="native":
+        return t[3]
+    if driver["id"] in installed:
+        if (driver["status"]=="qualified" and driver["id"] in prepared and
+                bool(driver.get("cups_model_tokens")) and set(driver["cups_model_tokens"])<=models):
+            return x[0]
+        return x[1]
+    return t[5] if driver["status"]=="qualified" else t[4]
+
+def driver_guidance(driver):
+    t=words(); x=EXTRA[language()]
+    if driver["id"]=="epson-escpr" and driver["status"]=="native":
+        return x[4]
+    if driver["id"]=="brother-dcpj4120dw" and driver["status"]!="qualified":
+        return x[5]
+    if driver["status"]!="qualified":
+        return x[3]
+    return t[1]
+
+def menu_actions(driver, installed, management):
+    t=words(); x=EXTRA[language()]
+    items=["settings",t[2]]
+    if driver.get("source_page"):
+        items += ["support",x[6]]
+    if management and driver["status"]=="qualified":
+        items += ["install",x[2]]
+    if management and driver["id"] in installed:
+        items += ["remove",t[12]]
+    return items
+
+
+def words():
+    return WORDS[language()]
 
 def dialog(*args, capture=False):
     return subprocess.run(["/usr/bin/kdialog", "--title", words()[0], *args],
@@ -94,7 +220,7 @@ def selected_bytes(artifact):
 
 def manage(driver, operation, data=None):
     result = subprocess.run(["/usr/bin/pkexec", "--disable-internal-agent",
-                             "/usr/lib/tuxos/printer-drivers/manage", operation, driver["id"]],
+                             str(MANAGE), operation, driver["id"]],
                             input=data, capture_output=True)
     if result.returncode:
         # Polkit cancellation requires no error popup.
@@ -106,10 +232,15 @@ def manage(driver, operation, data=None):
 def main():
     t = words()
     catalog = json.loads(CATALOG.read_text())["drivers"]
+    installed=stored_ids()
+    catalog=entries(catalog,installed)
+    management=MANAGE.is_file() and os.access(MANAGE,os.X_OK)
+    prepared=prepared_ids(current_version()) if installed else set()
+    models=model_ids() if prepared else set()
     items = ["settings", t[2]]
     for driver in catalog:
-        status = {"native": t[3], "discovery": t[4], "qualified": t[5]}[driver["status"]]
-        items += [driver["id"], f'{driver["title"]} — {status}']
+        label=status_label(driver,installed,prepared,models)
+        items += [driver["id"], f'{driver["title"]} — {label}']
     selected = dialog("--menu", t[1], *items, capture=True)
     if selected.returncode:
         return
@@ -120,22 +251,24 @@ def main():
     driver = next((d for d in catalog if d["id"] == key), None)
     if driver is None:
         return
-    if driver["status"] == "native":
-        dialog("--msgbox", t[1] + "\n" + ", ".join(driver["models"]))
-        settings()
-        return
-    if driver["status"] != "qualified":
-        if dialog("--yesno", t[4] + "\n" + t[6]).returncode == 0:
-            open_page(driver["source_page"])
-        return
-    choice = dialog("--menu", driver["title"], "install", t[5], "remove", t[12], capture=True)
+    choice = dialog("--menu", driver_guidance(driver), *menu_actions(driver,installed,management), capture=True)
     if choice.returncode:
         return
-    if choice.stdout.strip() == "remove":
-        if dialog("--yesno", t[13]).returncode == 0:
-            manage(driver, "remove")
+    action=choice.stdout.strip()
+    if action=="settings":
+        settings()
         return
-    if dialog("--yesno", t[6]).returncode == 0:
+    if action=="support":
+        if driver.get("source_page") and dialog("--yesno", t[6]).returncode == 0:
+            open_page(driver["source_page"])
+        return
+    if action=="remove":
+        if management and driver["id"] in installed and dialog("--yesno",t[13]).returncode==0:
+            manage(driver,"remove")
+        return
+    if action!="install" or not management or driver["status"]!="qualified":
+        return
+    if driver.get("source_page") and dialog("--yesno", t[6]).returncode == 0:
         open_page(driver["source_page"])
     if dialog("--yesno", t[8] + "\n" + t[7] + "\n" + driver["license_reference"]).returncode:
         return

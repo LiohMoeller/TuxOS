@@ -718,13 +718,29 @@ with tempfile.TemporaryDirectory() as tmp:
                     print("QA_PERIPHERAL_REAL_TEST_PRINT",candidates,flush=True)
                     close_native()
                     wait_for("PERIPHERAL_DRIVER_CATALOG",150)
+                    wait_for("PERIPHERAL_DRIVER_AUTH",90)
+                    frame=out/"printer-driver-polkit.ppm"
+                    deadline=time.monotonic()+70
+                    while time.monotonic()<deadline:
+                        qmp("screendump",filename=str(frame.absolute()))
+                        rendered=subprocess.check_output(["tesseract",str(frame),"stdout","--psm","12"],text=True,stderr=subprocess.DEVNULL).lower()
+                        if "authenticating as root" in rendered:
+                            raise RuntimeError("Printer authorization selected root")
+                        if "password" in rendered and re.search(r"authenticating as[^\n]*\bastronaut\b", rendered):
+                            for key in password: press(key)
+                            press("ret")
+                            break
+                        time.sleep(2)
+                    else:
+                        raise RuntimeError("No native installed-administrator printer authorization prompt")
+                    wait_for("PERIPHERAL_DRIVER_REAL_INSTALL",180)
                     wait_for("PERIPHERAL_SCOPED_PRINT",300)
                     # This separate spool started empty, so an old first
                     # test page (even with the same file name) cannot satisfy
                     # the actual scoped-print assertion.
                     current=wait_for_print_document(scoped_printer_spool,30)
                     print("QA_PERIPHERAL_REAL_PRINT_WITH_EXTENSION",current,flush=True)
-                    wait_for("PERIPHERAL_SCOPED_PRINTER_EXTENSION",180)
+                    wait_for("PERIPHERAL_SCOPED_PRINTER_EXTENSION",300)
                     wait_for("PERIPHERAL_NATIVE_DONE",60)
                 if kcm_runtime:
                     wait_for("APP_BACKUP_KCM",120)
@@ -1018,7 +1034,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 verify_update_state("ACQUIRED")
                 verify_update_state("INSTALLED")
             if peripheral_native and attempt==2:
-                wait_for("PERIPHERAL_CUPS_OTA_MIGRATION",60)
+                wait_for("PERIPHERAL_CUPS_OTA_MIGRATION",240)
                 verify_update_state("CURRENT")
             wait_for(result,600)
             if kcm_runtime and attempt > 1:
@@ -1032,6 +1048,11 @@ with tempfile.TemporaryDirectory() as tmp:
         for marker in ("REJECTED","TUXUPDATE_NAVIGATION","USER_UPDATE_PERMISSIONS","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","EFI_MIGRATED","UPDATED","ROLLED_BACK"):
             if "QA_"+marker not in serial.read_text(errors="replace"):
                 raise RuntimeError("Missing evidence for "+marker)
+        if peripheral_native:
+            for marker in ("PERIPHERAL_DRIVER_REAL_INSTALL","PERIPHERAL_DRIVER_TAMPER_REJECTED",
+                           "PERIPHERAL_DRIVER_OTA_DISABLED","PERIPHERAL_DRIVER_ROLLBACK_REMOVAL"):
+                if "QA_"+marker not in serial.read_text(errors="replace"):
+                    raise RuntimeError("Missing printer transaction evidence for "+marker)
         if dirty_slot_native:
             for marker in ("DIRTY_NATIVE_PARTIAL","DIRTY_CLI_REJECTED","DIRTY_BUS_GUARDS","DIRTY_GUI_RECOVERED"):
                 if "QA_"+marker not in serial.read_text(errors="replace"):

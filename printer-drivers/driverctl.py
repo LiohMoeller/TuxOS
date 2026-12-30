@@ -5,12 +5,11 @@ No vendor archive is downloaded or distributed by TuxOS. No package maintainer
 script, driver, installer, or archive path from a user is executed as root.
 Only exact qualified catalog artifacts can reach the staging and activation path.
 """
-import contextlib
 import fcntl
 import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import posixpath
 import re
 import resource
@@ -25,9 +24,12 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 CATALOG = HERE / "catalog.json"
 STATE = Path("/var/lib/tuxos/printer-drivers")
+RUNTIME = Path("/run/tuxos-printer-drivers")
 HOST = Path("/")
 OS_RELEASE = Path("/usr/lib/os-release")
 MAX_ARCHIVE = 32 * 1024 * 1024
+MAX_ARTIFACTS = 4
+MAX_TOTAL_ARCHIVES = 64 * 1024 * 1024
 MAX_PAYLOAD = 128 * 1024 * 1024
 MAX_FILES = 10000
 ID = re.compile(r"[a-z][a-z0-9-]{0,47}\Z")
@@ -93,7 +95,7 @@ def load_catalog(path=CATALOG):
         key = driver["id"]
         if not ID.fullmatch(key) or key in result:
             raise DriverError("Invalid or duplicate catalog id")
-        if driver["status"] not in ("discovery", "native", "qualified"):
+        if driver["status"] not in ("discovery", "native", "qualified", "withdrawn"):
             raise DriverError("Unknown catalog status")
         result[key] = driver
     return result
@@ -103,11 +105,15 @@ def qualified(driver):
         raise DriverError("This driver is not yet qualified for installation")
     if not driver.get("qualification_evidence") or not driver.get("cups_model_tokens"):
         raise DriverError("Missing native qualification evidence")
-    if not all(isinstance(token, str) and token and not any(ord(c)<32 for c in token)
+    if not all(isinstance(token, str) and token and not any(c.isspace() or ord(c)<32 for c in token)
                for token in driver["cups_model_tokens"]):
-        raise DriverError("Invalid qualified CUPS model token")
+        raise DriverError("Invalid qualified CUPS model identifier")
+    if len(driver["artifacts"]) > MAX_ARTIFACTS:
+        raise DriverError("Too many qualified artifacts")
     seen = {}
     for item in driver["artifacts"]:
+        if item.get("architecture") != "amd64":
+            raise DriverError("Only independently qualified amd64 packages are supported")
         if not SHA.fullmatch(item["sha256"]) or not item["files"]:
             raise DriverError("Missing qualified package digest or file manifest")
         if item.get("archive_member") and canonical(item["archive_member"]) != item["archive_member"]:
@@ -146,6 +152,8 @@ def qualified(driver):
 
 def verify_abi(driver, host=HOST):
     qualified(driver)
+    if os.uname().machine != "x86_64":
+        raise DriverError("Unsupported host architecture")
     for path, sha in driver["host_files_sha256"].items():
         file = host / path
         if not file.is_file() or hash_file(file) != sha:
@@ -171,9 +179,11 @@ def read_exact(stream, count):
 
 def read_artifacts(stream, driver):
     qualified(driver)
+    total = 0
     for item in driver["artifacts"]:
         length = struct.unpack(">I", read_exact(stream, 4))[0]
-        if not 0 < length <= MAX_ARCHIVE:
+        total += length
+        if not 0 < length <= MAX_ARCHIVE or total > MAX_TOTAL_ARCHIVES:
             raise DriverError("Driver archive exceeds the size limit")
         data = read_exact(stream, length)
         if digest(data) != item["sha256"]:
@@ -316,44 +326,73 @@ def secure_file(path):
 def extension_name(driver):
     return "tuxos-" + driver["id"]
 
-def compatible_images(catalog, version, state=STATE, host=HOST):
-    paths = []
+def artifact_name(index):
+    return f"artifact-{index:03d}.bin"
+
+def manifest_for(driver, version):
+    return {"schema": 2, "driver": driver["id"], "host": version,
+            "artifacts": [a["sha256"] for a in driver["artifacts"]]}
+
+def installed_record(driver, version, state=STATE):
+    directory = state / version / driver["id"]
+    safe_state_directory(directory)
+    marker = directory / "manifest.json"
+    if not secure_file(marker) or marker.stat().st_size > 4096:
+        raise DriverError("Unsafe printer extension manifest")
+    if json.loads(marker.read_text()) != manifest_for(driver, version):
+        raise DriverError("Printer extension manifest does not match signed catalog")
+    return directory
+
+def installed_artifacts(driver, version, state=STATE):
+    """The mutable state is only a cache; recheck every original byte."""
+    directory = installed_record(driver, version, state)
+    total = 0
+    for index, item in enumerate(driver["artifacts"]):
+        artifact = directory / artifact_name(index)
+        if not secure_file(artifact):
+            raise DriverError("Unsafe printer extension artifact")
+        with artifact.open("rb") as stream:
+            data = stream.read(MAX_ARCHIVE+1)
+        total += len(data)
+        if not 0 < len(data) <= MAX_ARCHIVE or total > MAX_TOTAL_ARCHIVES:
+            raise DriverError("Stored driver archive exceeds the size limit")
+        if digest(data) != item["sha256"]:
+            raise DriverError("Stored driver archive checksum does not match the signed catalog")
+        yield item, data
+
+def compatible_drivers(catalog, version, state=STATE, host=HOST):
+    """Find local opt-ins without trusting/processing mutable disk images."""
+    result = []
     try:
         safe_state_directory(state)
         safe_state_directory(state / version)
     except (OSError, DriverError):
-        return paths
-    for key, driver in catalog.items():
+        return result
+    for driver in catalog.values():
         try:
             verify_abi(driver, host)
-            directory = state / version / key
-            safe_state_directory(directory)
-            marker = directory / "manifest.json"
-            image = directory / (extension_name(driver) + ".raw")
-            if not secure_file(marker) or not secure_file(image):
-                continue
-            if marker.stat().st_size > 4096 or not 0 < image.stat().st_size <= MAX_PAYLOAD:
-                continue
-            meta = json.loads(marker.read_text())
-            if (meta["schema"] != 1 or meta["driver"] != key or meta["host"] != version
-                    or meta["artifacts"] != [a["sha256"] for a in driver["artifacts"]]
-                    or meta["image_sha256"] != hash_file(image)):
-                continue
-            paths.append(image)
+            installed_record(driver, version, state)
+            result.append(driver)
         except (OSError, ValueError, KeyError, TypeError, DriverError):
             continue
-    return paths
+    return result
 
-def generate(directory, catalog=CATALOG, state=STATE, host=HOST, osrelease=OS_RELEASE):
+def runtime_image(driver, runtime=RUNTIME):
+    return runtime / (extension_name(driver) + ".raw")
+
+def generate(directory, catalog=CATALOG, state=STATE, host=HOST, osrelease=OS_RELEASE, runtime=RUNTIME):
     version = host_version(osrelease)
-    paths = compatible_images(load_catalog(catalog), version, state, host)
-    if not paths:
+    drivers = compatible_drivers(load_catalog(catalog), version, state, host)
+    if not drivers:
         return
     target = directory / "cups.service.d" / "60-tuxos-printer-drivers.conf"
     target.parent.mkdir(parents=True, exist_ok=True)
-    # The path is constructed exclusively from the root-owned state directory,
-    # signed catalog IDs and numeric host version; no user text reaches unit syntax.
-    target.write_text("[Service]\n" + "".join(f"ExtensionImages=-{p}:ro,nosuid,nodev\n" for p in paths))
+    # Never pass a raw image from mutable root to systemd. Only fresh images
+    # constructed from the signed catalog's pinned bytes in /run are eligible.
+    target.write_text(
+        "[Unit]\nWants=tuxos-printer-drivers-prepare.service\nAfter=tuxos-printer-drivers-prepare.service\n"
+        "[Service]\n" + "".join(f"ExtensionImages=-{runtime_image(d,runtime)}:ro,nosuid,nodev\n" for d in drivers)
+    )
 
 def extension_metadata(root, driver, version):
     release = root / "usr/lib/extension-release.d" / ("extension-release." + extension_name(driver))
@@ -361,8 +400,52 @@ def extension_metadata(root, driver, version):
     release.write_text(f"ID=tuxos\nVERSION_ID={version}\nARCHITECTURE=x86-64\n")
     release.chmod(0o644)
 
-def run(cmd, **kwargs):
-    return subprocess.run(cmd, check=True, timeout=90, env={"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C"}, **kwargs)
+def run(cmd, *, timeout=90, **kwargs):
+    return subprocess.run(cmd, check=True, timeout=timeout, env={"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C"}, **kwargs)
+
+def build_extension(driver, version, artifacts, destination, work):
+    tree = work / "tree"
+    tree.mkdir()
+    staged = 0
+    for artifact, data in artifacts:
+        for payload in deb_payload(archive_member(data, artifact.get("archive_member")), artifact):
+            staged += stage_payload(payload, artifact, driver, tree)
+    if not staged:
+        raise DriverError("No vendor payload")
+    extension_metadata(tree, driver, version)
+    run([SQUASH, str(tree), str(destination), "-noappend", "-no-progress", "-all-root", "-no-xattrs", "-processors", "2"])
+    destination.chmod(0o600)
+    if not 0 < destination.stat().st_size <= MAX_PAYLOAD:
+        raise DriverError("Built extension exceeds the size limit")
+
+def prepare(catalog=CATALOG, state=STATE, host=HOST, osrelease=OS_RELEASE, runtime=RUNTIME):
+    """Fresh, bounded, catalog-bound image reconstruction before CUPS starts."""
+    safe_state_directory(runtime, create=True)
+    # /run is volatile and root-owned. Remove previous output first, even
+    # when a stored archive has been withdrawn, corrupted or is incompatible.
+    for path in runtime.iterdir():
+        if path.name == "status.json" or re.fullmatch(r"tuxos-[a-z][a-z0-9-]{0,47}\.raw", path.name):
+            path.unlink()
+    version = host_version(osrelease)
+    active = []
+    for driver in compatible_drivers(load_catalog(catalog), version, state, host):
+        try:
+            with tempfile.TemporaryDirectory(prefix=".build-", dir=runtime) as temporary:
+                work = Path(temporary)
+                image = work / (extension_name(driver) + ".raw")
+                # The installed cache's mutable marker cannot authorize bytes:
+                # each archive and each extracted file is checked against the
+                # signed immutable catalog, and the raw image is new every time.
+                build_extension(driver, version, installed_artifacts(driver, version, state), image, work)
+                image.rename(runtime_image(driver,runtime))
+                active.append(driver["id"])
+        except (OSError, ValueError, KeyError, TypeError, tarfile.TarError, subprocess.SubprocessError, DriverError) as error:
+            print(f"Skipping printer extension {driver['id']}: {error}", file=sys.stderr)
+    with tempfile.NamedTemporaryFile(mode="w", dir=runtime, prefix=".status-", delete=False) as out:
+        json.dump({"schema":1,"host":version,"prepared":active},out)
+        status = Path(out.name)
+    status.chmod(0o644)
+    status.rename(runtime / "status.json")
 
 def cups_idle():
     result = run(["/usr/bin/lpstat", "-o"], capture_output=True, text=True)
@@ -371,15 +454,27 @@ def cups_idle():
 
 def reconfigure():
     run([CUPS, "daemon-reload"])
-    run([CUPS, "restart", "cups.service"])
+    run([CUPS, "restart", "cups.service"], timeout=180)
     run([CUPS, "is-active", "--quiet", "cups.service"])
 
 def verify_visible(driver):
     # CUPS queries the private extension's model list over the ordinary IPP
     # scheduler connection also used by KDE. Do not call an untrusted filter
     # outside that service or declare success merely because a file exists.
+    status = RUNTIME / "status.json"
+    if not secure_file(status):
+        raise DriverError("Printer extension preparation is unavailable")
+    metadata = json.loads(status.read_text())
+    if metadata.get("host") != host_version() or driver["id"] not in metadata.get("prepared",[]):
+        raise DriverError("Printer extension preparation did not complete")
+    pid = int(run([CUPS,"show","cups.service","-p","MainPID","--value"],capture_output=True,text=True).stdout)
+    if pid <= 0:
+        raise DriverError("CUPS is not running")
+    marker = "/usr/lib/extension-release.d/extension-release."+extension_name(driver)
+    run(["/usr/bin/nsenter","--target",str(pid),"--mount","--","/usr/bin/test","-f",marker])
     models = run(["/usr/sbin/lpinfo", "-m"], capture_output=True, text=True).stdout
-    if not all(token in models for token in driver["cups_model_tokens"]):
+    identifiers = {line.split()[0] for line in models.splitlines() if line.strip()}
+    if not set(driver["cups_model_tokens"]) <= identifiers:
         raise DriverError("Installed driver models are unavailable in CUPS")
 
 def publish(staging, target, driver):
@@ -395,7 +490,7 @@ def publish(staging, target, driver):
             reconfigure()
             if staging is not None:
                 verify_visible(driver)
-        except (OSError, subprocess.SubprocessError, DriverError):
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, DriverError):
             if target.exists():
                 shutil.rmtree(target)
             if previous.exists():
@@ -408,27 +503,20 @@ def install(driver, stream):
     verify_abi(driver)
     safe_state_directory(STATE, create=True)
     safe_state_directory(STATE / version, create=True)
-    with tempfile.TemporaryDirectory(prefix=".staging-", dir=STATE) as work:
-        work = Path(work)
-        tree = work / "tree"
-        tree.mkdir()
-        staged = 0
-        for artifact, data in read_artifacts(stream, driver):
-            for payload in deb_payload(archive_member(data, artifact.get("archive_member")), artifact):
-                staged += stage_payload(payload, artifact, driver, tree)
-        if not staged:
-            raise DriverError("No vendor payload")
-        extension_metadata(tree, driver, version)
+    with tempfile.TemporaryDirectory(prefix=".staging-", dir=STATE) as directory:
+        work = Path(directory)
         result = work / "driver"
         result.mkdir()
-        image = result / (extension_name(driver) + ".raw")
-        run([SQUASH, str(tree), str(image), "-noappend", "-no-progress", "-all-root", "-no-xattrs", "-processors", "2"])
-        image.chmod(0o600)
-        if not 0 < image.stat().st_size <= MAX_PAYLOAD:
-            raise DriverError("Built extension exceeds the size limit")
-        marker = {"schema": 1, "driver": driver["id"], "host": version,
-                  "artifacts": [a["sha256"] for a in driver["artifacts"]], "image_sha256": hash_file(image)}
-        (result / "manifest.json").write_text(json.dumps(marker) + "\n")
+        for index, (_, data) in enumerate(read_artifacts(stream, driver)):
+            artifact = result / artifact_name(index)
+            artifact.write_bytes(data)
+            artifact.chmod(0o600)
+        marker = result / "manifest.json"
+        marker.write_text(json.dumps(manifest_for(driver,version)) + "\n")
+        marker.chmod(0o644)
+        # The preparation service constructs the image from those exact
+        # authenticated bytes on restart. If it fails or CUPS cannot see the
+        # exact model identifiers, publish() restores the old opt-in.
         publish(result, STATE / version / driver["id"], driver)
 
 def remove(driver):
@@ -458,7 +546,10 @@ def remove(driver):
                 moved.append((target, saved))
             if active_target:
                 reconfigure()
-        except (OSError, subprocess.SubprocessError, DriverError):
+                # The generator no longer requests a prepare service when the
+                # final driver disappears. Remove its unused volatile image.
+                runtime_image(driver).unlink(missing_ok=True)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, DriverError):
             for target, saved in reversed(moved):
                 saved.rename(target)
             if active_target:
@@ -475,11 +566,20 @@ def main(args):
         except (OSError, ValueError, KeyError, TypeError, DriverError):
             pass
         return
+    if args == ["prepare"]:
+        # Called only by the installed fixed systemd service, never pkexec.
+        # A failure must leave ordinary CUPS available (Wants=, not Requires=).
+        prepare()
+        return
     if len(args) != 2 or args[0] not in ("install", "remove") or not ID.fullmatch(args[1]):
         raise DriverError("Unknown printer driver operation")
     driver = load_catalog().get(args[1])
     if driver is None:
-        raise DriverError("Unknown printer driver")
+        if args[0] != "remove":
+            raise DriverError("Unknown printer driver")
+        # Removal is limited to this strict local ID below STATE, even when
+        # a previously qualified catalog entry has since been withdrawn.
+        driver = {"id": args[1]}
     safe_state_directory(STATE, create=True)
     with (STATE / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
