@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Printer Drivers
+Name[de]=Druckertreiber
+Name[fr]=Pilotes d’impression
+Name[it]=Driver di stampa
+Name[es]=Controladores de impresión
+Name[nl]=Printerstuurprogramma’s
+Name[pt_BR]=Drivers de impressão
+Name[ja]=プリンタードライバー
+Comment=Optional manufacturer drivers for TuxOS
+Comment[de]=Optionale Druckertreiber für TuxOS
+Comment[fr]=Pilotes d’impression facultatifs pour TuxOS
+Comment[it]=Driver di stampa opzionali per TuxOS
+Comment[es]=Controladores de impresión opcionales para TuxOS
+Comment[nl]=Optionele printerstuurprogramma’s voor TuxOS
+Comment[pt_BR]=Drivers de impressão opcionais para TuxOS
+Comment[ja]=TuxOS の追加プリンタードライバー
+Exec=/usr/bin/python3 -I /usr/lib/tuxos/printer-drivers/ui.py
+Icon=printer
+Terminal=false
+Categories=Settings;HardwareSettings;

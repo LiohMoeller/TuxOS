@@ -1,0 +1,3 @@
+#!/bin/sh
+[ "$#" -eq 3 ] || exit 1
+exec /usr/bin/python3 -I /usr/lib/tuxos/printer-drivers/driverctl.py generate "$1"

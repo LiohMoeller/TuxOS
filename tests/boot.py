@@ -723,6 +723,24 @@ with tempfile.TemporaryDirectory() as tmp:
                         raise RuntimeError("Native CUPS test page never reached the actual IPP printer")
                     close_native()
                     wait_for("PERIPHERAL_DRIVER_CATALOG",150)
+                    wait_for("PERIPHERAL_SCOPED_PRINT",300)
+                    deadline=time.monotonic()+30
+                    while time.monotonic()<deadline:
+                        current=[]
+                        for path in printer_spool.iterdir():
+                            if not path.is_file() or path.stat().st_size<100:
+                                continue
+                            with path.open("rb") as spool_file:
+                                header=spool_file.read(8)
+                            if header.startswith((b"%PDF",b"RaS2",b"RaSt",b"RaS3",b"UNIRAST")):
+                                current.append((path.name,path.stat().st_size))
+                        if current and set(current)-set(candidates):
+                            print("QA_PERIPHERAL_REAL_PRINT_WITH_EXTENSION",current,flush=True)
+                            break
+                        time.sleep(1)
+                    else:
+                        raise RuntimeError("Driverless print with private extension never reached the printer")
+                    wait_for("PERIPHERAL_SCOPED_PRINTER_EXTENSION",180)
                     wait_for("PERIPHERAL_NATIVE_DONE",60)
                 if kcm_runtime:
                     wait_for("APP_BACKUP_KCM",120)
