@@ -1,0 +1,66 @@
+name: QA only · exact KDE keyboard navigation
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qa-keyboard-navigation.yml'
+      - 'tools/qa-keyboard-*.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    if: github.event.pull_request.base.sha == '66e8bd50dce1a2eef2d48309eb5a67e7b4acb00b' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: Verify diagnostic-only source and exact production artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source=f33c809644014453aae3feff914854cba27d0be5
+          run=52539323798
+          artifact=18153854899
+          # No product or original test modifications; no production dispatch.
+          git diff --name-only "$source" HEAD > "$RUNNER_TEMP/changes"
+          test -s "$RUNNER_TEMP/changes"
+          if grep -vE '^(\.github/workflows/qa-keyboard-navigation\.yml|tools/qa-keyboard-[a-z]+\.py)$' "$RUNNER_TEMP/changes"; then exit 1; fi
+          gh api repos/LiohMoeller/TuxOS/actions/runs/$run | jq -e --arg source "$source" '.head_sha==$source and .event=="push" and .status=="completed" and .conclusion=="success"'
+          gh api repos/LiohMoeller/TuxOS/actions/artifacts/$artifact | jq -e '.id==18153854899 and .name=="qualification-inputs" and .expired==false and .digest=="sha256:17e45e144f5c5ab378cd9f1b52f80e703be7f9f88c4218efddda8c854c93fa5d" and .workflow_run.id==52539323798 and .workflow_run.head_sha=="f33c809644014453aae3feff914854cba27d0be5"'
+          gh api repos/LiohMoeller/TuxOS/actions/artifacts/$artifact/zip > "$RUNNER_TEMP/qa.zip"
+          printf '%s  %s\n' 17e45e144f5c5ab378cd9f1b52f80e703be7f9f88c4218efddda8c854c93fa5d "$RUNNER_TEMP/qa.zip" | sha256sum --strict -c -
+          unzip -q "$RUNNER_TEMP/qa.zip"
+          rm "$RUNNER_TEMP/qa.zip"
+          printf '%s  qa-manifest.sha256\n' 61bf5fc8ea3325e9709912be05eb09717b56adeb7ce680d8863f3aaf1341bf49 | sha256sum --strict -c -
+          sha256sum --strict -c qa-manifest.sha256
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf fdisk e2fsprogs tesseract-ocr python3-pil squashfs-tools
+          sudo chgrp "$(id -gn)" /dev/kvm
+      - name: Insert only the unsigned disposable diagnostic helper
+        run: |
+          set -euo pipefail
+          unsquashfs -d work/keyboard-fixture work/test-update.raw
+          (cd work/keyboard-fixture && sha256sum --strict -c SHA256SUMS && sha256sum SHA256SUMS SHA256SUMS.gpg) > "$RUNNER_TEMP/before"
+          cp tools/qa-keyboard-guest.py work/keyboard-fixture/kcm-guest.py
+          (cd work/keyboard-fixture && sha256sum --strict -c SHA256SUMS && sha256sum SHA256SUMS SHA256SUMS.gpg) > "$RUNNER_TEMP/after"
+          cmp "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
+          mksquashfs work/keyboard-fixture work/keyboard-test.raw -noappend -no-progress -noD -noI -processors 2
+          mv work/keyboard-test.raw work/test-update.raw
+          rm -rf work/keyboard-fixture
+          # Signed QA ISO is still byte-for-byte identical. Edit only a host copy.
+          grep 'work/qa/.*\.iso$' qa-manifest.sha256 | sha256sum --strict -c -
+          python3 tools/qa-keyboard-prepare.py
+      - name: Run actual packaged UI on disposable signed Secure Boot guest
+        run: TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/keyboard-navigation python3 tests/boot-keyboard-qa.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: keyboard-navigation-diagnostic
+          path: evidence/keyboard-navigation/
+          if-no-files-found: ignore
+          retention-days: 7
