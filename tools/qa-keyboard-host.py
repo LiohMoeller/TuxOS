@@ -65,16 +65,54 @@ def run(out, qmp, press, click_label, close_native, native_text, wait_for, chann
         raise RuntimeError("Missing actual rendered control: "+str(labels))
     def type_text(s):
         for c in s.lower():press("minus" if c=="-" else "spc" if c==" " else c)
+    def title_top(frame,title):
+        raw=subprocess.check_output(["tesseract",str(frame),"stdout","--psm","11","tsv"],
+                                   text=True,stderr=subprocess.DEVNULL)
+        groups={}
+        for word in csv.DictReader(io.StringIO(raw),delimiter="\t"):
+            if word["text"].strip():
+                key=tuple(word[k] for k in ("page_num","block_num","par_num","line_num"))
+                groups.setdefault(key,[]).append(word)
+        norm=lambda s: re.sub(r"[^a-z]","",s.casefold())
+        tops=[min(int(x["top"]) for x in row) for row in groups.values()
+              if norm(" ".join(x["text"] for x in row))==norm(title)]
+        assert tops, f"Native window title not readable: {title}"
+        return min(tops)
+    def maximize(name,title):
+        before=shot(name+"-window-before")
+        original=title_top(before,title)
+        # An already maximized window may be restored at its last size by KWin.
+        # Don't toggle it back. Require visible OS window geometry, not a
+        # guessed control coordinate.
+        if original>65:
+            qmp("send-key",keys=[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f10"}],**{"hold-time":60})
+            for _ in range(8):
+                after=shot(name+"-window-maximized")
+                top=title_top(after,title)
+                if top<65 and original-top>50:break
+            else:raise RuntimeError(f"Native {title} did not maximize: {original} to {top}")
+        else:
+            after=shot(name+"-window-already-maximized")
+            top=title_top(after,title)
+            assert top<65
+        print("QA_KEYBOARD_WINDOW_GEOMETRY",title,original,top,flush=True)
     def open_printer():
         request("printer")
         click("printer-queue","QAKeyboard",30)
+        maximize("printer","Printers")
         try:click("printer-select",("Select…","Select...","Select"),5)
         except RuntimeError:
+            # Put the pointer into the real scrollable page using an OCR
+            # located label (the old pointer remained outside it).
+            click("printer-scroll-anchor",("Queue Name:","Description:"),8)
             for _ in range(7):
                 qmp("input-send-event",events=[{"type":"btn","data":{"button":"wheel-down","down":True}},{"type":"btn","data":{"button":"wheel-down","down":False}}])
             click("printer-select-scrolled",("Select…","Select...","Select"),10)
-        s=native_text(out/"printer-dialog.ppm")
-        assert "printer" in s and ("model" in s or "driver" in s),s
+        for _ in range(20):
+            s=native_text(out/"printer-dialog.ppm")
+            if "printer" in s and "filter models" in s and "save" in s:break
+            time.sleep(1)
+        else:raise RuntimeError("Native Make/Model dialog not rendered: "+s)
     def open_locale():
         request("locale")
         s=native_text(out/"locale-open.ppm")
@@ -83,6 +121,7 @@ def run(out, qmp, press, click_label, close_native, native_text, wait_for, chann
             time.sleep(1)
             s=native_text(out/"locale-open.ppm")
         else:raise RuntimeError("Actual Plasma Keyboard locale KCM did not render")
+        maximize("locale","On-Screen Keyboard")
     def save_printer():
         click("driver-save","Save")
         # Apply can legitimately be disabled after a broken keyboard selection.
