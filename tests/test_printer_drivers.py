@@ -5,9 +5,11 @@ import io
 import json
 from pathlib import Path
 import struct
+import subprocess
 import tarfile
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 from tests.ipp_evidence import print_documents, wait_for_print_document
 
@@ -269,6 +271,43 @@ class Drivers(unittest.TestCase):
         self.assertIn('d["status"] in ("qualified","withdrawn")',config)
         self.assertIn('d["status"] == "qualified"',config)
         self.assertFalse(any(d["status"] in ("qualified","withdrawn") for d in driverctl.load_catalog().values()))
+
+    def test_printer_admin_rule_selects_dynamic_admin_without_granting(self):
+        rule=ROOT/"printer-drivers/admin.rules"
+        policy=ET.parse(ROOT/"printer-drivers/org.tuxos.printer-drivers.policy")
+        action=policy.find("action")
+        self.assertEqual(action.attrib["id"],"org.tuxos.printer-drivers.manage")
+        self.assertEqual(action.findtext("defaults/allow_active"),"auth_admin")
+        self.assertEqual(action.findtext("defaults/allow_inactive"),"no")
+        self.assertEqual(action.findtext("defaults/allow_any"),"no")
+        # Run the actual JS rule in a minimal polkit harness. Only admin
+        # identity selection is provided; any attempt to call addRule fails.
+        subprocess.run(["node","-e",r"""
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+const rules=[];
+vm.runInNewContext(fs.readFileSync(process.argv[1],"utf8"),
+                   {polkit:{addAdminRule: fn=>rules.push(fn)}});
+assert.equal(rules.length,1);
+const select=rules[0];
+const action=id=>({id});
+const subject=(user,admin)=>({user,isInGroup: group=>admin&&group==="sudo"});
+const id="org.tuxos.printer-drivers.manage";
+assert.equal(JSON.stringify(select(action(id),subject("astronaut",true))),
+             '["unix-user:astronaut"]');
+assert.equal(select(action(id),subject("ordinary",false)),undefined);
+assert.equal(select(action("org.freedesktop.home1.create-home"),subject("astronaut",true)),undefined);
+assert.equal(select(action(id+".extra"),subject("astronaut",true)),undefined);
+""",str(rule)],check=True)
+        config=(ROOT/"scripts/configure").read_text()
+        guarded=config.split('d["status"] in ("qualified","withdrawn")',1)[1].split("\nfi",1)[0]
+        self.assertIn('printer-drivers/admin.rules',guarded)
+        workflow=(ROOT/".github/workflows/preview.yml").read_text()
+        qa=(ROOT/"tests/printer-qa-transaction.sh").read_text()
+        self.assertIn('printer-drivers/{admin.rules,',workflow)
+        self.assertIn('test ! -e /usr/share/polkit-1/rules.d/40-tuxos-printer-admin.rules',qa)
+        self.assertIn('"$qa_source/admin.rules"',qa)
 
 class IppEvidence(unittest.TestCase):
     def setUp(self):

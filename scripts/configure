@@ -52,6 +52,7 @@ if python3 -c 'import json,sys; sys.exit(not any(d["status"] in ("qualified","wi
     install -Dm644 printer-drivers/driverctl.py "$root/usr/lib/tuxos/printer-drivers/driverctl.py"
     install -Dm755 printer-drivers/manage "$root/usr/lib/tuxos/printer-drivers/manage"
     install -Dm644 printer-drivers/org.tuxos.printer-drivers.policy "$root/usr/share/polkit-1/actions/org.tuxos.printer-drivers.policy"
+    install -Dm644 printer-drivers/admin.rules "$root/usr/share/polkit-1/rules.d/40-tuxos-printer-admin.rules"
 fi
 if python3 -c 'import json,sys; sys.exit(not any(d["status"] == "qualified" for d in json.load(open("printer-drivers/catalog.json"))["drivers"]))'; then
     install -Dm755 printer-drivers/generator "$root/usr/lib/systemd/system-generators/tuxos-printer-drivers"

@@ -281,7 +281,7 @@ jobs:
           touch work/peripheral-fixture/peripheral-native-mode
           (cd work/peripheral-fixture && sha256sum --strict -c SHA256SUMS)
           mkdir work/peripheral-fixture/printer-qa
-          cp printer-drivers/{driverctl.py,ui.py,manage,generator,org.tuxos.printer-drivers.policy,tuxos-printer-drivers-prepare.service} work/peripheral-fixture/printer-qa/
+          cp printer-drivers/{admin.rules,driverctl.py,ui.py,manage,generator,org.tuxos.printer-drivers.policy,tuxos-printer-drivers-prepare.service} work/peripheral-fixture/printer-qa/
           cp tests/printer-qa.ppd work/peripheral-fixture/printer-qa/
           cp tests/printer-qa-transaction.sh work/peripheral-fixture/printer-qa/transaction.sh
           (cd work/peripheral-fixture/printer-qa && sha256sum -- * > SHA256SUMS)

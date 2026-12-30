@@ -12,6 +12,7 @@ printer_qa_setup() {
     test ! -e "$qa_helper"
     test ! -e /usr/lib/systemd/system-generators/tuxos-printer-drivers
     test ! -e /usr/lib/systemd/system/tuxos-printer-drivers-prepare.service
+    test ! -e /usr/share/polkit-1/rules.d/40-tuxos-printer-admin.rules
     python3 -I -c 'import json; assert all(d["status"] not in ("qualified","withdrawn") for d in json.load(open("/usr/lib/tuxos/printer-drivers/catalog.json"))["drivers"])'
     findmnt -T /usr -n -o SOURCE,FSTYPE,OPTIONS >/run/qa-printer-base.before
     mkdir -m 755 "$qa_overlay"
@@ -54,6 +55,13 @@ PY
         install -m 644 "$qa_source/org.tuxos.printer-drivers.policy" /run/qa-printer-policy/
         mount --bind /run/qa-printer-policy /usr/share/polkit-1/actions
         mount -o remount,bind,ro /usr/share/polkit-1/actions
+        # Reproduce the production identity-selection rule byte for byte.
+        # It is not an authorization grant or a QA-only policy exception.
+        mkdir /run/qa-printer-rules
+        cp -a /usr/share/polkit-1/rules.d/. /run/qa-printer-rules/
+        install -m 644 "$qa_source/admin.rules" /run/qa-printer-rules/40-tuxos-printer-admin.rules
+        mount --bind /run/qa-printer-rules /usr/share/polkit-1/rules.d
+        mount -o remount,bind,ro /usr/share/polkit-1/rules.d
         systemctl restart polkit.service
         pkaction --action-id org.tuxos.printer-drivers.manage >/dev/null
     fi
