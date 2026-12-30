@@ -369,7 +369,8 @@ PPD
             for driver in brlaser hpcups escpr gutenprint; do grep -i -m1 "$driver" "$fixture/models"; done
             # Ordinary IPP Everywhere printing must still work while the
             # optional extension is mounted in the CUPS service namespace.
-            user_session timeout 45 lpadmin -h /run/cups/cups.sock -p TuxOSQAPrivate -E -v ipp://10.0.2.2:8631/ipp/print -m everywhere </dev/null
+            user_session timeout 45 lpadmin -h /run/cups/cups.sock -p TuxOSQAPrivate -E -v ipp://10.0.2.2:8632/ipp/print -m everywhere </dev/null
+            user_session lpstat -v TuxOSQAPrivate | grep -F 'ipp://10.0.2.2:8632/ipp/print'
             test -s /usr/share/cups/data/testprint
             user_session lp -d TuxOSQAPrivate -t TuxOSQAExtension /usr/share/cups/data/testprint
             for n in $(seq 1 90); do

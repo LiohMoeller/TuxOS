@@ -9,6 +9,7 @@ import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+from tests.ipp_evidence import print_documents, wait_for_print_document
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("printer_driverctl", ROOT / "printer-drivers/driverctl.py")
@@ -179,6 +180,72 @@ class Drivers(unittest.TestCase):
         self.assertNotIn("curl",code)
         self.assertNotIn("dpkg -i",code)
         self.assertIn("--disable-internal-agent",code)
+
+class IppEvidence(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.first = self.root / "first"
+        self.second = self.root / "second"
+        self.first.mkdir()
+        self.second.mkdir()
+        self.time = 0
+        self.on_sleep = lambda: None
+
+    def clock(self):
+        return self.time
+
+    def sleep(self, seconds):
+        self.time += seconds
+        self.on_sleep()
+
+    def wait(self, spool, timeout=3):
+        return wait_for_print_document(spool, timeout,clock=self.clock,sleep=self.sleep)
+
+    def test_first_print_does_not_count_as_scoped_print(self):
+        (self.first / "1-test_page.pdf").write_bytes(b"%PDF"+b"x"*128)
+        self.assertEqual(self.wait(self.first), [("1-test_page.pdf",132)])
+        with self.assertRaisesRegex(RuntimeError,"No stable PDF/raster"):
+            self.wait(self.second)
+
+    def test_empty_invalid_small_directory_and_symlink_are_not_prints(self):
+        (self.second/"small.pdf").write_bytes(b"%PDF")
+        (self.second/"invalid.pdf").write_bytes(b"invalid"*100)
+        (self.second/"fake-directory.pdf").mkdir()
+        (self.first/"first.pdf").write_bytes(b"%PDF"+b"x"*128)
+        (self.second/"fake-symlink.pdf").symlink_to(self.first/"first.pdf")
+        self.assertEqual(print_documents(self.second),[])
+        with self.assertRaises(RuntimeError):
+            self.wait(self.second)
+
+    def test_unstable_document_is_not_accepted(self):
+        path=self.second/"print.pdf"
+        path.write_bytes(b"%PDF"+b"x"*128)
+        def grows():
+            with path.open("ab") as f: f.write(b"x")
+        self.on_sleep=grows
+        with self.assertRaises(RuntimeError):
+            self.wait(self.second)
+
+    def test_actual_scoped_spool_pdf_or_raster_requires_stable_bytes(self):
+        # The second printer may use the same job number and name because it
+        # is independent. Only its own actual qualifying bytes can pass.
+        (self.first/"1-test_page.pdf").write_bytes(b"%PDF"+b"x"*128)
+        (self.second/"1-test_page.pdf").write_bytes(b"%PDF"+b"x"*128)
+        (self.second/"2-raster").write_bytes(b"UNIRAST"+b"x"*128)
+        self.assertEqual(self.wait(self.second),[("1-test_page.pdf",132),("2-raster",135)])
+        self.assertGreaterEqual(self.time,1)
+
+    def test_native_fixture_ports_and_spools_are_distinct(self):
+        host=(ROOT/"tests/boot.py").read_text()
+        guest=(ROOT/"tests/update").read_text()
+        self.assertIn("(8631, printer_spool,",host)
+        self.assertIn("(8632, scoped_printer_spool,",host)
+        self.assertIn("wait_for_print_document(printer_spool,90)",host)
+        self.assertIn("wait_for_print_document(scoped_printer_spool,30)",host)
+        self.assertIn("-p TuxOSQA -D TuxOSQA -E -v ipp://10.0.2.2:8631/ipp/print",guest)
+        self.assertIn("-p TuxOSQAPrivate -E -v ipp://10.0.2.2:8632/ipp/print",guest)
 
 if __name__ == "__main__":
     unittest.main()
