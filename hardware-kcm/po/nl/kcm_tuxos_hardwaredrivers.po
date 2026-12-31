@@ -1,0 +1,69 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Hardware Drivers\n"
+"Language: nl\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Hardware Drivers"
+msgstr "Hardwarestuurprogramma’s"
+
+msgid "Printers & Scanners"
+msgstr "Printers en scanners"
+
+msgid "Graphics"
+msgstr "Grafische hardware"
+
+msgid "Network & Bluetooth"
+msgstr "Netwerk en Bluetooth"
+
+msgid "Virtual Machines"
+msgstr "Virtuele machines"
+
+msgid "Configured printer queue"
+msgstr "Printerwachtrij ingesteld"
+
+msgid "Driver active"
+msgstr "Stuurprogramma actief"
+
+msgid "Detected — no driver reported"
+msgstr "Gedetecteerd: geen stuurprogramma gemeld"
+
+msgid "Refresh"
+msgstr "Vernieuwen"
+
+msgid "Your system uses its integrated drivers first. Review detected hardware and available driver information."
+msgstr "Het systeem gebruikt eerst de ingebouwde stuurprogramma’s. Bekijk gedetecteerde hardware en stuurprogramma-informatie."
+
+msgid "Live session: information only. Driver installation is not available."
+msgstr "Live-sessie: alleen informatie. Installatie van stuurprogramma’s is niet beschikbaar."
+
+msgid "Preview: information only. Additional drivers are not yet enabled."
+msgstr "Voorbeeld: alleen informatie. Extra stuurprogramma’s zijn nog niet ingeschakeld."
+
+msgid "Hardware information could not be read. Try Refresh."
+msgstr "Hardware-informatie kon niet worden gelezen. Vernieuw."
+
+msgid "Printer Settings"
+msgstr "Printerinstellingen"
+
+msgid "Printer queues could not be queried. Open Printer Settings."
+msgstr "Printerwachtrijen konden niet worden opgevraagd. Open Printerinstellingen."
+
+msgid "No devices reported in this category."
+msgstr "Geen apparaten gemeld in deze categorie."
+
+msgid "Current driver"
+msgstr "Huidig stuurprogramma"
+
+msgid "No active driver reported"
+msgstr "Geen actief stuurprogramma gemeld"
+
+msgid "Debian NVIDIA driver (DKMS)"
+msgstr "Debian NVIDIA-stuurprogramma (DKMS)"
+
+msgid "Debian Broadcom driver (wl)"
+msgstr "Debian Broadcom-stuurprogramma (wl)"
+
+msgid "Not yet available: compatibility and Secure Boot enrollment must first be verified."
+msgstr "Nog niet beschikbaar: compatibiliteit en Secure Boot-registratie moeten eerst worden geverifieerd."

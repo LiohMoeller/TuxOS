@@ -7,6 +7,9 @@ cp -a bridge/usr/. "$root/usr/"
 chroot "$root" updatectl --version
 DESTDIR="$root" cmake --install work/users-kcm
 DESTDIR="$root" cmake --install work/backup-kcm
+DESTDIR="$root" cmake --install work/hardware-kcm
+test -s "$root/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/kcm_tuxos_hardwaredrivers.so"
+install -Dm644 hardware-kcm/hardwaredrivers.py "$root/usr/lib/tuxos/hardwaredrivers.py"
 test -s "$root/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/kcm_tuxos_backup.so"
 install -Dm644 backup-kcm/backupctl.py "$root/usr/lib/tuxos/backupctl.py"
 install -Dm644 backup-kcm/backup-first-run.py "$root/usr/lib/tuxos/backup-first-run.py"

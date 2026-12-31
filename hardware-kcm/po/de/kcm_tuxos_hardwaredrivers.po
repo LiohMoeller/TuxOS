@@ -1,0 +1,69 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Hardware Drivers\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Hardware Drivers"
+msgstr "Hardwaretreiber"
+
+msgid "Printers & Scanners"
+msgstr "Drucker & Scanner"
+
+msgid "Graphics"
+msgstr "Grafik"
+
+msgid "Network & Bluetooth"
+msgstr "Netzwerk & Bluetooth"
+
+msgid "Virtual Machines"
+msgstr "Virtuelle Maschinen"
+
+msgid "Configured printer queue"
+msgstr "Druckerwarteschlange eingerichtet"
+
+msgid "Driver active"
+msgstr "Treiber aktiv"
+
+msgid "Detected — no driver reported"
+msgstr "Erkannt, kein Treiber gemeldet"
+
+msgid "Refresh"
+msgstr "Aktualisieren"
+
+msgid "Your system uses its integrated drivers first. Review detected hardware and available driver information."
+msgstr "Dein System verwendet zuerst die integrierten Treiber. Hier siehst du erkannte Hardware und Informationen zu Treibern."
+
+msgid "Live session: information only. Driver installation is not available."
+msgstr "Live-Sitzung: Nur Informationen. Die Installation von Treibern ist nicht verfügbar."
+
+msgid "Preview: information only. Additional drivers are not yet enabled."
+msgstr "Vorschau: Nur Informationen. Zusätzliche Treiber sind noch nicht freigegeben."
+
+msgid "Hardware information could not be read. Try Refresh."
+msgstr "Hardwareinformationen konnten nicht gelesen werden. Bitte aktualisieren."
+
+msgid "Printer Settings"
+msgstr "Druckereinstellungen"
+
+msgid "Printer queues could not be queried. Open Printer Settings."
+msgstr "Druckerwarteschlangen konnten nicht abgefragt werden. Öffne die Druckereinstellungen."
+
+msgid "No devices reported in this category."
+msgstr "Keine Geräte in dieser Kategorie gemeldet."
+
+msgid "Current driver"
+msgstr "Aktueller Treiber"
+
+msgid "No active driver reported"
+msgstr "Kein aktiver Treiber gemeldet"
+
+msgid "Debian NVIDIA driver (DKMS)"
+msgstr "Debian-NVIDIA-Treiber (DKMS)"
+
+msgid "Debian Broadcom driver (wl)"
+msgstr "Debian-Broadcom-Treiber (wl)"
+
+msgid "Not yet available: compatibility and Secure Boot enrollment must first be verified."
+msgstr "Noch nicht verfügbar: Kompatibilität und Secure-Boot-Schlüsselregistrierung müssen zuerst geprüft werden."

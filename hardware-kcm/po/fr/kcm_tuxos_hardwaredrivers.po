@@ -1,0 +1,69 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Hardware Drivers\n"
+"Language: fr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Hardware Drivers"
+msgstr "Pilotes matériels"
+
+msgid "Printers & Scanners"
+msgstr "Imprimantes et scanners"
+
+msgid "Graphics"
+msgstr "Graphiques"
+
+msgid "Network & Bluetooth"
+msgstr "Réseau et Bluetooth"
+
+msgid "Virtual Machines"
+msgstr "Machines virtuelles"
+
+msgid "Configured printer queue"
+msgstr "File d’impression configurée"
+
+msgid "Driver active"
+msgstr "Pilote actif"
+
+msgid "Detected — no driver reported"
+msgstr "Détecté : aucun pilote signalé"
+
+msgid "Refresh"
+msgstr "Actualiser"
+
+msgid "Your system uses its integrated drivers first. Review detected hardware and available driver information."
+msgstr "Le système utilise d’abord les pilotes intégrés. Consultez le matériel détecté et les informations sur ses pilotes."
+
+msgid "Live session: information only. Driver installation is not available."
+msgstr "Session live : informations uniquement. L’installation de pilotes est indisponible."
+
+msgid "Preview: information only. Additional drivers are not yet enabled."
+msgstr "Aperçu : informations uniquement. Les pilotes supplémentaires ne sont pas encore activés."
+
+msgid "Hardware information could not be read. Try Refresh."
+msgstr "Impossible de lire les informations matérielles. Actualisez."
+
+msgid "Printer Settings"
+msgstr "Paramètres d’impression"
+
+msgid "Printer queues could not be queried. Open Printer Settings."
+msgstr "Impossible d’interroger les files d’impression. Ouvrez les paramètres d’impression."
+
+msgid "No devices reported in this category."
+msgstr "Aucun appareil signalé dans cette catégorie."
+
+msgid "Current driver"
+msgstr "Pilote actuel"
+
+msgid "No active driver reported"
+msgstr "Aucun pilote actif signalé"
+
+msgid "Debian NVIDIA driver (DKMS)"
+msgstr "Pilote NVIDIA Debian (DKMS)"
+
+msgid "Debian Broadcom driver (wl)"
+msgstr "Pilote Broadcom Debian (wl)"
+
+msgid "Not yet available: compatibility and Secure Boot enrollment must first be verified."
+msgstr "Pas encore disponible : la compatibilité et l’enregistrement Secure Boot doivent être vérifiés."

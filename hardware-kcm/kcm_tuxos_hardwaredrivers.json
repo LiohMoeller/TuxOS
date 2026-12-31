@@ -1,0 +1,20 @@
+{
+  "KPlugin": {
+    "Name": "Hardware Drivers",
+    "Description": "Review detected hardware and drivers",
+    "Icon": "preferences-system-hardware",
+    "FormFactors": [
+      "desktop"
+    ],
+    "Name[de]": "Hardwaretreiber",
+    "Name[fr]": "Pilotes matériels",
+    "Name[it]": "Driver hardware",
+    "Name[es]": "Controladores de hardware",
+    "Name[nl]": "Hardwarestuurprogramma’s",
+    "Name[pt_BR]": "Drivers de hardware",
+    "Name[ja]": "ハードウェアドライバー"
+  },
+  "X-KDE-System-Settings-Parent-Category": "hardware",
+  "X-KDE-Keywords": "hardware,drivers,graphics,printer,network,bluetooth,virtualbox,nvidia,broadcom",
+  "X-KDE-Weight": 35
+}

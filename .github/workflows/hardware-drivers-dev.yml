@@ -1,0 +1,56 @@
+name: Hardware drivers Dev native screenshot
+on:
+  push:
+    branches: ['qa/hardware-drivers-dev']
+permissions:
+  contents: read
+jobs:
+  native-kcm:
+    runs-on: ubuntu-24.04
+    container: debian:sid
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require exact detached Dev base and limited change scope
+        run: |
+          test "$GITHUB_REPOSITORY" = LiohMoeller/TuxOS
+          test "$GITHUB_REF" = refs/heads/qa/hardware-drivers-dev
+          test "$(git rev-parse HEAD^)" = 66e8bd50dce1a2eef2d48309eb5a67e7b4acb00b
+          git diff --name-only HEAD^ HEAD | while read -r path; do
+            case "$path" in hardware-kcm/*|scripts/build|scripts/configure|docs/hardware-drivers-dev.md|.github/workflows/hardware-drivers-dev.yml) ;; *) exit 1 ;; esac
+          done
+      - name: Install authenticated Debian Sid build and native Plasma dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake extra-cmake-modules g++ make pkgconf qt6-declarative-dev libkf6coreaddons-dev libkf6kcmutils-dev libkf6i18n-dev gettext python3 systemsettings plasma-workspace libkf6kcmutils-bin qml6-module-org-kde-kcmutils dbus-x11 qt6-qpa-plugins qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtquick-dialogs qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtqml-workerscript qml6-module-qtquick-window qml6-module-qtquick-templates print-manager cups-client udev xvfb xauth xdotool imagemagick locales tesseract-ocr tesseract-ocr-deu breeze breeze-icon-theme plasma-integration plasma-desktop plasma-desktoptheme
+      - name: Build actual native module and run read-only tests
+        run: |
+          cmake -S hardware-kcm -B build/hardware-kcm -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build/hardware-kcm --parallel 2
+          cmake --install build/hardware-kcm
+          install -Dm644 hardware-kcm/hardwaredrivers.py /usr/lib/tuxos/hardwaredrivers.py
+          for p in hardware-kcm/po/*/*.po; do msgfmt --check -o /tmp/hardware-translation.mo "$p"; done
+          python3 -m unittest discover -s hardware-kcm -p test_hardware_drivers.py -v
+      - name: Verify both KDE modules coexist
+        run: |
+          useradd --create-home --shell /bin/bash hardwareqa
+          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+          runuser -u hardwareqa -- dbus-run-session -- kcmshell6 --list >/tmp/hardware-kcms
+          grep -F kcm_tuxos_hardwaredrivers /tmp/hardware-kcms
+          grep -F kcm_printer_manager /tmp/hardware-kcms
+      - name: Capture genuine System Settings in German and English
+        run: |
+          localedef -i de_DE -f UTF-8 de_DE.UTF-8
+          localedef -i en_US -f UTF-8 en_US.UTF-8
+          install -d -o hardwareqa -g hardwareqa /tmp/hardware-review
+          runuser -u hardwareqa -- dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' bash hardware-kcm/review-screens.sh /tmp/hardware-review
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: hardware-drivers-dev-native
+          path: /tmp/hardware-review/
+          if-no-files-found: warn
+          retention-days: 14

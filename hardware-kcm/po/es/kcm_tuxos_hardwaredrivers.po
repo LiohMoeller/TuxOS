@@ -1,0 +1,69 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Hardware Drivers\n"
+"Language: es\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Hardware Drivers"
+msgstr "Controladores de hardware"
+
+msgid "Printers & Scanners"
+msgstr "Impresoras y escáneres"
+
+msgid "Graphics"
+msgstr "Gráficos"
+
+msgid "Network & Bluetooth"
+msgstr "Red y Bluetooth"
+
+msgid "Virtual Machines"
+msgstr "Máquinas virtuales"
+
+msgid "Configured printer queue"
+msgstr "Cola de impresión configurada"
+
+msgid "Driver active"
+msgstr "Controlador activo"
+
+msgid "Detected — no driver reported"
+msgstr "Detectado: no se ha indicado ningún controlador"
+
+msgid "Refresh"
+msgstr "Actualizar"
+
+msgid "Your system uses its integrated drivers first. Review detected hardware and available driver information."
+msgstr "El sistema usa primero los controladores integrados. Consulta el hardware detectado y la información de los controladores."
+
+msgid "Live session: information only. Driver installation is not available."
+msgstr "Sesión en vivo: solo información. No se pueden instalar controladores."
+
+msgid "Preview: information only. Additional drivers are not yet enabled."
+msgstr "Vista previa: solo información. Los controladores adicionales aún no están habilitados."
+
+msgid "Hardware information could not be read. Try Refresh."
+msgstr "No se pudo leer la información de hardware. Actualiza."
+
+msgid "Printer Settings"
+msgstr "Configuración de impresoras"
+
+msgid "Printer queues could not be queried. Open Printer Settings."
+msgstr "No se pudieron consultar las colas. Abre la configuración de impresoras."
+
+msgid "No devices reported in this category."
+msgstr "No se han indicado dispositivos en esta categoría."
+
+msgid "Current driver"
+msgstr "Controlador actual"
+
+msgid "No active driver reported"
+msgstr "No se ha indicado ningún controlador activo"
+
+msgid "Debian NVIDIA driver (DKMS)"
+msgstr "Controlador NVIDIA de Debian (DKMS)"
+
+msgid "Debian Broadcom driver (wl)"
+msgstr "Controlador Broadcom de Debian (wl)"
+
+msgid "Not yet available: compatibility and Secure Boot enrollment must first be verified."
+msgstr "Aún no disponible: primero deben verificarse la compatibilidad y el registro de Secure Boot."

@@ -1,0 +1,69 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Hardware Drivers\n"
+"Language: ja\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Hardware Drivers"
+msgstr "ハードウェアドライバー"
+
+msgid "Printers & Scanners"
+msgstr "プリンターとスキャナー"
+
+msgid "Graphics"
+msgstr "グラフィックス"
+
+msgid "Network & Bluetooth"
+msgstr "ネットワークと Bluetooth"
+
+msgid "Virtual Machines"
+msgstr "仮想マシン"
+
+msgid "Configured printer queue"
+msgstr "印刷キュー設定済み"
+
+msgid "Driver active"
+msgstr "ドライバー使用中"
+
+msgid "Detected — no driver reported"
+msgstr "検出済み：ドライバー情報なし"
+
+msgid "Refresh"
+msgstr "更新"
+
+msgid "Your system uses its integrated drivers first. Review detected hardware and available driver information."
+msgstr "内蔵ドライバーが優先されます。検出されたハードウェアとドライバー情報を確認できます。"
+
+msgid "Live session: information only. Driver installation is not available."
+msgstr "ライブセッション：情報のみ。ドライバーはインストールできません。"
+
+msgid "Preview: information only. Additional drivers are not yet enabled."
+msgstr "プレビュー：情報のみ。追加ドライバーはまだ有効ではありません。"
+
+msgid "Hardware information could not be read. Try Refresh."
+msgstr "ハードウェア情報を読み取れませんでした。更新してください。"
+
+msgid "Printer Settings"
+msgstr "プリンター設定"
+
+msgid "Printer queues could not be queried. Open Printer Settings."
+msgstr "印刷キューを取得できませんでした。プリンター設定を開いてください。"
+
+msgid "No devices reported in this category."
+msgstr "このカテゴリーに報告されたデバイスはありません。"
+
+msgid "Current driver"
+msgstr "現在のドライバー"
+
+msgid "No active driver reported"
+msgstr "使用中のドライバー情報なし"
+
+msgid "Debian NVIDIA driver (DKMS)"
+msgstr "Debian NVIDIA ドライバー (DKMS)"
+
+msgid "Debian Broadcom driver (wl)"
+msgstr "Debian Broadcom ドライバー (wl)"
+
+msgid "Not yet available: compatibility and Secure Boot enrollment must first be verified."
+msgstr "まだ利用できません。互換性と Secure Boot の登録の検証が必要です。"

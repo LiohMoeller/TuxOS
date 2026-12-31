@@ -1,0 +1,69 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TuxOS Hardware Drivers\n"
+"Language: it\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Hardware Drivers"
+msgstr "Driver hardware"
+
+msgid "Printers & Scanners"
+msgstr "Stampanti e scanner"
+
+msgid "Graphics"
+msgstr "Grafica"
+
+msgid "Network & Bluetooth"
+msgstr "Rete e Bluetooth"
+
+msgid "Virtual Machines"
+msgstr "Macchine virtuali"
+
+msgid "Configured printer queue"
+msgstr "Coda di stampa configurata"
+
+msgid "Driver active"
+msgstr "Driver attivo"
+
+msgid "Detected — no driver reported"
+msgstr "Rilevato: nessun driver segnalato"
+
+msgid "Refresh"
+msgstr "Aggiorna"
+
+msgid "Your system uses its integrated drivers first. Review detected hardware and available driver information."
+msgstr "Il sistema usa prima i driver integrati. Consulta l’hardware rilevato e le informazioni sui driver."
+
+msgid "Live session: information only. Driver installation is not available."
+msgstr "Sessione live: solo informazioni. L’installazione dei driver non è disponibile."
+
+msgid "Preview: information only. Additional drivers are not yet enabled."
+msgstr "Anteprima: solo informazioni. I driver aggiuntivi non sono ancora abilitati."
+
+msgid "Hardware information could not be read. Try Refresh."
+msgstr "Impossibile leggere le informazioni sull’hardware. Aggiorna."
+
+msgid "Printer Settings"
+msgstr "Impostazioni stampanti"
+
+msgid "Printer queues could not be queried. Open Printer Settings."
+msgstr "Impossibile interrogare le code di stampa. Apri le impostazioni delle stampanti."
+
+msgid "No devices reported in this category."
+msgstr "Nessun dispositivo segnalato in questa categoria."
+
+msgid "Current driver"
+msgstr "Driver attuale"
+
+msgid "No active driver reported"
+msgstr "Nessun driver attivo segnalato"
+
+msgid "Debian NVIDIA driver (DKMS)"
+msgstr "Driver NVIDIA Debian (DKMS)"
+
+msgid "Debian Broadcom driver (wl)"
+msgstr "Driver Broadcom Debian (wl)"
+
+msgid "Not yet available: compatibility and Secure Boot enrollment must first be verified."
+msgstr "Non ancora disponibile: occorre verificare compatibilità e registrazione Secure Boot."
