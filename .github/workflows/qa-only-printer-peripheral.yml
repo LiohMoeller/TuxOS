@@ -1,0 +1,366 @@
+# One-shot diagnostic on a disposable non-PR branch; do not merge this file.
+name: QA-only printer peripheral (existing signed media)
+on:
+  push:
+    branches: ['qa/pr48-peripheral-30c97d3d']
+    paths: ['.github/workflows/qa-only-printer-peripheral.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: qa-only-pr48-peripheral-30c97d3d
+  cancel-in-progress: false
+jobs:
+  peripheral:
+    if: github.repository == 'LiohMoeller/TuxOS' && github.event_name == 'push' && github.ref == 'refs/heads/qa/pr48-peripheral-30c97d3d'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      EXPECTED_HEAD: 30c97d3d7c96880dd645a8a8c1e503d3fffe3b2e
+      EXPECTED_BASE: 66e8bd50dce1a2eef2d48309eb5a67e7b4acb00b
+      INPUT_RUN: '52882536662'
+      INPUT_ARTIFACT: '18296174649'
+      INPUT_ZIP_SHA256: abfa273d3b80d3277ae5af17173f98bee70c077dee72622c3d070977a0976a6c
+      INPUT_MANIFEST_SHA256: ef53d3e1a8ae9399e8673c75b2866a6e4cb6e4102b6fa8a9060e7d6d2eaffb24
+      PATCH_SHA256: d6e9333d619962c5456c5770f47c8ddfc2560f3db9b48d11780008fb19a3ffd3
+      INPUT_ISO: work/qa/TuxOS-20261231015844.iso
+      INPUT_RAW: work/test-update.raw
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Require exact source and one workflow-only commit
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = LiohMoeller/TuxOS
+          test "$GITHUB_REF" = refs/heads/qa/pr48-peripheral-30c97d3d
+          test "$GITHUB_EVENT_NAME" = push
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse "$EXPECTED_HEAD^{tree}")" = 16ec562f32c263cf02afc3e46b7998d4eed041c1
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t.github/workflows/qa-only-printer-peripheral.yml')"
+          test "$(git hash-object printer-drivers/driverctl.py)" = d4c55c226c0950959ba17e6058cc41c0b8f97fb9
+          test "$(git hash-object tests/test_printer_drivers.py)" = e07c693cf8fed14211cc7f5b06a5f05e1292cffe
+      - name: Verify immutable source run and artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api=https://api.github.com/repos/LiohMoeller/TuxOS/actions
+          curl --silent --show-error --fail --max-time 30 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "$api/runs/$INPUT_RUN" -o "$RUNNER_TEMP/pr48-run.json"
+          curl --silent --show-error --fail --max-time 30 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "$api/artifacts/$INPUT_ARTIFACT" -o "$RUNNER_TEMP/pr48-artifact.json"
+          python3 - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])
+          run=json.loads((root/"pr48-run.json").read_text())
+          artifact=json.loads((root/"pr48-artifact.json").read_text())
+          head=os.environ["EXPECTED_HEAD"]; base=os.environ["EXPECTED_BASE"]
+          assert run["id"]==int(os.environ["INPUT_RUN"]) and run["workflow_id"]==456526329
+          assert run["head_sha"]==head and run["head_branch"]=="feature/printer-driver-extensions"
+          assert run["event"]=="pull_request" and run["status"]=="completed" and run["conclusion"]=="failure" and run["run_attempt"]==1
+          for key in ("repository","head_repository"):
+              assert run[key]["id"]==1499240780 and run[key]["full_name"]=="LiohMoeller/TuxOS"
+          assert any(p["number"]==48 and p["head"]["sha"]==head and p["base"]["sha"]==base for p in run["pull_requests"])
+          assert artifact["id"]==int(os.environ["INPUT_ARTIFACT"]) and artifact["name"]=="qualification-inputs"
+          assert artifact["size_in_bytes"]==3670186608 and artifact["expired"] is False
+          assert artifact["digest"]=="sha256:"+os.environ["INPUT_ZIP_SHA256"]
+          origin=artifact["workflow_run"]
+          assert origin["id"]==run["id"] and origin["head_sha"]==head
+          assert origin["repository_id"]==1499240780 and origin["head_repository_id"]==1499240780
+          print("Exact artifact and failed candidate run verified")
+          PYTHON
+      - name: Download exact artifact ZIP and verify absolute content hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Direct GitHub API permits fail-closed ZIP digest verification
+          # before extraction; the read token is not forwarded across hosts.
+          zip="$RUNNER_TEMP/pr48-qualification-inputs.zip"
+          curl --silent --show-error --fail --location --retry 2 --max-time 900 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/LiohMoeller/TuxOS/actions/artifacts/$INPUT_ARTIFACT/zip" -o "$zip"
+          test "$(stat -c %s "$zip")" = 3670186608
+          printf '%s  %s\n' "$INPUT_ZIP_SHA256" "$zip" | sha256sum --strict -c -
+          python3 - <<'PYTHON'
+          import os, shutil, stat, zipfile
+          from pathlib import Path
+          temp=Path(os.environ["RUNNER_TEMP"])
+          expected={"qa-manifest.sha256",os.environ["INPUT_ISO"],os.environ["INPUT_RAW"]}
+          dirs={"work/","work/qa/"}
+          out=temp/"pr48-original-inputs"; out.mkdir(mode=0o700)
+          with zipfile.ZipFile(temp/"pr48-qualification-inputs.zip") as archive:
+              members=archive.infolist()
+              assert len({x.filename for x in members})==len(members)
+              assert {x.filename for x in members if not x.is_dir()}==expected
+              assert all(x.filename in dirs for x in members if x.is_dir())
+              assert sum(x.file_size for x in members)<=4*1024**3
+              for info in members:
+                  assert not stat.S_ISLNK(info.external_attr >> 16)
+                  if info.is_dir(): continue
+                  destination=out/info.filename
+                  destination.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+                  with archive.open(info) as source, destination.open("xb") as target:
+                      shutil.copyfileobj(source,target,1024*1024)
+          PYTHON
+          rm "$zip"
+          (
+            cd "$RUNNER_TEMP/pr48-original-inputs"
+            printf '%s  qa-manifest.sha256\n' "$INPUT_MANIFEST_SHA256" | sha256sum --strict -c -
+            sha256sum --strict -c qa-manifest.sha256
+          )
+      - name: Prepare only disposable QA media with reviewed fix
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf fdisk e2fsprogs tesseract-ocr python3-pil squashfs-tools cups-ipp-utils avahi-daemon
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo systemctl start avahi-daemon.service
+          systemctl is-active --quiet avahi-daemon.service
+          original="$RUNNER_TEMP/pr48-original-inputs"
+          # Patch is embedded verbatim to keep branch delta one new workflow.
+          # It is applied only to an isolated test source copy, never the ISO.
+          base64 -d >"$RUNNER_TEMP/umask-diagnostics.patch" <<'PATCH_B64'
+          ZGlmZiAtLWdpdCBhL3ByaW50ZXItZHJpdmVycy9kcml2ZXJjdGwucHkgYi9wcmludGVyLWRyaXZl
+          cnMvZHJpdmVyY3RsLnB5CmluZGV4IGQ0YzU1YzIuLjYyY2JiOWMgMTAwNjQ0Ci0tLSBhL3ByaW50
+          ZXItZHJpdmVycy9kcml2ZXJjdGwucHkKKysrIGIvcHJpbnRlci1kcml2ZXJzL2RyaXZlcmN0bC5w
+          eQpAQCAtMzE3LDggKzMxNywxMiBAQCBkZWYgc2FmZV9zdGF0ZV9kaXJlY3RvcnkocGF0aCwgY3Jl
+          YXRlPUZhbHNlLCBtb2RlPTBvNzU1KToKICAgICAjIERvIG5vdCB0cmF2ZXJzZSBzeW1saW5rcyBv
+          ciBkaXJlY3RvcmllcyB3cml0YWJsZSBieSBvdGhlciB1c2Vycy4KICAgICBmb3IgZGlyZWN0b3J5
+          IGluIChwYXRoLCAqcGF0aC5wYXJlbnRzKToKICAgICAgICAgaW5mbyA9IGRpcmVjdG9yeS5sc3Rh
+          dCgpCi0gICAgICAgIGlmIG5vdCBzdGF0LlNfSVNESVIoaW5mby5zdF9tb2RlKSBvciBpbmZvLnN0
+          X3VpZCAhPSAwIG9yIGluZm8uc3RfbW9kZSAmIDBvMDIyOgotICAgICAgICAgICAgcmFpc2UgRHJp
+          dmVyRXJyb3IoIlVuc2FmZSBwcmludGVyIGV4dGVuc2lvbiBkaXJlY3RvcnkiKQorICAgICAgICBp
+          ZiBub3Qgc3RhdC5TX0lTRElSKGluZm8uc3RfbW9kZSk6CisgICAgICAgICAgICByYWlzZSBEcml2
+          ZXJFcnJvcigiUHJpbnRlciBleHRlbnNpb24gcGF0aCBpcyBub3QgYSByZWFsIGRpcmVjdG9yeSIp
+          CisgICAgICAgIGlmIGluZm8uc3RfdWlkICE9IDA6CisgICAgICAgICAgICByYWlzZSBEcml2ZXJF
+          cnJvcigiUHJpbnRlciBleHRlbnNpb24gZGlyZWN0b3J5IGlzIG5vdCByb290LW93bmVkIikKKyAg
+          ICAgICAgaWYgaW5mby5zdF9tb2RlICYgMG8wMjI6CisgICAgICAgICAgICByYWlzZSBEcml2ZXJF
+          cnJvcigiUHJpbnRlciBleHRlbnNpb24gZGlyZWN0b3J5IGhhcyB1bnNhZmUgd3JpdGUgcGVybWlz
+          c2lvbnMiKQogCiBkZWYgc2VjdXJlX2ZpbGUocGF0aCk6CiAgICAgaW5mbyA9IHBhdGgubHN0YXQo
+          KQpAQCAtMzYxLDIzICszNjUsNzcgQEAgZGVmIGluc3RhbGxlZF9hcnRpZmFjdHMoZHJpdmVyLCB2
+          ZXJzaW9uLCBzdGF0ZT1TVEFURSk6CiAgICAgICAgICAgICByYWlzZSBEcml2ZXJFcnJvcigiU3Rv
+          cmVkIGRyaXZlciBhcmNoaXZlIGNoZWNrc3VtIGRvZXMgbm90IG1hdGNoIHRoZSBzaWduZWQgY2F0
+          YWxvZyIpCiAgICAgICAgIHlpZWxkIGl0ZW0sIGRhdGEKIAotZGVmIGNvbXBhdGlibGVfZHJpdmVy
+          cyhjYXRhbG9nLCB2ZXJzaW9uLCBzdGF0ZT1TVEFURSwgaG9zdD1IT1NUKToKKyMgT25seSBmaXhl
+          ZCwgcGF0aC1mcmVlIHJlYXNvbnMgcmVhY2ggdGhlIHByZXBhcmF0aW9uIHNlcnZpY2Ugam91cm5h
+          bC4KKyMgSW4gcGFydGljdWxhciBuZXZlciBzdHJpbmdpZnkgYW4gT1NFcnJvci9KU09OIGV4Y2Vw
+          dGlvbiBvciB2ZW5kb3IgdmFsdWUuCitJTkFDVElWRV9SRUFTT05TID0geworICAgICJQcmludGVy
+          IGV4dGVuc2lvbiBwYXRoIGlzIG5vdCBhIHJlYWwgZGlyZWN0b3J5IiwKKyAgICAiUHJpbnRlciBl
+          eHRlbnNpb24gZGlyZWN0b3J5IGlzIG5vdCByb290LW93bmVkIiwKKyAgICAiUHJpbnRlciBleHRl
+          bnNpb24gZGlyZWN0b3J5IGhhcyB1bnNhZmUgd3JpdGUgcGVybWlzc2lvbnMiLAorICAgICJVbnNh
+          ZmUgcHJpbnRlciBleHRlbnNpb24gbWFuaWZlc3QiLAorICAgICJQcmludGVyIGV4dGVuc2lvbiBt
+          YW5pZmVzdCBkb2VzIG5vdCBtYXRjaCBzaWduZWQgY2F0YWxvZyIsCisgICAgIkRyaXZlciBpbmNv
+          bXBhdGlibGUgd2l0aCB0aGUgcnVubmluZyBUdXhPUyBpbWFnZSIsCisgICAgIlVuc3VwcG9ydGVk
+          IGhvc3QgYXJjaGl0ZWN0dXJlIiwKKyAgICAiVGhpcyBkcml2ZXIgaXMgbm90IHlldCBxdWFsaWZp
+          ZWQgZm9yIGluc3RhbGxhdGlvbiIsCisgICAgIk1pc3NpbmcgbmF0aXZlIHF1YWxpZmljYXRpb24g
+          ZXZpZGVuY2UiLAorICAgICJJbnZhbGlkIHF1YWxpZmllZCBDVVBTIG1vZGVsIGlkZW50aWZpZXIi
+          LAorICAgICJUb28gbWFueSBxdWFsaWZpZWQgYXJ0aWZhY3RzIiwKKyAgICAiT25seSBpbmRlcGVu
+          ZGVudGx5IHF1YWxpZmllZCBhbWQ2NCBwYWNrYWdlcyBhcmUgc3VwcG9ydGVkIiwKKyAgICAiTWlz
+          c2luZyBxdWFsaWZpZWQgcGFja2FnZSBkaWdlc3Qgb3IgZmlsZSBtYW5pZmVzdCIsCisgICAgIklu
+          dmFsaWQgcGFja2FnZSBtZW1iZXIiLAorICAgICJJbnZhbGlkIG9yIG92ZXJsYXBwaW5nIHZlbmRv
+          ciBkZXN0aW5hdGlvbiIsCisgICAgIkludmFsaWQgZmlsZSBtb2RlIG9yIGRpZ2VzdCIsCisgICAg
+          IkludmFsaWQgc3ltbGluayB0YXJnZXQiLAorICAgICJWZW5kb3Igc3ltbGluayBjeWNsZSIsCisg
+          ICAgIlN5bWxpbmsgdGFyZ2V0IG91dHNpZGUgdmVuZG9yIHBheWxvYWQiLAorICAgICJVbnN1cHBv
+          cnRlZCBmaWxlIHR5cGUiLAorICAgICJJbnZhbGlkIEFCSSB3aXRuZXNzIiwKK30KKworZGVmIGlu
+          YWN0aXZlX3JlYXNvbihlcnJvcik6CisgICAgaWYgaXNpbnN0YW5jZShlcnJvciwgRHJpdmVyRXJy
+          b3IpIGFuZCBzdHIoZXJyb3IpIGluIElOQUNUSVZFX1JFQVNPTlM6CisgICAgICAgIHJldHVybiBz
+          dHIoZXJyb3IpCisgICAgaWYgaXNpbnN0YW5jZShlcnJvciwgRmlsZU5vdEZvdW5kRXJyb3IpOgor
+          ICAgICAgICByZXR1cm4gIlJlcXVpcmVkIGZpbGUgb3IgZGlyZWN0b3J5IGFic2VudCIKKyAgICBp
+          ZiBpc2luc3RhbmNlKGVycm9yLCBQZXJtaXNzaW9uRXJyb3IpOgorICAgICAgICByZXR1cm4gIlBl
+          cm1pc3Npb24gZGVuaWVkIHJlYWRpbmcgY2FjaGUgb3IgaG9zdCB3aXRuZXNzIgorICAgIGlmIGlz
+          aW5zdGFuY2UoZXJyb3IsIChWYWx1ZUVycm9yLCBLZXlFcnJvciwgVHlwZUVycm9yKSk6CisgICAg
+          ICAgIHJldHVybiAiSW52YWxpZCBjYWNoZSByZWNvcmQgb3IgY2F0YWxvZyBmaWVsZHMiCisgICAg
+          aWYgaXNpbnN0YW5jZShlcnJvciwgT1NFcnJvcik6CisgICAgICAgIHJldHVybiAiQ2Fubm90IHJl
+          YWQgY2FjaGUgb3IgaG9zdCB3aXRuZXNzIgorICAgIHJldHVybiAiVmFsaWRhdGlvbiBmYWlsZWQi
+          CisKK2RlZiBjb21wYXRpYmxlX2RyaXZlcnMoY2F0YWxvZywgdmVyc2lvbiwgc3RhdGU9U1RBVEUs
+          IGhvc3Q9SE9TVCwgKiwgZGlhZ25vc3RpY3M9RmFsc2UpOgogICAgICIiIkZpbmQgbG9jYWwgb3B0
+          LWlucyB3aXRob3V0IHRydXN0aW5nL3Byb2Nlc3NpbmcgbXV0YWJsZSBkaXNrIGltYWdlcy4iIiIK
+          ICAgICByZXN1bHQgPSBbXQorICAgIGRlZiByZXBvcnQobGFiZWwsIHN0YWdlLCBlcnJvcik6Cisg
+          ICAgICAgIGlmIGRpYWdub3N0aWNzOgorICAgICAgICAgICAgcHJpbnQoZiJQcmludGVyIGV4dGVu
+          c2lvbiB7bGFiZWx9IGluYWN0aXZlICh7c3RhZ2V9KToge2luYWN0aXZlX3JlYXNvbihlcnJvcil9
+          IiwgZmlsZT1zeXMuc3RkZXJyKQogICAgIHRyeToKICAgICAgICAgc2FmZV9zdGF0ZV9kaXJlY3Rv
+          cnkoc3RhdGUpCiAgICAgICAgIHNhZmVfc3RhdGVfZGlyZWN0b3J5KHN0YXRlIC8gdmVyc2lvbikK
+          LSAgICBleGNlcHQgKE9TRXJyb3IsIERyaXZlckVycm9yKToKKyAgICBleGNlcHQgKE9TRXJyb3Is
+          IERyaXZlckVycm9yKSBhcyBlcnJvcjoKKyAgICAgICAgcmVwb3J0KCJjYWNoZSIsICJjdXJyZW50
+          IGltYWdlIGRpcmVjdG9yeSIsIGVycm9yKQogICAgICAgICByZXR1cm4gcmVzdWx0CiAgICAgZm9y
+          IGRyaXZlciBpbiBjYXRhbG9nLnZhbHVlcygpOgorICAgICAgICBpZiBkcml2ZXJbInN0YXR1cyJd
+          ICE9ICJxdWFsaWZpZWQiOgorICAgICAgICAgICAgY29udGludWUKKyAgICAgICAgbGFiZWwgPSBk
+          cml2ZXIuZ2V0KCJpZCIpCisgICAgICAgIGlmIG5vdCBpc2luc3RhbmNlKGxhYmVsLCBzdHIpIG9y
+          IG5vdCBJRC5mdWxsbWF0Y2gobGFiZWwpOgorICAgICAgICAgICAgbGFiZWwgPSAiaW52YWxpZC1p
+          ZCIKICAgICAgICAgdHJ5OgogICAgICAgICAgICAgdmVyaWZ5X2FiaShkcml2ZXIsIGhvc3QpCisg
+          ICAgICAgIGV4Y2VwdCAoT1NFcnJvciwgVmFsdWVFcnJvciwgS2V5RXJyb3IsIFR5cGVFcnJvciwg
+          RHJpdmVyRXJyb3IpIGFzIGVycm9yOgorICAgICAgICAgICAgcmVwb3J0KGxhYmVsLCAiaG9zdCBB
+          QkkvY2F0YWxvZyIsIGVycm9yKQorICAgICAgICAgICAgY29udGludWUKKyAgICAgICAgdHJ5Ogog
+          ICAgICAgICAgICAgaW5zdGFsbGVkX3JlY29yZChkcml2ZXIsIHZlcnNpb24sIHN0YXRlKQotICAg
+          ICAgICAgICAgcmVzdWx0LmFwcGVuZChkcml2ZXIpCi0gICAgICAgIGV4Y2VwdCAoT1NFcnJvciwg
+          VmFsdWVFcnJvciwgS2V5RXJyb3IsIFR5cGVFcnJvciwgRHJpdmVyRXJyb3IpOgorICAgICAgICBl
+          eGNlcHQgKE9TRXJyb3IsIFZhbHVlRXJyb3IsIEtleUVycm9yLCBUeXBlRXJyb3IsIERyaXZlckVy
+          cm9yKSBhcyBlcnJvcjoKKyAgICAgICAgICAgIHJlcG9ydChsYWJlbCwgImluc3RhbGxlZCByZWNv
+          cmQiLCBlcnJvcikKICAgICAgICAgICAgIGNvbnRpbnVlCisgICAgICAgIHJlc3VsdC5hcHBlbmQo
+          ZHJpdmVyKQogICAgIHJldHVybiByZXN1bHQKIAorCiBkZWYgcnVudGltZV9pbWFnZShkcml2ZXIs
+          IHJ1bnRpbWU9UlVOVElNRSk6CiAgICAgcmV0dXJuIHJ1bnRpbWUgLyAoZXh0ZW5zaW9uX25hbWUo
+          ZHJpdmVyKSArICIucmF3IikKIApAQCAtNDMyLDcgKzQ5MCw3IEBAIGRlZiBwcmVwYXJlKGNhdGFs
+          b2c9Q0FUQUxPRywgc3RhdGU9U1RBVEUsIGhvc3Q9SE9TVCwgb3NyZWxlYXNlPU9TX1JFTEVBU0Us
+          IHJ1bnRpCiAgICAgICAgICAgICBwYXRoLnVubGluaygpCiAgICAgdmVyc2lvbiA9IGhvc3RfdmVy
+          c2lvbihvc3JlbGVhc2UpCiAgICAgYWN0aXZlID0gW10KLSAgICBmb3IgZHJpdmVyIGluIGNvbXBh
+          dGlibGVfZHJpdmVycyhsb2FkX2NhdGFsb2coY2F0YWxvZyksIHZlcnNpb24sIHN0YXRlLCBob3N0
+          KToKKyAgICBmb3IgZHJpdmVyIGluIGNvbXBhdGlibGVfZHJpdmVycyhsb2FkX2NhdGFsb2coY2F0
+          YWxvZyksIHZlcnNpb24sIHN0YXRlLCBob3N0LCBkaWFnbm9zdGljcz1UcnVlKToKICAgICAgICAg
+          dHJ5OgogICAgICAgICAgICAgd2l0aCB0ZW1wZmlsZS5UZW1wb3JhcnlEaXJlY3RvcnkocHJlZml4
+          PSIuYnVpbGQtIiwgZGlyPXJ1bnRpbWUpIGFzIHRlbXBvcmFyeToKICAgICAgICAgICAgICAgICB3
+          b3JrID0gUGF0aCh0ZW1wb3JhcnkpCkBAIC01MTAsNyArNTY4LDExIEBAIGRlZiBpbnN0YWxsKGRy
+          aXZlciwgc3RyZWFtKToKICAgICB3aXRoIHRlbXBmaWxlLlRlbXBvcmFyeURpcmVjdG9yeShwcmVm
+          aXg9Ii5zdGFnaW5nLSIsIGRpcj1TVEFURSkgYXMgZGlyZWN0b3J5OgogICAgICAgICB3b3JrID0g
+          UGF0aChkaXJlY3RvcnkpCiAgICAgICAgIHJlc3VsdCA9IHdvcmsgLyAiZHJpdmVyIgotICAgICAg
+          ICByZXN1bHQubWtkaXIoKQorICAgICAgICAjIHBrZXhlYyBjYW4gaW5oZXJpdCB0aGUgY2FsbGVy
+          J3MgdW1hc2suIFRoZSBzdGF0ZSBkaXJlY3RvcnkgbXVzdAorICAgICAgICAjIG5ldmVyIGJlY29t
+          ZSBncm91cC13cml0YWJsZSAoZS5nLiB1bWFzayAwMDAyIC0+IG1vZGUgMDc3NSksIG9yIHRoZQor
+          ICAgICAgICAjIGluZGVwZW5kZW50bHkgY2hlY2tlZCBwcmVwYXJhdGlvbiBzZXJ2aWNlIHNpbGVu
+          dGx5IHJlamVjdHMgaXQuCisgICAgICAgIHJlc3VsdC5ta2Rpcihtb2RlPTBvNzAwKQorICAgICAg
+          ICByZXN1bHQuY2htb2QoMG83MDApCiAgICAgICAgIGZvciBpbmRleCwgKF8sIGRhdGEpIGluIGVu
+          dW1lcmF0ZShyZWFkX2FydGlmYWN0cyhzdHJlYW0sIGRyaXZlcikpOgogICAgICAgICAgICAgYXJ0
+          aWZhY3QgPSByZXN1bHQgLyBhcnRpZmFjdF9uYW1lKGluZGV4KQogICAgICAgICAgICAgYXJ0aWZh
+          Y3Qud3JpdGVfYnl0ZXMoZGF0YSkKQEAgLTUxOCw2ICs1ODAsOSBAQCBkZWYgaW5zdGFsbChkcml2
+          ZXIsIHN0cmVhbSk6CiAgICAgICAgIG1hcmtlciA9IHJlc3VsdCAvICJtYW5pZmVzdC5qc29uIgog
+          ICAgICAgICBtYXJrZXIud3JpdGVfdGV4dChqc29uLmR1bXBzKG1hbmlmZXN0X2Zvcihkcml2ZXIs
+          dmVyc2lvbikpICsgIlxuIikKICAgICAgICAgbWFya2VyLmNobW9kKDBvNjQ0KQorICAgICAgICBz
+          YWZlX3N0YXRlX2RpcmVjdG9yeShyZXN1bHQpCisgICAgICAgIGlmIHN0YXQuU19JTU9ERShyZXN1
+          bHQubHN0YXQoKS5zdF9tb2RlKSAhPSAwbzcwMDoKKyAgICAgICAgICAgIHJhaXNlIERyaXZlckVy
+          cm9yKCJVbmV4cGVjdGVkIHByaW50ZXIgZXh0ZW5zaW9uIHN0YWdpbmcgbW9kZSIpCiAgICAgICAg
+          ICMgVGhlIHByZXBhcmF0aW9uIHNlcnZpY2UgY29uc3RydWN0cyB0aGUgaW1hZ2UgZnJvbSB0aG9z
+          ZSBleGFjdAogICAgICAgICAjIGF1dGhlbnRpY2F0ZWQgYnl0ZXMgb24gcmVzdGFydC4gSWYgaXQg
+          ZmFpbHMgb3IgQ1VQUyBjYW5ub3Qgc2VlIHRoZQogICAgICAgICAjIGV4YWN0IG1vZGVsIGlkZW50
+          aWZpZXJzLCBwdWJsaXNoKCkgcmVzdG9yZXMgdGhlIG9sZCBvcHQtaW4uCmRpZmYgLS1naXQgYS90
+          ZXN0cy90ZXN0X3ByaW50ZXJfZHJpdmVycy5weSBiL3Rlc3RzL3Rlc3RfcHJpbnRlcl9kcml2ZXJz
+          LnB5CmluZGV4IGUwN2M2OTMuLjEzMDVkYTMgMTAwNjQ0Ci0tLSBhL3Rlc3RzL3Rlc3RfcHJpbnRl
+          cl9kcml2ZXJzLnB5CisrKyBiL3Rlc3RzL3Rlc3RfcHJpbnRlcl9kcml2ZXJzLnB5CkBAIC0zLDYg
+          KzMsOSBAQCBpbXBvcnQgaGFzaGxpYgogaW1wb3J0IGltcG9ydGxpYi51dGlsCiBpbXBvcnQgaW8K
+          IGltcG9ydCBqc29uCitpbXBvcnQgb3MKK2ltcG9ydCBzdGF0CitpbXBvcnQgdHlwZXMKIGZyb20g
+          cGF0aGxpYiBpbXBvcnQgUGF0aAogaW1wb3J0IHN0cnVjdAogaW1wb3J0IHN1YnByb2Nlc3MKQEAg
+          LTE2OCw2ICsxNzEsNTcgQEAgY2xhc3MgRHJpdmVycyh1bml0dGVzdC5UZXN0Q2FzZSk6CiAgICAg
+          ICAgIG9zcmVsZWFzZS53cml0ZV90ZXh0KCJJRD10dXhvc1xuVkVSU0lPTl9JRD0iK3ZlcnNpb24r
+          IlxuSU1BR0VfVkVSU0lPTj0iK3ZlcnNpb24rIlxuIikKICAgICAgICAgcmV0dXJuIHdvcmssc3Rh
+          dGUscnVudGltZSxkaXJlY3RvcnksY2F0YWxvZyxvc3JlbGVhc2UsdmVyc2lvbixkcml2ZXIKIAor
+          ICAgIGRlZiB0ZXN0X2luc3RhbGxfc3RhZ2VzX2V4YWN0X3NhZmVfbW9kZV91bmRlcl9hbWJpZW50
+          X3VtYXNrcyhzZWxmKToKKyAgICAgICAgcmVhbF9zYWZlPWRyaXZlcmN0bC5zYWZlX3N0YXRlX2Rp
+          cmVjdG9yeQorICAgICAgICByZWFsX3ZlcmlmeT1kcml2ZXJjdGwudmVyaWZ5X2FiaQorICAgICAg
+          ICB2ZXJzaW9uPSIyMDI2MTIyOTE0MjEwNyIKKyAgICAgICAgZHJpdmVyPWZpeHR1cmUoKQorICAg
+          ICAgICBjbGFzcyBSb290TW9kZVdpdG5lc3M6CisgICAgICAgICAgICAjIEFjdHVhbCBmaWxlc3lz
+          dGVtIHR5cGUgYW5kIHBlcm1pc3Npb25zOyBtb2RlbCByb290IG93bmVyc2hpcAorICAgICAgICAg
+          ICAgIyBvbmx5LCBvbWl0dGluZyB1bnJlbGF0ZWQgL3RtcCBhbmNlc3RyeSBpbiB0aGlzIHVzZXIt
+          cnVuIHRlc3QuCisgICAgICAgICAgICBwYXJlbnRzPSgpCisgICAgICAgICAgICBkZWYgX19pbml0
+          X18oc2VsZixwYXRoKTogc2VsZi5wYXRoPXBhdGgKKyAgICAgICAgICAgIGRlZiBsc3RhdChzZWxm
+          KToKKyAgICAgICAgICAgICAgICByZXR1cm4gdHlwZXMuU2ltcGxlTmFtZXNwYWNlKHN0X21vZGU9
+          c2VsZi5wYXRoLmxzdGF0KCkuc3RfbW9kZSxzdF91aWQ9MCkKKyAgICAgICAgZGVmIHNhZmVfYXNf
+          cm9vdChwYXRoLGNyZWF0ZT1GYWxzZSxtb2RlPTBvNzU1KToKKyAgICAgICAgICAgIGlmIGNyZWF0
+          ZTogcGF0aC5ta2Rpcihtb2RlPW1vZGUsZXhpc3Rfb2s9VHJ1ZSkKKyAgICAgICAgICAgIHJlYWxf
+          c2FmZShSb290TW9kZVdpdG5lc3MocGF0aCkpCisgICAgICAgIGRlZiBzZWN1cmVfYXNfcm9vdChw
+          YXRoKToKKyAgICAgICAgICAgIGluZm89cGF0aC5sc3RhdCgpCisgICAgICAgICAgICByZXR1cm4g
+          c3RhdC5TX0lTUkVHKGluZm8uc3RfbW9kZSkgYW5kIG5vdCBpbmZvLnN0X21vZGUgJiAwbzAyMgor
+          ICAgICAgICBmb3IgbWFzayBpbiAoMG8wMjIsMG8wMDIsMG8wMDAsMG8wNzcpOgorICAgICAgICAg
+          ICAgd2l0aCBzZWxmLnN1YlRlc3QodW1hc2s9ZiJ7bWFzazowNG99IiksIHRlbXBmaWxlLlRlbXBv
+          cmFyeURpcmVjdG9yeShkaXI9c2VsZi53b3JrLm5hbWUpIGFzIHRtcDoKKyAgICAgICAgICAgICAg
+          ICBzdGF0ZT1QYXRoKHRtcCkvInN0YXRlIgorICAgICAgICAgICAgICAgIHByZXZpb3VzPW9zLnVt
+          YXNrKG1hc2spCisgICAgICAgICAgICAgICAgdHJ5OgorICAgICAgICAgICAgICAgICAgICB3aXRo
+          IHBhdGNoLm9iamVjdChkcml2ZXJjdGwsIlNUQVRFIixzdGF0ZSksIHBhdGNoLm9iamVjdChkcml2
+          ZXJjdGwsImhvc3RfdmVyc2lvbiIscmV0dXJuX3ZhbHVlPXZlcnNpb24pLCBwYXRjaC5vYmplY3Qo
+          ZHJpdmVyY3RsLCJzYWZlX3N0YXRlX2RpcmVjdG9yeSIsc2lkZV9lZmZlY3Q9c2FmZV9hc19yb290
+          KSwgcGF0Y2gub2JqZWN0KGRyaXZlcmN0bCwic2VjdXJlX2ZpbGUiLHNpZGVfZWZmZWN0PXNlY3Vy
+          ZV9hc19yb290KSwgcGF0Y2gub2JqZWN0KGRyaXZlcmN0bCwidmVyaWZ5X2FiaSIsc2lkZV9lZmZl
+          Y3Q9bGFtYmRhIGVudHJ5LGhvc3Q9c2VsZi5ob3N0OnJlYWxfdmVyaWZ5KGVudHJ5LGhvc3QpKSwg
+          cGF0Y2gub2JqZWN0KGRyaXZlcmN0bCwicmVhZF9hcnRpZmFjdHMiLHJldHVybl92YWx1ZT1bKGRy
+          aXZlclsiYXJ0aWZhY3RzIl1bMF0sREFUQSldKSwgcGF0Y2gub2JqZWN0KGRyaXZlcmN0bCwicHVi
+          bGlzaCIsc2lkZV9lZmZlY3Q9bGFtYmRhIHN0YWdpbmcsdGFyZ2V0LGVudHJ5OnN0YWdpbmcucmVu
+          YW1lKHRhcmdldCkpOgorICAgICAgICAgICAgICAgICAgICAgICAgZHJpdmVyY3RsLmluc3RhbGwo
+          ZHJpdmVyLGlvLkJ5dGVzSU8oKSkKKyAgICAgICAgICAgICAgICAgICAgICAgIHRhcmdldD1zdGF0
+          ZS92ZXJzaW9uL2RyaXZlclsiaWQiXQorICAgICAgICAgICAgICAgICAgICAgICAgc2VsZi5hc3Nl
+          cnRFcXVhbChzdGF0LlNfSU1PREUodGFyZ2V0LmxzdGF0KCkuc3RfbW9kZSksMG83MDApCisgICAg
+          ICAgICAgICAgICAgICAgICAgICBzZWxmLmFzc2VydEVxdWFsKGRyaXZlcmN0bC5pbnN0YWxsZWRf
+          cmVjb3JkKGRyaXZlcix2ZXJzaW9uLHN0YXRlKSx0YXJnZXQpCisgICAgICAgICAgICAgICAgICAg
+          ICAgICBzZWxmLmFzc2VydEVxdWFsKGRyaXZlcmN0bC5jb21wYXRpYmxlX2RyaXZlcnMoeyJjYW5v
+          bi1paiI6ZHJpdmVyfSx2ZXJzaW9uLHN0YXRlLHNlbGYuaG9zdCksW2RyaXZlcl0pCisgICAgICAg
+          ICAgICAgICAgZmluYWxseToKKyAgICAgICAgICAgICAgICAgICAgb3MudW1hc2socHJldmlvdXMp
+          CisKKyAgICBkZWYgdGVzdF9jb21wYXRpYmxlX2RyaXZlcl9kaWFnbm9zdGljc19hcmVfcHJlY2lz
+          ZV9hbmRfcGF0aF9mcmVlKHNlbGYpOgorICAgICAgICB3b3JrLHN0YXRlLHJ1bnRpbWUsZGlyZWN0
+          b3J5LGNhdGFsb2csb3NyZWxlYXNlLHZlcnNpb24sZHJpdmVyPXNlbGYuaW5zdGFsbGVkKCkKKyAg
+          ICAgICAgIyBTaW11bGF0ZSBhY3R1YWwgcHJlLWV4dHJhY3Rpb24gcmVqZWN0aW9uIGNsYXNzZXM7
+          IHByaXZhdGUgcGF0aHMgb3IKKyAgICAgICAgIyBtYWxmb3JtZWQgcmVjb3JkIHRleHQgbXVzdCBu
+          ZXZlciBiZSBjb3BpZWQgaW50byB0aGUgam91cm5hbC4KKyAgICAgICAgcHJpdmF0ZT0iL2hvbWUv
+          cHJpdmF0ZS9jdXN0b21lci1zZWNyZXQuZGViIgorICAgICAgICBjYXNlcz1bCisgICAgICAgICAg
+          ICAoImluc3RhbGxlZCByZWNvcmQiLGRyaXZlcmN0bC5Ecml2ZXJFcnJvcigiUHJpbnRlciBleHRl
+          bnNpb24gZGlyZWN0b3J5IGhhcyB1bnNhZmUgd3JpdGUgcGVybWlzc2lvbnMiKSwidW5zYWZlIHdy
+          aXRlIHBlcm1pc3Npb25zIiksCisgICAgICAgICAgICAoImluc3RhbGxlZCByZWNvcmQiLEZpbGVO
+          b3RGb3VuZEVycm9yKDIsIk5vIHN1Y2ggZmlsZSIscHJpdmF0ZSksIlJlcXVpcmVkIGZpbGUgb3Ig
+          ZGlyZWN0b3J5IGFic2VudCIpLAorICAgICAgICAgICAgKCJpbnN0YWxsZWQgcmVjb3JkIixqc29u
+          LkpTT05EZWNvZGVFcnJvcihwcml2YXRlLCJub3QtanNvbiIsMCksIkludmFsaWQgY2FjaGUgcmVj
+          b3JkIG9yIGNhdGFsb2cgZmllbGRzIiksCisgICAgICAgICAgICAoImhvc3QgQUJJL2NhdGFsb2ci
+          LGRyaXZlcmN0bC5Ecml2ZXJFcnJvcigiRHJpdmVyIGluY29tcGF0aWJsZSB3aXRoIHRoZSBydW5u
+          aW5nIFR1eE9TIGltYWdlIiksIkRyaXZlciBpbmNvbXBhdGlibGUiKSwKKyAgICAgICAgICAgICgi
+          aG9zdCBBQkkvY2F0YWxvZyIsUGVybWlzc2lvbkVycm9yKDEzLCJQZXJtaXNzaW9uIGRlbmllZCIs
+          cHJpdmF0ZSksIlBlcm1pc3Npb24gZGVuaWVkIHJlYWRpbmcgY2FjaGUgb3IgaG9zdCB3aXRuZXNz
+          IiksCisgICAgICAgIF0KKyAgICAgICAgZm9yIHN0YWdlLGVycm9yLHJlYXNvbiBpbiBjYXNlczoK
+          KyAgICAgICAgICAgIHdpdGggc2VsZi5zdWJUZXN0KHN0YWdlPXN0YWdlLHJlYXNvbj1yZWFzb24p
+          LCBwYXRjaC5vYmplY3QoZHJpdmVyY3RsLCJzYWZlX3N0YXRlX2RpcmVjdG9yeSIpLCBwYXRjaC5v
+          YmplY3QoZHJpdmVyY3RsLCJ2ZXJpZnlfYWJpIixzaWRlX2VmZmVjdD1lcnJvciBpZiBzdGFnZT09
+          Imhvc3QgQUJJL2NhdGFsb2ciIGVsc2UgTm9uZSksIHBhdGNoLm9iamVjdChkcml2ZXJjdGwsImlu
+          c3RhbGxlZF9yZWNvcmQiLHNpZGVfZWZmZWN0PWVycm9yIGlmIHN0YWdlPT0iaW5zdGFsbGVkIHJl
+          Y29yZCIgZWxzZSBOb25lKSwgcGF0Y2goInN5cy5zdGRlcnIiLG5ld19jYWxsYWJsZT1pby5TdHJp
+          bmdJTykgYXMgbG9nOgorICAgICAgICAgICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwoZHJpdmVyY3Rs
+          LmNvbXBhdGlibGVfZHJpdmVycyh7ImNhbm9uLWlqIjpkcml2ZXJ9LHZlcnNpb24sc3RhdGUsc2Vs
+          Zi5ob3N0LGRpYWdub3N0aWNzPVRydWUpLFtdKQorICAgICAgICAgICAgICAgIHNlbGYuYXNzZXJ0
+          SW4oZiJjYW5vbi1paiBpbmFjdGl2ZSAoe3N0YWdlfSkiLGxvZy5nZXR2YWx1ZSgpKQorICAgICAg
+          ICAgICAgICAgIHNlbGYuYXNzZXJ0SW4ocmVhc29uLGxvZy5nZXR2YWx1ZSgpKQorICAgICAgICAg
+          ICAgICAgIHNlbGYuYXNzZXJ0Tm90SW4ocHJpdmF0ZSxsb2cuZ2V0dmFsdWUoKSkKKwogICAgIGRl
+          ZiB0ZXN0X3N0YXRpY19kcm9waW5fdXNlc19vbmx5X3F1YWxpZmllZF9jYXRhbG9nX2lkcyhzZWxm
+          KToKICAgICAgICAgZHJpdmVyPWZpeHR1cmUoKQogICAgICAgICBuYXRpdmU9eyJpZCI6ImZyZWUi
+          LCAic3RhdHVzIjoibmF0aXZlIn0K
+          PATCH_B64
+          printf '%s  %s\n' "$PATCH_SHA256" "$RUNNER_TEMP/umask-diagnostics.patch" | sha256sum --strict -c -
+          patchsrc="$RUNNER_TEMP/pr48-patch-source"
+          mkdir -p "$patchsrc/printer-drivers" "$patchsrc/tests"
+          cp printer-drivers/driverctl.py "$patchsrc/printer-drivers/"
+          cp tests/test_printer_drivers.py "$patchsrc/tests/"
+          (
+            cd "$patchsrc"
+            git apply --check "$RUNNER_TEMP/umask-diagnostics.patch"
+            git apply "$RUNNER_TEMP/umask-diagnostics.patch"
+            test "$(git hash-object printer-drivers/driverctl.py)" = 62cbb9c69f35683e29893307d24910c7fd8a8f2d
+            test "$(git hash-object tests/test_printer_drivers.py)" = 1305da36e15cb5a570188d98363d23ef367c433c
+          )
+          mkdir -p work/qa
+          cp "$original/$INPUT_ISO" "$INPUT_ISO"
+          unsquashfs -d work/peripheral-fixture "$original/$INPUT_RAW"
+          touch work/peripheral-fixture/peripheral-native-mode
+          (cd work/peripheral-fixture && sha256sum --strict -c SHA256SUMS)
+          mkdir work/peripheral-fixture/printer-qa
+          cp printer-drivers/{admin.rules,ui.py,manage,prepare-coordinator.py,render-dropin.py,org.tuxos.printer-drivers.policy,tuxos-printer-drivers-prepare.service} work/peripheral-fixture/printer-qa/
+          cp "$patchsrc/printer-drivers/driverctl.py" work/peripheral-fixture/printer-qa/
+          cp tests/printer-qa.ppd tests/printer-qa-failure.py work/peripheral-fixture/printer-qa/
+          cp tests/printer-qa-transaction.sh work/peripheral-fixture/printer-qa/transaction.sh
+          (cd work/peripheral-fixture/printer-qa && sha256sum -- * > SHA256SUMS)
+          (cd work/peripheral-fixture && sha256sum --strict -c SHA256SUMS)
+          mksquashfs work/peripheral-fixture "$INPUT_RAW" -noappend -no-progress -noD -noI -processors 2
+          # Confirm original signed input bytes were never changed.
+          (cd "$original" && sha256sum --strict -c qa-manifest.sha256)
+          cmp "$original/$INPUT_ISO" "$INPUT_ISO"
+          rm -rf work/peripheral-fixture "$original" "$patchsrc"
+      - name: Run exact installed native peripheral lifecycle
+        run: TUXOS_PERIPHERAL_NATIVE=1 TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/qa-only-peripheral python3 tests/boot.py
+      - name: Save original QEMU frames as PNG
+        if: always() && hashFiles('evidence/**/*.ppm') != ''
+        run: |
+          /usr/bin/python3 - <<'PYTHON'
+          from PIL import Image
+          from pathlib import Path
+          for frame in Path("evidence").rglob("*.ppm"):
+              with Image.open(frame) as picture:
+                  picture.save(frame.with_suffix(".png"))
+          PYTHON
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: qa-only-pr48-peripheral-evidence
+          path: evidence/
+          if-no-files-found: ignore
+          retention-days: 2
