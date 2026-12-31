@@ -17,19 +17,21 @@ jobs:
     timeout-minutes: 65
     env:
       EXPECTED_HEAD: 30c97d3d7c96880dd645a8a8c1e503d3fffe3b2e
+      EXPECTED_QA_PARENT: de7edb79809b7d807c4d3e995ff71e5ddbea01a9
       EXPECTED_BASE: 66e8bd50dce1a2eef2d48309eb5a67e7b4acb00b
       INPUT_RUN: '52882536662'
       INPUT_ARTIFACT: '18296174649'
       INPUT_ZIP_SHA256: abfa273d3b80d3277ae5af17173f98bee70c077dee72622c3d070977a0976a6c
       INPUT_MANIFEST_SHA256: ef53d3e1a8ae9399e8673c75b2866a6e4cb6e4102b6fa8a9060e7d6d2eaffb24
       PATCH_SHA256: d6e9333d619962c5456c5770f47c8ddfc2560f3db9b48d11780008fb19a3ffd3
+      DIAGNOSTIC_PATCH_SHA256: 283ac2cb3dddb2439f44ca5745445898decd85773a42cfd74c9b03cd12e0a2b8
       INPUT_ISO: work/qa/TuxOS-20261231015844.iso
       INPUT_RAW: work/test-update.raw
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - name: Require exact source and one workflow-only commit
         run: |
           set -euo pipefail
@@ -37,9 +39,19 @@ jobs:
           test "$GITHUB_REF" = refs/heads/qa/pr48-peripheral-30c97d3d
           test "$GITHUB_EVENT_NAME" = push
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "$EXPECTED_QA_PARENT"
+          test "$(git rev-parse HEAD^^)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse "$EXPECTED_QA_PARENT^{tree}")" = ab4d414fdaab052bd0ac2a8b2da5677251acf456
           test "$(git rev-parse "$EXPECTED_HEAD^{tree}")" = 16ec562f32c263cf02afc3e46b7998d4eed041c1
-          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t.github/workflows/qa-only-printer-peripheral.yml')"
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'M\t.github/workflows/qa-only-printer-peripheral.yml')"
+          test "$(git diff --name-status "$EXPECTED_HEAD" HEAD)" = "$(printf 'A\t.github/workflows/qa-only-printer-peripheral.yml')"
+          python3 - <<'PYTHON'
+          import json,os
+          with open(os.environ["GITHUB_EVENT_PATH"]) as event: data=json.load(event)
+          assert data["before"]==os.environ["EXPECTED_QA_PARENT"] and data["after"]==os.environ["GITHUB_SHA"]
+          assert data["created"] is False and data["deleted"] is False
+          PYTHON
+          test "$(git hash-object tests/printer-qa-transaction.sh)" = 58236526230c496fc54042c7dd79ea8c823c321b
           test "$(git hash-object printer-drivers/driverctl.py)" = d4c55c226c0950959ba17e6058cc41c0b8f97fb9
           test "$(git hash-object tests/test_printer_drivers.py)" = e07c693cf8fed14211cc7f5b06a5f05e1292cffe
       - name: Verify immutable source run and artifact metadata
@@ -337,14 +349,118 @@ jobs:
           cp printer-drivers/{admin.rules,ui.py,manage,prepare-coordinator.py,render-dropin.py,org.tuxos.printer-drivers.policy,tuxos-printer-drivers-prepare.service} work/peripheral-fixture/printer-qa/
           cp "$patchsrc/printer-drivers/driverctl.py" work/peripheral-fixture/printer-qa/
           cp tests/printer-qa.ppd tests/printer-qa-failure.py work/peripheral-fixture/printer-qa/
-          cp tests/printer-qa-transaction.sh work/peripheral-fixture/printer-qa/transaction.sh
+          # Read-only diagnostic changes are separate from the reviewed backend
+          # patch; apply solely to the copied disposable QA transaction script.
+          base64 -d >"$RUNNER_TEMP/restart-diagnostic-fixture.patch" <<'DIAGNOSTIC_B64'
+          LS0tIGEvdGVzdHMvcHJpbnRlci1xYS10cmFuc2FjdGlvbi5zaAorKysgYi90ZXN0cy9wcmludGVy
+          LXFhLXRyYW5zYWN0aW9uLnNoCkBAIC0xNzMsMTEgKzE3MywzNyBAQAogICAgIHRlc3QgLXogIiRw
+          ZW5kaW5nIgogICAgIHVzZXJfc2Vzc2lvbiBscGFkbWluIC1oIC9ydW4vY3Vwcy9jdXBzLnNvY2sg
+          LXggIiRxYV9xdWV1ZSIgPC9kZXYvbnVsbAogfQorIyBSZWFkLW9ubHkgZGlhZ25vc3RpY3Mgc2Nv
+          cGVkIHRvIHRoZSBkaXNwb3NhYmxlIHBlcmlwaGVyYWwgUUEgZ3Vlc3QuCisjIFRoZXkgZG8gbm90
+          IGFsdGVyIHJlc3RhcnQgcG9saWN5LCBmYWlsdXJlIGJlaGF2aW9yLCBydW50aW1lIG9yIGRyaXZl
+          ciBieXRlcy4KK3ByaW50ZXJfcWFfcmVzdGFydF9zbmFwc2hvdCgpIHsKKyAgICBwcmludGYgJ1FB
+          X1JFU1RBUlRfU05BUFNIT1QgJXMgdXB0aW1lPScgIiQxIgorICAgIGN1dCAtZCcgJyAtZjEgL3By
+          b2MvdXB0aW1lCisgICAgdGltZW91dCAzIHN5c3RlbWN0bCBzaG93IGN1cHMuc2VydmljZSB0dXhv
+          cy1wcmludGVyLWRyaXZlcnMtcHJlcGFyZS5zZXJ2aWNlIFwKKyAgICAgICAgLXAgSWQgLXAgTWFp
+          blBJRCAtcCBOUmVzdGFydHMgLXAgQWN0aXZlU3RhdGUgLXAgU3ViU3RhdGUgLXAgUmVzdWx0IFwK
+          KyAgICAgICAgLXAgRXhlY01haW5Db2RlIC1wIEV4ZWNNYWluU3RhdHVzIC1wIEV4ZWNTdGFydFBy
+          ZSAtcCBJbnZvY2F0aW9uSUQgXAorICAgICAgICAtcCBSZXN0YXJ0VVNlYyAtcCBUaW1lb3V0U3Rh
+          cnRVU2VjIHx8IDoKKyAgICBmb3IgcmVzdGFydF9wYXRoIGluIC9ydW4vdHV4b3MtcHJpbnRlci1k
+          cml2ZXJzL3R1eG9zLWNhbm9uLWlqLnJhdyBcCisgICAgICAgIC9ydW4vdHV4b3MtcHJpbnRlci1k
+          cml2ZXJzL3N0YXR1cy5qc29uIC9ydW4vcWEtcHJpbnRlci1iZWZvcmUtcmVzdGFydC5yYXcgXAor
+          ICAgICAgICAvcnVuL3FhLXByaW50ZXItYmVmb3JlLXJlc3RhcnQuc3RhdHVzOyBkbworICAgICAg
+          ICBpZiB0ZXN0IC1lICIkcmVzdGFydF9wYXRoIiB8fCB0ZXN0IC1MICIkcmVzdGFydF9wYXRoIjsg
+          dGhlbgorICAgICAgICAgICAgc3RhdCAtYyAnJW4gZGV2aWNlPSVkIGlub2RlPSVpIG1vZGU9JWEg
+          b3duZXI9JXU6JWcgc2l6ZT0lcyB0eXBlPSVGJyAiJHJlc3RhcnRfcGF0aCIgfHwgOgorICAgICAg
+          ICBlbHNlCisgICAgICAgICAgICBwcmludGYgJyVzIGFic2VudFxuJyAiJHJlc3RhcnRfcGF0aCIK
+          KyAgICAgICAgZmkKKyAgICBkb25lCit9CitwcmludGVyX3FhX3Jlc3RhcnRfam91cm5hbCgpIHsK
+          KyAgICBlY2hvIFFBX1JFU1RBUlRfSk9VUk5BTAorICAgIHRpbWVvdXQgNSBzeXN0ZW1jdGwgbGlz
+          dC1qb2JzIC0tbm8tcGFnZXIgfHwgOgorICAgIHRpbWVvdXQgNSBzeXN0ZW1jdGwgc3RhdHVzIGN1
+          cHMuc2VydmljZSB0dXhvcy1wcmludGVyLWRyaXZlcnMtcHJlcGFyZS5zZXJ2aWNlIC0tbm8tcGFn
+          ZXIgLWwgfHwgOgorICAgIHRpbWVvdXQgMTAgam91cm5hbGN0bCAtYiAtdSBjdXBzLnNlcnZpY2Ug
+          LXUgdHV4b3MtcHJpbnRlci1kcml2ZXJzLXByZXBhcmUuc2VydmljZSAtLW5vLXBhZ2VyIC1uIDEy
+          MCAtbyBzaG9ydC1tb25vdG9uaWMgfHwgOgorICAgIGlmIHRlc3QgLWYgL3Zhci9sb2cvY3Vwcy9l
+          cnJvcl9sb2c7IHRoZW4gdGFpbCAtbiA2MCAvdmFyL2xvZy9jdXBzL2Vycm9yX2xvZyB8fCA6OyBm
+          aQorfQogcHJpbnRlcl9xYV9hdXRvX3Jlc3RhcnQoKSB7CiAgICAgdGVzdCAiJChjYXQgL3N5cy9j
+          bGFzcy9kbWkvaWQvcHJvZHVjdF9uYW1lKSIgPSBUVVhPUy1DSQogICAgIHRlc3QgLWYgIiRpbmJv
+          eC9wZXJpcGhlcmFsLW5hdGl2ZS1tb2RlIgogICAgICMgUmVjb3JkIGFjdHVhbCBwYWNrYWdlZCB1
+          bml0IGFuZCBpbnN0YWxsZWQgbWFuYWdlciwgbmV2ZXIgb3ZlcnJpZGUgUmVzdGFydC4KLSAgICBz
+          eXN0ZW1kIC0tdmVyc2lvbiB8IGhlYWQgLTEKKyAgICBzeXN0ZW1jdGwgLS12ZXJzaW9uIHwgaGVh
+          ZCAtMQogICAgIGRwa2ctcXVlcnkgLVcgY3Vwcy1kYWVtb24gc3lzdGVtZAogICAgIGNhdCAvdXNy
+          L2xpYi9zeXN0ZW1kL3N5c3RlbS9jdXBzLnNlcnZpY2UKICAgICBzeXN0ZW1jdGwgc2hvdyBjdXBz
+          LnNlcnZpY2UgLXAgRnJhZ21lbnRQYXRoIC1wIFJlc3RhcnQgLXAgTlJlc3RhcnRzIC1wIEFmdGVy
+          IC1wIFJlcXVpcmVzIC1wIEV4ZWNTdGFydFByZQpAQCAtMTkyLDE2ICsyMTgsNTUgQEAKICAgICBy
+          dW50aW1lPS9ydW4vdHV4b3MtcHJpbnRlci1kcml2ZXJzCiAgICAgbG4gIiRydW50aW1lL3R1eG9z
+          LWNhbm9uLWlqLnJhdyIgL3J1bi9xYS1wcmludGVyLWJlZm9yZS1yZXN0YXJ0LnJhdwogICAgIGxu
+          ICIkcnVudGltZS9zdGF0dXMuanNvbiIgL3J1bi9xYS1wcmludGVyLWJlZm9yZS1yZXN0YXJ0LnN0
+          YXR1cwotICAgIGtpbGwgLUtJTEwgIiRvbGRfcGlkIgorICAgIHByaW50ZiAnUUFfUkVTVEFSVF9C
+          RUZPUkUgb2xkX3BpZD0lcyBvbGRfcmVzdGFydHM9JXNcbicgIiRvbGRfcGlkIiAiJG9sZF9yZXN0
+          YXJ0cyIKKyAgICBwcmludGVyX3FhX3Jlc3RhcnRfc25hcHNob3QgQkVGT1JFX0tJTEwKKyAgICBr
+          aWxsX3JjPTAKKyAgICBwcmludGYgJ1FBX1JFU1RBUlRfS0lMTF9SRVFVRVNUIHBpZD0lcyBzaWdu
+          YWw9S0lMTFxuJyAiJG9sZF9waWQiCisgICAga2lsbCAtS0lMTCAiJG9sZF9waWQiIHx8IGtpbGxf
+          cmM9JD8KKyAgICBwcmludGYgJ1FBX1JFU1RBUlRfS0lMTF9FWElUIHJjPSVzXG4nICIka2lsbF9y
+          YyIKKyAgICBpZiB0ZXN0ICIka2lsbF9yYyIgLW5lIDA7IHRoZW4KKyAgICAgICAgcHJpbnRlcl9x
+          YV9yZXN0YXJ0X3NuYXBzaG90IEtJTExfRkFJTEVECisgICAgICAgIHByaW50ZXJfcWFfcmVzdGFy
+          dF9qb3VybmFsCisgICAgICAgIHJldHVybiAxCisgICAgZmkKICAgICBuZXdfcGlkPTAKKyAgICBy
+          ZXN0YXJ0X3JlYWR5PW5vCiAgICAgZm9yIG4gaW4gJChzZXEgMSAxMzApOyBkbwotICAgICAgICBu
+          ZXdfcGlkPSQoc3lzdGVtY3RsIHNob3cgY3Vwcy5zZXJ2aWNlIC1wIE1haW5QSUQgLS12YWx1ZSkK
+          LSAgICAgICAgaWYgdGVzdCAiJG5ld19waWQiIC1ndCAwICYmIHRlc3QgIiRuZXdfcGlkIiAhPSAi
+          JG9sZF9waWQiICYmIHN5c3RlbWN0bCBpcy1hY3RpdmUgLS1xdWlldCBjdXBzLnNlcnZpY2U7IHRo
+          ZW4gYnJlYWs7IGZpCisgICAgICAgIGlmICEgbmV3X3BpZD0kKHN5c3RlbWN0bCBzaG93IGN1cHMu
+          c2VydmljZSAtcCBNYWluUElEIC0tdmFsdWUpOyB0aGVuCisgICAgICAgICAgICBwcmludGVyX3Fh
+          X3Jlc3RhcnRfc25hcHNob3QgIlBJRF9RVUVSWV9GQUlMRURfJG4iCisgICAgICAgICAgICBwcmlu
+          dGVyX3FhX3Jlc3RhcnRfam91cm5hbAorICAgICAgICAgICAgcmV0dXJuIDEKKyAgICAgICAgZmkK
+          KyAgICAgICAgaWYgdGVzdCAiJG5ld19waWQiIC1ndCAwICYmIHRlc3QgIiRuZXdfcGlkIiAhPSAi
+          JG9sZF9waWQiICYmIHN5c3RlbWN0bCBpcy1hY3RpdmUgLS1xdWlldCBjdXBzLnNlcnZpY2U7IHRo
+          ZW4KKyAgICAgICAgICAgIHJlc3RhcnRfcmVhZHk9eWVzCisgICAgICAgICAgICBicmVhaworICAg
+          ICAgICBmaQorICAgICAgICBjYXNlICIkbiIgaW4KKyAgICAgICAgICAgIDF8MTB8MzB8NjB8OTB8
+          MTIwfDEzMCkKKyAgICAgICAgICAgICAgICBwcmludGVyX3FhX3Jlc3RhcnRfc25hcHNob3QgIldB
+          SVRfJG4iIDs7CisgICAgICAgIGVzYWMKICAgICAgICAgc2xlZXAgMQogICAgIGRvbmUKKyAgICBp
+          ZiAhIG5ld19yZXN0YXJ0cz0kKHN5c3RlbWN0bCBzaG93IGN1cHMuc2VydmljZSAtcCBOUmVzdGFy
+          dHMgLS12YWx1ZSk7IHRoZW4KKyAgICAgICAgcHJpbnRlcl9xYV9yZXN0YXJ0X3NuYXBzaG90IFJF
+          U1RBUlRfQ09VTlRfUVVFUllfRkFJTEVECisgICAgICAgIHByaW50ZXJfcWFfcmVzdGFydF9qb3Vy
+          bmFsCisgICAgICAgIHJldHVybiAxCisgICAgZmkKKyAgICBwcmludGYgJ1FBX1JFU1RBUlRfQUZU
+          RVIgd2FpdF9pdGVyYXRpb249JXMgcmVhZHlfYmVmb3JlX2RlYWRsaW5lPSVzIG9sZF9waWQ9JXMg
+          bmV3X3BpZD0lcyBvbGRfcmVzdGFydHM9JXMgbmV3X3Jlc3RhcnRzPSVzXG4nIFwKKyAgICAgICAg
+          IiRuIiAiJHJlc3RhcnRfcmVhZHkiICIkb2xkX3BpZCIgIiRuZXdfcGlkIiAiJG9sZF9yZXN0YXJ0
+          cyIgIiRuZXdfcmVzdGFydHMiCisgICAgcHJpbnRlcl9xYV9yZXN0YXJ0X3NuYXBzaG90IEFGVEVS
+          X1dBSVQKKyAgICBwcmludGVyX3FhX3Jlc3RhcnRfam91cm5hbAorICAgICMgRXhhY3RseSB0aGUg
+          b3JpZ2luYWwgcmVzdGFydC9kZWFkbGluZSBhbmQgaW5vZGUgZ2F0ZXM7IGV4cGxpY2l0bHkKKyAg
+          ICAjIHJlcXVpcmUgYW4gYWN0aXZlIG5ldyBzY2hlZHVsZXIgYW5kIGJvdGggcmVhbCBuZXcgcnVu
+          dGltZSBmaWxlcy4KKyAgICB0ZXN0ICIkcmVzdGFydF9yZWFkeSIgPSB5ZXMKICAgICB0ZXN0ICIk
+          bmV3X3BpZCIgLWd0IDAKICAgICB0ZXN0ICIkbmV3X3BpZCIgIT0gIiRvbGRfcGlkIgotICAgIHRl
+          c3QgIiQoc3lzdGVtY3RsIHNob3cgY3Vwcy5zZXJ2aWNlIC1wIE5SZXN0YXJ0cyAtLXZhbHVlKSIg
+          LWd0ICIkb2xkX3Jlc3RhcnRzIgorICAgIHN5c3RlbWN0bCBpcy1hY3RpdmUgLS1xdWlldCBjdXBz
+          LnNlcnZpY2UKKyAgICB0ZXN0ICIkbmV3X3Jlc3RhcnRzIiAtZ3QgIiRvbGRfcmVzdGFydHMiCisg
+          ICAgdGVzdCAtZiAiJHJ1bnRpbWUvdHV4b3MtY2Fub24taWoucmF3IgorICAgIHRlc3QgISAtTCAi
+          JHJ1bnRpbWUvdHV4b3MtY2Fub24taWoucmF3IgorICAgIHRlc3QgLWYgIiRydW50aW1lL3N0YXR1
+          cy5qc29uIgorICAgIHRlc3QgISAtTCAiJHJ1bnRpbWUvc3RhdHVzLmpzb24iCiAgICAgdGVzdCAi
+          JChzdGF0IC1jICVkOiVpICIkcnVudGltZS90dXhvcy1jYW5vbi1pai5yYXciKSIgIT0gIiQoc3Rh
+          dCAtYyAlZDolaSAvcnVuL3FhLXByaW50ZXItYmVmb3JlLXJlc3RhcnQucmF3KSIKICAgICB0ZXN0
+          ICIkKHN0YXQgLWMgJWQ6JWkgIiRydW50aW1lL3N0YXR1cy5qc29uIikiICE9ICIkKHN0YXQgLWMg
+          JWQ6JWkgL3J1bi9xYS1wcmludGVyLWJlZm9yZS1yZXN0YXJ0LnN0YXR1cykiCiAgICAgcm0gL3J1
+          bi9xYS1wcmludGVyLWJlZm9yZS1yZXN0YXJ0LnJhdyAvcnVuL3FhLXByaW50ZXItYmVmb3JlLXJl
+          c3RhcnQuc3RhdHVzCg==
+          DIAGNOSTIC_B64
+          printf '%s  %s\n' "$DIAGNOSTIC_PATCH_SHA256" "$RUNNER_TEMP/restart-diagnostic-fixture.patch" | sha256sum --strict -c -
+          diagroot="$RUNNER_TEMP/pr48-restart-diagnostic"
+          mkdir -p "$diagroot/tests"
+          cp tests/printer-qa-transaction.sh "$diagroot/tests/"
+          (
+            cd "$diagroot"
+            git apply --check "$RUNNER_TEMP/restart-diagnostic-fixture.patch"
+            git apply "$RUNNER_TEMP/restart-diagnostic-fixture.patch"
+            test "$(git hash-object tests/printer-qa-transaction.sh)" = 8876096d6d04d367026421ae304a7fdde33a15d5
+            bash -n tests/printer-qa-transaction.sh
+          )
+          cp "$diagroot/tests/printer-qa-transaction.sh" work/peripheral-fixture/printer-qa/transaction.sh
           (cd work/peripheral-fixture/printer-qa && sha256sum -- * > SHA256SUMS)
           (cd work/peripheral-fixture && sha256sum --strict -c SHA256SUMS)
           mksquashfs work/peripheral-fixture "$INPUT_RAW" -noappend -no-progress -noD -noI -processors 2
           # Confirm original signed input bytes were never changed.
           (cd "$original" && sha256sum --strict -c qa-manifest.sha256)
           cmp "$original/$INPUT_ISO" "$INPUT_ISO"
-          rm -rf work/peripheral-fixture "$original" "$patchsrc"
+          rm -rf work/peripheral-fixture "$original" "$patchsrc" "$diagroot"
       - name: Run exact installed native peripheral lifecycle
         run: TUXOS_PERIPHERAL_NATIVE=1 TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/qa-only-peripheral python3 tests/boot.py
       - name: Save original QEMU frames as PNG
