@@ -1,0 +1,10 @@
+// systemd-homed sudo membership is dynamic and may not be enumerated by
+// Debian's default administrator identity rule. Select the requesting
+// administrator for this one action; do not grant authorization.
+// The action's unchanged auth_admin policy still requires authentication.
+polkit.addAdminRule(function(action, subject) {
+    if (action.id === "org.tuxos.printer-drivers.manage" &&
+        subject.isInGroup("sudo")) {
+        return ["unix-user:" + subject.user];
+    }
+});

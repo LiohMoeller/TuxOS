@@ -50,8 +50,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 20
-      - name: Check hardware manifest, update recovery evidence and localized release notes
-        run: python3 -m unittest tests.test_hardware_support tests.test_dirty_slot tests.test_release_notes
+      - name: Check hardware manifest, printer extension safety, update recovery and localized notes
+        run: python3 -m unittest tests.test_hardware_support tests.test_dirty_slot tests.test_release_notes tests.test_printer_drivers
       - uses: actions/download-artifact@v5
         with:
           name: sysupdated
@@ -280,6 +280,12 @@ jobs:
           unsquashfs -d work/peripheral-fixture work/test-update.raw
           touch work/peripheral-fixture/peripheral-native-mode
           (cd work/peripheral-fixture && sha256sum --strict -c SHA256SUMS)
+          mkdir work/peripheral-fixture/printer-qa
+          cp printer-drivers/{admin.rules,driverctl.py,ui.py,manage,prepare-coordinator.py,render-dropin.py,org.tuxos.printer-drivers.policy,tuxos-printer-drivers-prepare.service} work/peripheral-fixture/printer-qa/
+          cp tests/printer-qa.ppd work/peripheral-fixture/printer-qa/
+          cp tests/printer-qa-failure.py work/peripheral-fixture/printer-qa/
+          cp tests/printer-qa-transaction.sh work/peripheral-fixture/printer-qa/transaction.sh
+          (cd work/peripheral-fixture/printer-qa && sha256sum -- * > SHA256SUMS)
           mksquashfs work/peripheral-fixture work/peripheral-test.raw -noappend -no-progress -noD -noI -processors 2
           mv work/peripheral-test.raw work/test-update.raw
           rm -rf work/peripheral-fixture

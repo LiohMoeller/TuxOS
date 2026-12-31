@@ -303,6 +303,28 @@ PYTHON
             grep -i -m1 "$driver" /run/qa-cups-models
         done
         echo QA_PERIPHERAL_DRIVER_CATALOG
+        . "$inbox/printer-qa/transaction.sh"
+        printer_qa_setup initial
+        printer_qa_install
+        printer_qa_assert_active
+        # Ordinary IPP Everywhere printing must still work while the
+        # optional extension is mounted in the CUPS service namespace.
+        user_session timeout 45 lpadmin -h /run/cups/cups.sock -p TuxOSQAPrivate -E -v ipp://10.0.2.2:8632/ipp/print -m everywhere </dev/null
+        user_session lpstat -v TuxOSQAPrivate | grep -F 'ipp://10.0.2.2:8632/ipp/print'
+        test -s /usr/share/cups/data/testprint
+        user_session lp -d TuxOSQAPrivate -t TuxOSQAExtension /usr/share/cups/data/testprint
+        for n in $(seq 1 90); do
+            pending=$(user_session lpstat -o TuxOSQAPrivate)
+            test -n "$pending" || break
+            sleep 1
+        done
+        test -z "$pending"
+        user_session lpadmin -h /run/cups/cups.sock -x TuxOSQAPrivate </dev/null
+        echo QA_PERIPHERAL_SCOPED_PRINT
+        printer_qa_auto_restart
+        printer_qa_fault_recovery
+        printer_qa_tamper
+        echo QA_PERIPHERAL_SCOPED_PRINTER_EXTENSION
         test "$(systemctl is-enabled packagekit.service)" = masked
         # Model an existing installation with the untouched Debian default
         # persisted in /etc, and a custom config which must stay intact.
@@ -537,6 +559,10 @@ else
             systemctl restart cups.service
             sha256sum --strict -c /run/qa-cups-migrated.sha256
             cupsd -t
+            . "$inbox/printer-qa/transaction.sh"
+            printer_qa_setup updated
+            printer_qa_assert_inactive
+            echo QA_PERIPHERAL_DRIVER_OTA_DISABLED
             echo QA_PERIPHERAL_CUPS_OTA_MIGRATION
             printf '%s\n' http://127.0.0.1:8080 >/run/tuxos-qa-feed-url
             mount --bind /run/tuxos-qa-feed-url /usr/lib/tuxupdate/feed
@@ -593,6 +619,13 @@ else
             trap - EXIT
             echo QA_AUTO_FALLBACK
         else
+            if test -f "$inbox/peripheral-native-mode"; then
+                . "$inbox/printer-qa/transaction.sh"
+                printer_qa_setup rollback
+                printer_qa_assert_active
+                printer_qa_withdraw_remove
+                echo QA_PERIPHERAL_DRIVER_ROLLBACK_REMOVAL
+            fi
             echo QA_ROLLED_BACK
             # Exercise boot counting on the real second slot, after testing
             # a successful update and a one-shot return to the first slot.

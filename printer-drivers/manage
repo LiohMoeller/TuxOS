@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+# pkexec is authorized only for this fixed operation wrapper. In particular,
+# the generator's internal command and arbitrary filesystem paths are unavailable.
+[ "$#" -eq 2 ] || exit 2
+case "$1" in install|remove) ;; *) exit 2;; esac
+exec /usr/bin/python3 -I /usr/lib/tuxos/printer-drivers/driverctl.py "$@"

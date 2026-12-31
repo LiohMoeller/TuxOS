@@ -40,6 +40,25 @@ cp config/flathub.py "$root/usr/lib/tuxos/"
 install -m755 config/verify-home "$root/usr/lib/tuxos/"
 install -Dm644 config/tuxos-flathub.service "$root/usr/lib/systemd/user/tuxos-flathub.service"
 install -Dm644 config/cups-admin.py "$root/usr/lib/tuxos/cups-admin.py"
+# Public catalog and free/driverless guidance are unprivileged. The actual
+# installer and service are not shipped until an independently qualified
+# adapter exists; retain the removal-only helper for explicitly withdrawn
+# formerly supported entries. Never infer qualification from a vendor link.
+for file in catalog.json ui.py; do
+    install -Dm644 "printer-drivers/$file" "$root/usr/lib/tuxos/printer-drivers/$file"
+done
+install -Dm644 printer-drivers/tuxos-printer-drivers.desktop "$root/usr/share/applications/tuxos-printer-drivers.desktop"
+if python3 -c 'import json,sys; sys.exit(not any(d["status"] in ("qualified","withdrawn") for d in json.load(open("printer-drivers/catalog.json"))["drivers"]))'; then
+    install -Dm644 printer-drivers/driverctl.py "$root/usr/lib/tuxos/printer-drivers/driverctl.py"
+    install -Dm755 printer-drivers/manage "$root/usr/lib/tuxos/printer-drivers/manage"
+    install -Dm644 printer-drivers/org.tuxos.printer-drivers.policy "$root/usr/share/polkit-1/actions/org.tuxos.printer-drivers.policy"
+    install -Dm644 printer-drivers/admin.rules "$root/usr/share/polkit-1/rules.d/40-tuxos-printer-admin.rules"
+fi
+if python3 -c 'import json,sys; sys.exit(not any(d["status"] == "qualified" for d in json.load(open("printer-drivers/catalog.json"))["drivers"]))'; then
+    install -Dm644 printer-drivers/prepare-coordinator.py "$root/usr/lib/tuxos/printer-drivers/prepare-coordinator.py"
+    install -Dm644 printer-drivers/tuxos-printer-drivers-prepare.service "$root/usr/lib/systemd/system/tuxos-printer-drivers-prepare.service"
+    python3 -I printer-drivers/render-dropin.py printer-drivers/catalog.json "$root/usr/lib/systemd/system/cups.service.d/60-tuxos-printer-drivers.conf"
+fi
 install -Dm644 config/tuxos-cups-admin-migrate.service "$root/usr/lib/systemd/system/tuxos-cups-admin-migrate.service"
 install -d "$root/usr/lib/systemd/system/cups.service.wants"
 ln -s ../tuxos-cups-admin-migrate.service "$root/usr/lib/systemd/system/cups.service.wants/tuxos-cups-admin-migrate.service"

@@ -2,6 +2,7 @@
 import pathlib, tempfile, time, subprocess, socket, json, sys, os
 from pathlib import Path
 import secrets, string, re
+from ipp_evidence import wait_for_print_document
 
 def restore_tree_visible(frame, anchor):
     """Read parent, child and Restore from the real frame, not synthetic UI."""
@@ -498,25 +499,45 @@ with tempfile.TemporaryDirectory() as tmp:
             secure_boot = True
         peripheral_native = os.environ.get("TUXOS_PERIPHERAL_NATIVE") == "1"
         if peripheral_native:
-            # Official IPP Everywhere server is a disposable host-side printer.
+            # Keep the two actual IPP prints on independent disposable
+            # printers: the first can still be processing after its document
+            # arrives, and ippeveprinter rejects another Create-Job as busy.
             # No production packages or network settings are added to the ISO.
             printer_spool=Path(tmp,"qa-print-spool")
-            printer_spool.mkdir(mode=0o700)
-            printer_log=(out/"qa-ipp-server.txt").open("wb")
-            printer_proc=subprocess.Popen(
-                ["ippeveprinter","-r","off","-n","localhost","-p","8631","-k","-d",str(printer_spool),
-                 "-f","application/pdf,image/pwg-raster,image/urf","TuxOS QA Printer"],
-                stdout=printer_log,stderr=subprocess.STDOUT)
-            for _ in range(50):
-                if printer_proc.poll() is not None:
-                    raise RuntimeError("Disposable IPP printer could not start")
-                try:
-                    with socket.create_connection(("127.0.0.1",8631),timeout=1):
-                        break
-                except OSError:
-                    time.sleep(.2)
-            else:
-                raise RuntimeError("Disposable IPP printer is not listening")
+            scoped_printer_spool=Path(tmp,"qa-scoped-print-spool")
+            lifecycle_spools={
+                "AUTO_RESTART":Path(tmp,"qa-print-auto-restart"),
+                "FAULT_missing":Path(tmp,"qa-print-fault-missing"),
+                "FAULT_partial":Path(tmp,"qa-print-fault-partial"),
+                "FAULT_failure":Path(tmp,"qa-print-fault-failure"),
+                "FAULT_timeout":Path(tmp,"qa-print-fault-timeout"),
+                "FAULT_RECOVERY":Path(tmp,"qa-print-fault-recovery"),
+            }
+            printer_servers=[]
+            endpoints=[
+                (8631, printer_spool, "qa-ipp-server.txt", "TuxOS QA Printer"),
+                (8632, scoped_printer_spool, "qa-ipp-scoped-server.txt", "TuxOS QA Scoped Printer"),
+            ]
+            endpoints.extend((port,spool,f"qa-ipp-{key.lower()}.txt",f"TuxOS QA {key}") for port,(key,spool) in enumerate(lifecycle_spools.items(),8633))
+            for port, spool, log_name, name in endpoints:
+                spool.mkdir(mode=0o700)
+                assert not any(spool.iterdir())
+                printer_log=(out/log_name).open("wb")
+                printer_proc=subprocess.Popen(
+                    ["ippeveprinter","-r","off","-n","localhost","-p",str(port),"-k","-d",str(spool),
+                     "-f","application/pdf,image/pwg-raster,image/urf",name],
+                    stdout=printer_log,stderr=subprocess.STDOUT)
+                printer_servers.append((printer_proc,printer_log))
+                for _ in range(50):
+                    if printer_proc.poll() is not None:
+                        raise RuntimeError("Disposable IPP printer could not start on port " + str(port))
+                    try:
+                        with socket.create_connection(("127.0.0.1",port),timeout=1):
+                            break
+                    except OSError:
+                        time.sleep(.2)
+                else:
+                    raise RuntimeError("Disposable IPP printer is not listening on port " + str(port))
             # Emulated stereo HDA hardware and a private PCM capture implement
             # a genuine audio endpoint with no host sound server dependency.
             # Capture stays in the disposable temporary directory.
@@ -703,26 +724,37 @@ with tempfile.TemporaryDirectory() as tmp:
                     click_label(out/"printer-real-queue.ppm","TuxOSQA",timeout=45,case_sensitive=True)
                     wait_printer_page(out/"printer-testpage-controls.ppm","print test page")
                     click_label(out/"printer-testpage-click.ppm","Print Test Page",timeout=45,case_sensitive=True)
-                    deadline=time.monotonic()+90
-                    last=None
-                    while time.monotonic()<deadline:
-                        candidates=[]
-                        for path in printer_spool.iterdir():
-                            if not path.is_file() or path.stat().st_size<100:
-                                continue
-                            with path.open("rb") as spool_file:
-                                header=spool_file.read(8)
-                            if header.startswith((b"%PDF",b"RaS2",b"RaSt",b"RaS3",b"UNIRAST")):
-                                candidates.append((path.name,path.stat().st_size))
-                        if candidates and candidates==last:
-                            print("QA_PERIPHERAL_REAL_TEST_PRINT",candidates,flush=True)
-                            break
-                        last=candidates
-                        time.sleep(1)
-                    else:
-                        raise RuntimeError("Native CUPS test page never reached the actual IPP printer")
+                    candidates=wait_for_print_document(printer_spool,90)
+                    print("QA_PERIPHERAL_REAL_TEST_PRINT",candidates,flush=True)
                     close_native()
                     wait_for("PERIPHERAL_DRIVER_CATALOG",150)
+                    wait_for("PERIPHERAL_DRIVER_AUTH",90)
+                    frame=out/"printer-driver-polkit.ppm"
+                    deadline=time.monotonic()+70
+                    while time.monotonic()<deadline:
+                        qmp("screendump",filename=str(frame.absolute()))
+                        rendered=subprocess.check_output(["tesseract",str(frame),"stdout","--psm","12"],text=True,stderr=subprocess.DEVNULL).lower()
+                        if "authenticating as root" in rendered:
+                            raise RuntimeError("Printer authorization selected root")
+                        if "password" in rendered and re.search(r"authenticating as[^\n]*\bastronaut\b", rendered):
+                            for key in password: press(key)
+                            press("ret")
+                            break
+                        time.sleep(2)
+                    else:
+                        raise RuntimeError("No native installed-administrator printer authorization prompt")
+                    wait_for("PERIPHERAL_DRIVER_REAL_INSTALL",330)
+                    wait_for("PERIPHERAL_SCOPED_PRINT",300)
+                    # This separate spool started empty, so an old first
+                    # test page (even with the same file name) cannot satisfy
+                    # the actual scoped-print assertion.
+                    current=wait_for_print_document(scoped_printer_spool,30)
+                    print("QA_PERIPHERAL_REAL_PRINT_WITH_EXTENSION",current,flush=True)
+                    for key,spool in lifecycle_spools.items():
+                        wait_for("PERIPHERAL_DRIVER_"+key,420)
+                        extra=wait_for_print_document(spool,30)
+                        print("QA_PERIPHERAL_REAL_PRINT_"+key.upper(),extra,flush=True)
+                    wait_for("PERIPHERAL_SCOPED_PRINTER_EXTENSION",300)
                     wait_for("PERIPHERAL_NATIVE_DONE",60)
                 if kcm_runtime:
                     wait_for("APP_BACKUP_KCM",120)
@@ -1016,7 +1048,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 verify_update_state("ACQUIRED")
                 verify_update_state("INSTALLED")
             if peripheral_native and attempt==2:
-                wait_for("PERIPHERAL_CUPS_OTA_MIGRATION",60)
+                wait_for("PERIPHERAL_CUPS_OTA_MIGRATION",240)
                 verify_update_state("CURRENT")
             wait_for(result,600)
             if kcm_runtime and attempt > 1:
@@ -1030,6 +1062,14 @@ with tempfile.TemporaryDirectory() as tmp:
         for marker in ("REJECTED","TUXUPDATE_NAVIGATION","USER_UPDATE_PERMISSIONS","PROVIDER_TRANSFER","APP_tuxupdate","APP_plasma-discover","STAGED","LOCKED","EFI_MIGRATED","UPDATED","ROLLED_BACK"):
             if "QA_"+marker not in serial.read_text(errors="replace"):
                 raise RuntimeError("Missing evidence for "+marker)
+        if peripheral_native:
+            for marker in ("PERIPHERAL_DRIVER_REAL_INSTALL","PERIPHERAL_DRIVER_TAMPER_REJECTED",
+                           "PERIPHERAL_DRIVER_OTA_DISABLED","PERIPHERAL_DRIVER_ROLLBACK_REMOVAL",
+                           "PERIPHERAL_DRIVER_AUTO_RESTART","PERIPHERAL_DRIVER_FAULT_missing",
+                           "PERIPHERAL_DRIVER_FAULT_partial","PERIPHERAL_DRIVER_FAULT_failure",
+                           "PERIPHERAL_DRIVER_FAULT_timeout","PERIPHERAL_DRIVER_FAULT_RECOVERY"):
+                if "QA_"+marker not in serial.read_text(errors="replace"):
+                    raise RuntimeError("Missing printer transaction evidence for "+marker)
         if dirty_slot_native:
             for marker in ("DIRTY_NATIVE_PARTIAL","DIRTY_CLI_REJECTED","DIRTY_BUS_GUARDS","DIRTY_GUI_RECOVERED"):
                 if "QA_"+marker not in serial.read_text(errors="replace"):
@@ -1042,7 +1082,7 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         if locals().get("kcm_channel") is not None:
             kcm_channel.close()
-        if locals().get("printer_proc") is not None:
+        for printer_proc, printer_log in locals().get("printer_servers", []):
             printer_proc.terminate()
             printer_proc.wait(15)
             printer_log.close()

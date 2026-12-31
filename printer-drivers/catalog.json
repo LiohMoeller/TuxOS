@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "drivers": [
+    {
+      "id": "canon-ij",
+      "vendor": "Canon",
+      "title": "Canon IJ (PIXMA / MAXIFY)",
+      "version": "6.90-1",
+      "status": "discovery",
+      "source_page": "https://de.canon.ch/support/",
+      "license_reference": "https://asia.canon/en/support/0101281701",
+      "models": ["PIXMA TS5570", "PIXMA TS4070"],
+      "notes": "Official 6.90 source contains non-redistributable libraries. Swiss/EU package provenance, license, actual path manifest and native print qualification pending.",
+      "artifacts": [],
+      "host_files_sha256": {}
+    },
+    {
+      "id": "brother-dcpj4120dw",
+      "vendor": "Brother",
+      "title": "Brother DCP-J4120DW",
+      "version": "3.0.1-1",
+      "status": "discovery",
+      "source_page": "https://support.brother.com/g/b/downloadlist.aspx?c=gb&lang=en&os=128&prod=dcpj4120dw_eu_as",
+      "license_reference": "https://support.brother.com/g/b/downloadlist.aspx?c=gb&lang=en&os=128&prod=dcpj4120dw_eu_as",
+      "models": ["DCP-J4120DW"],
+      "notes": "Try AirPrint/IPP first. Legacy LPR and CUPSwrapper packages need model-specific license, 32-bit ABI and native print validation.",
+      "artifacts": [],
+      "host_files_sha256": {}
+    },
+    {
+      "id": "epson-escpr",
+      "vendor": "Epson",
+      "title": "Epson ESC/P-R (ET-2715 / ET-2710 Series)",
+      "version": "Debian Sid",
+      "status": "native",
+      "source_page": "https://packages.debian.org/sid/printer-driver-escpr",
+      "models": ["ET-2715", "ET-2710 Series"],
+      "notes": "Free Debian printer-driver-escpr is already installed. Select Epson ET-2710 Series in CUPS if driverless IPP is unavailable."
+    },
+    {
+      "id": "epson-escpr2",
+      "vendor": "Epson",
+      "title": "Epson ESC/P-R2",
+      "version": "1.2.44",
+      "status": "discovery",
+      "source_page": "https://download-center.epson.com/",
+      "license_reference": "https://download.ebz.epson.net/la/linux/inkjet_for_linux.html",
+      "models": ["ET-4850 Series", "ET-5170 Series", "WF-2860 Series"],
+      "notes": "Proprietary objects and vendor restrictions prohibit unapproved redistribution/integration. Use manufacturer support; no import enabled.",
+      "artifacts": [],
+      "host_files_sha256": {}
+    }
+  ]
+}
