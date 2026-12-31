@@ -113,7 +113,8 @@ def current_version(osrelease=OS_RELEASE):
     try:
         lines=osrelease.read_text().splitlines()
         version=[line.split("=",1)[1] for line in lines if line.startswith("VERSION_ID=")]
-        if "ID=tuxos" in lines and len(version)==1 and re.fullmatch(r"[0-9]{14}",version[0]):
+        image=[line.split("=",1)[1] for line in lines if line.startswith("IMAGE_VERSION=")]
+        if "ID=tuxos" in lines and len(version)==1 and image==version and re.fullmatch(r"[0-9]{14}",version[0]):
             return version[0]
     except OSError:
         pass

@@ -321,6 +321,8 @@ PYTHON
         test -z "$pending"
         user_session lpadmin -h /run/cups/cups.sock -x TuxOSQAPrivate </dev/null
         echo QA_PERIPHERAL_SCOPED_PRINT
+        printer_qa_auto_restart
+        printer_qa_fault_recovery
         printer_qa_tamper
         echo QA_PERIPHERAL_SCOPED_PRINTER_EXTENSION
         test "$(systemctl is-enabled packagekit.service)" = masked

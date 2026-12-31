@@ -505,11 +505,21 @@ with tempfile.TemporaryDirectory() as tmp:
             # No production packages or network settings are added to the ISO.
             printer_spool=Path(tmp,"qa-print-spool")
             scoped_printer_spool=Path(tmp,"qa-scoped-print-spool")
+            lifecycle_spools={
+                "AUTO_RESTART":Path(tmp,"qa-print-auto-restart"),
+                "FAULT_missing":Path(tmp,"qa-print-fault-missing"),
+                "FAULT_partial":Path(tmp,"qa-print-fault-partial"),
+                "FAULT_failure":Path(tmp,"qa-print-fault-failure"),
+                "FAULT_timeout":Path(tmp,"qa-print-fault-timeout"),
+                "FAULT_RECOVERY":Path(tmp,"qa-print-fault-recovery"),
+            }
             printer_servers=[]
-            for port, spool, log_name, name in (
+            endpoints=[
                 (8631, printer_spool, "qa-ipp-server.txt", "TuxOS QA Printer"),
                 (8632, scoped_printer_spool, "qa-ipp-scoped-server.txt", "TuxOS QA Scoped Printer"),
-            ):
+            ]
+            endpoints.extend((port,spool,f"qa-ipp-{key.lower()}.txt",f"TuxOS QA {key}") for port,(key,spool) in enumerate(lifecycle_spools.items(),8633))
+            for port, spool, log_name, name in endpoints:
                 spool.mkdir(mode=0o700)
                 assert not any(spool.iterdir())
                 printer_log=(out/log_name).open("wb")
@@ -740,6 +750,10 @@ with tempfile.TemporaryDirectory() as tmp:
                     # the actual scoped-print assertion.
                     current=wait_for_print_document(scoped_printer_spool,30)
                     print("QA_PERIPHERAL_REAL_PRINT_WITH_EXTENSION",current,flush=True)
+                    for key,spool in lifecycle_spools.items():
+                        wait_for("PERIPHERAL_DRIVER_"+key,420)
+                        extra=wait_for_print_document(spool,30)
+                        print("QA_PERIPHERAL_REAL_PRINT_"+key.upper(),extra,flush=True)
                     wait_for("PERIPHERAL_SCOPED_PRINTER_EXTENSION",300)
                     wait_for("PERIPHERAL_NATIVE_DONE",60)
                 if kcm_runtime:
@@ -1050,7 +1064,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 raise RuntimeError("Missing evidence for "+marker)
         if peripheral_native:
             for marker in ("PERIPHERAL_DRIVER_REAL_INSTALL","PERIPHERAL_DRIVER_TAMPER_REJECTED",
-                           "PERIPHERAL_DRIVER_OTA_DISABLED","PERIPHERAL_DRIVER_ROLLBACK_REMOVAL"):
+                           "PERIPHERAL_DRIVER_OTA_DISABLED","PERIPHERAL_DRIVER_ROLLBACK_REMOVAL",
+                           "PERIPHERAL_DRIVER_AUTO_RESTART","PERIPHERAL_DRIVER_FAULT_missing",
+                           "PERIPHERAL_DRIVER_FAULT_partial","PERIPHERAL_DRIVER_FAULT_failure",
+                           "PERIPHERAL_DRIVER_FAULT_timeout","PERIPHERAL_DRIVER_FAULT_RECOVERY"):
                 if "QA_"+marker not in serial.read_text(errors="replace"):
                     raise RuntimeError("Missing printer transaction evidence for "+marker)
         if dirty_slot_native:

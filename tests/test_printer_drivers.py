@@ -20,6 +20,10 @@ SPEC.loader.exec_module(driverctl)
 UI_SPEC=importlib.util.spec_from_file_location("printer_ui",ROOT/"printer-drivers/ui.py")
 printer_ui=importlib.util.module_from_spec(UI_SPEC)
 UI_SPEC.loader.exec_module(printer_ui)
+COORD_SPEC=importlib.util.spec_from_file_location("printer_coordinator",ROOT/"printer-drivers/prepare-coordinator.py")
+coordinator=importlib.util.module_from_spec(COORD_SPEC)
+COORD_SPEC.loader.exec_module(coordinator)
+
 
 PAYLOAD = b"#!/bin/sh\nexit 0\n"
 FILE = "usr/lib/cups/filter/cmdtocanonij2"
@@ -161,28 +165,117 @@ class Drivers(unittest.TestCase):
         catalog=work/"catalog.json"
         catalog.write_text(json.dumps({"schema":1,"drivers":[driver]}))
         osrelease=work/"os-release"
-        osrelease.write_text("ID=tuxos\nVERSION_ID="+version+"\n")
+        osrelease.write_text("ID=tuxos\nVERSION_ID="+version+"\nIMAGE_VERSION="+version+"\n")
         return work,state,runtime,directory,catalog,osrelease,version,driver
 
-    def test_generator_scopes_to_cups_and_current_version(self):
+    def test_static_dropin_uses_only_qualified_catalog_ids(self):
+        driver=fixture()
+        native={"id":"free", "status":"native"}
+        discovery={"id":"other", "status":"discovery"}
+        self.assertEqual(driverctl.static_dropin({"free":native,"other":discovery}),"")
+        result=driverctl.static_dropin({"canon-ij":driver,"free":native,"other":discovery})
+        self.assertEqual(result,
+            "# Generated at image build from the qualified printer catalog.\n"
+            "[Service]\nTimeoutStartSec=120s\nExecStartPre=+/usr/bin/python3 -I /usr/lib/tuxos/printer-drivers/prepare-coordinator.py canon-ij\n"
+            "ExtensionImages=-/run/tuxos-printer-drivers/tuxos-canon-ij.raw:ro,nosuid,nodev\n")
+        self.assertNotIn("/var/",result)
+        self.assertNotIn("Wants=",result)
+        driver["status"]="withdrawn"
+        self.assertEqual(driverctl.static_dropin({"canon-ij":driver}),"")
+
+    def test_host_version_requires_equal_signed_image_identity(self):
         work,state,runtime,directory,catalog,osrelease,version,driver=self.installed()
-        (directory/"tuxos-canon-ij.raw").write_bytes(b"untrusted persisted raw")
-        # Non-root unit fixtures mock only ownership checks. Native VM tests
-        # must exercise the real root-owned preparation service and helper.
-        with patch.object(driverctl,"safe_state_directory",lambda *a,**k:None), patch.object(driverctl,"secure_file",lambda p:p.is_file() and not p.is_symlink()):
-            dest=work/"generator"
-            driverctl.generate(dest,catalog,state,self.host,osrelease,runtime)
-            result=dest/"cups.service.d/60-tuxos-printer-drivers.conf"
-            self.assertEqual(result.read_text(),
-                "[Unit]\nWants=tuxos-printer-drivers-prepare.service\nAfter=tuxos-printer-drivers-prepare.service\n[Service]\nExtensionImages=-"+str(runtime/"tuxos-canon-ij.raw")+":ro,nosuid,nodev\n")
-            self.assertNotIn(str(state),result.read_text())
-            osrelease.write_text("ID=tuxos\nVERSION_ID=20261230142107\n")
-            driverctl.generate(work/"next",catalog,state,self.host,osrelease,runtime)
-            self.assertFalse((work/"next").exists())
-            osrelease.write_text("ID=tuxos\nVERSION_ID="+version+"\n")
-            (directory/"manifest.json").write_text(json.dumps({"schema":2,"driver":"canon-ij","host":version,"artifacts":[digest(b"forged")]}))
-            driverctl.generate(work/"forged",catalog,state,self.host,osrelease,runtime)
-            self.assertFalse((work/"forged").exists())
+        self.assertEqual(driverctl.host_version(osrelease),version)
+        self.assertEqual(printer_ui.current_version(osrelease),version)
+        osrelease.write_text("ID=tuxos\nVERSION_ID="+version+"\nIMAGE_VERSION=20261230142107\n")
+        with self.assertRaises(driverctl.DriverError):
+            driverctl.host_version(osrelease)
+        self.assertIsNone(printer_ui.current_version(osrelease))
+
+    def test_coordinator_clears_each_start_and_rejects_partial_or_stale(self):
+        work,state,runtime,directory,catalog,osrelease,version,driver=self.installed()
+        image=runtime/"tuxos-canon-ij.raw"
+        status=runtime/"status.json"
+        calls=[]
+        scenario=["success"]
+        def control(*args,timeout):
+            calls.append((args,timeout))
+            if args[0]=="show":
+                return "inactive\n"
+            if args[0]=="start":
+                self.assertFalse(image.exists())
+                self.assertFalse(status.exists())
+                if scenario[0]=="absent":
+                    status.write_text(json.dumps({"schema":1,"host":version,"prepared":[]}))
+                    return ""
+                image.write_bytes(b"fresh image")
+                if scenario[0]=="timeout":
+                    raise subprocess.TimeoutExpired("systemctl",timeout)
+                wrong_shapes={"array":[], "null":None, "scalar":42, "string":"status"}
+                if scenario[0] in wrong_shapes:
+                    status.write_text(json.dumps(wrong_shapes[scenario[0]]))
+                else:
+                    status.write_text(json.dumps({"schema":1,"host":version,
+                       "prepared":["canon-ij"] if scenario[0]=="success" else []}))
+            return ""
+        with patch.object(coordinator,"root_directory",lambda p:None), patch.object(coordinator,"secure_file",lambda p,m:p.is_file() and not p.is_symlink() and 0<p.stat().st_size<=m), patch.object(coordinator,"systemctl",control):
+            image.write_bytes(b"stale image");status.write_text("stale")
+            coordinator.coordinate(["canon-ij"],runtime,osrelease)
+            self.assertEqual(image.read_bytes(),b"fresh image")
+            coordinator.coordinate(["canon-ij"],runtime,osrelease)
+            self.assertEqual(sum(x[0][0]=="start" for x in calls),2)
+            scenario[0]="timeout"
+            coordinator.coordinate(["canon-ij"],runtime,osrelease)
+            self.assertFalse(image.exists());self.assertFalse(status.exists())
+            scenario[0]="partial"
+            coordinator.coordinate(["canon-ij"],runtime,osrelease)
+            self.assertFalse(image.exists());self.assertFalse(status.exists())
+            for wrong_shape in ("array","null","scalar","string"):
+                with self.subTest(status_shape=wrong_shape):
+                    scenario[0]=wrong_shape
+                    coordinator.coordinate(["canon-ij"],runtime,osrelease)
+                    self.assertFalse(image.exists())
+                    self.assertFalse(status.exists())
+            # No local opt-in (or incompatible image) is a successful ordinary
+            # CUPS activation with no optional image path.
+            scenario[0]="absent"
+            coordinator.coordinate(["canon-ij"],runtime,osrelease)
+            self.assertFalse(image.exists())
+            self.assertEqual(json.loads(status.read_text())["prepared"],[])
+        self.assertTrue(all(timeout<=50 for _,timeout in calls))
+
+    def test_coordinator_removes_only_bounded_quiescent_build_leftovers(self):
+        work,state,runtime,directory,catalog,osrelease,version,driver=self.installed()
+        leftover=runtime/".build-qa"
+        leftover.mkdir(mode=0o700)
+        protected=work/"outside";protected.write_text("do not remove")
+        (leftover/"link").symlink_to(protected)
+        (runtime/"not-a-build").mkdir()
+        # Mock only UID of the disposable user-owned test directory, never
+        # recursive deletion or the path-bound cleanup.
+        with patch.object(coordinator,"root_directory",lambda p:None), patch.object(coordinator,"safe_leftover",lambda p:p.is_dir() and not p.is_symlink()):
+            # An optional raw symlink is removed as a directory entry, never
+            # followed to the protected file.
+            (runtime/"tuxos-canon-ij.raw").symlink_to(protected)
+            coordinator.clear(runtime)
+            self.assertFalse((runtime/"tuxos-canon-ij.raw").is_symlink())
+            self.assertFalse(leftover.exists())
+            self.assertEqual(protected.read_text(),"do not remove")
+            self.assertTrue((runtime/"not-a-build").is_dir())
+            (runtime/".build-link").symlink_to(work,target_is_directory=True)
+            with self.assertRaisesRegex(RuntimeError,"Unsafe"):
+                coordinator.clear(runtime)
+            (runtime/".build-link").unlink()
+            for n in range(coordinator.MAX_BUILD_DIRS+1):
+                (runtime/f".build-{n}").mkdir()
+            with self.assertRaisesRegex(RuntimeError,"Cannot safely clean"):
+                coordinator.clear(runtime)
+
+    def test_coordinator_fails_start_if_builder_cannot_be_quiesced(self):
+        work,state,runtime,directory,catalog,osrelease,version,driver=self.installed()
+        with patch.object(coordinator,"systemctl",return_value="activating"):
+            with self.assertRaisesRegex(RuntimeError,"Cannot establish"):
+                coordinator.coordinate(["canon-ij"],runtime,osrelease)
 
     def test_prepare_ignores_mutable_image_and_rechecks_exact_archive_every_time(self):
         work,state,runtime,directory,catalog,osrelease,version,driver=self.installed()
@@ -216,7 +309,7 @@ class Drivers(unittest.TestCase):
             driver["status"]="qualified"
             catalog.write_text(json.dumps({"schema":1,"drivers":[driver]}))
             driverctl.prepare(catalog,state,self.host,osrelease,runtime)
-            osrelease.write_text("ID=tuxos\nVERSION_ID=20261230142107\n")
+            osrelease.write_text("ID=tuxos\nVERSION_ID=20261230142107\nIMAGE_VERSION=20261230142107\n")
             driverctl.prepare(catalog,state,self.host,osrelease,runtime)
             self.assertFalse(image.exists())
 
@@ -309,6 +402,24 @@ assert.equal(select(action(id+".extra"),subject("astronaut",true)),undefined);
         self.assertIn('test ! -e /usr/share/polkit-1/rules.d/40-tuxos-printer-admin.rules',qa)
         self.assertIn('"$qa_source/admin.rules"',qa)
 
+    def test_native_lifecycle_requires_independent_prints_and_real_restart(self):
+        source=(ROOT/"tests/printer-qa-transaction.sh").read_text()
+        auto=source.split("printer_qa_auto_restart() {",1)[1].split("printer_qa_fault() {",1)[0]
+        self.assertIn('kill -KILL "$old_pid"',auto)
+        self.assertIn("NRestarts",auto)
+        self.assertNotIn("systemctl restart cups.service",auto)
+        self.assertIn('stat -c %d:%i',auto)
+        self.assertIn("printer_qa_print 8633",auto)
+        for mode,port in (("missing",8634),("partial",8635),("failure",8636),("timeout",8637)):
+            self.assertIn(f"printer_qa_fault {mode} {port}",source)
+        self.assertIn("printer_qa_print 8638",source)
+        self.assertIn("start operation timed out",source)
+        self.assertIn('time.sleep(90)',(ROOT/"tests/printer-qa-failure.py").read_text())
+        self.assertIn("TimeoutStartSec=45s",(ROOT/"printer-drivers/tuxos-printer-drivers-prepare.service").read_text())
+        host=(ROOT/"tests/boot.py").read_text()
+        self.assertIn('extra=wait_for_print_document(spool,30)',host)
+        self.assertIn("enumerate(lifecycle_spools.items(),8633)",host)
+
     def test_native_qa_executable_bind_requires_narrow_safe_flags(self):
         # Exercise the guest's actual mount-option validator with an isolated
         # findmnt/stat harness. No mount or privileged helper is executed.
@@ -334,7 +445,8 @@ printer_qa_check_exec_bind /usr/lib/tuxos/printer-drivers
         source=fixture.read_text()
         self.assertIn('test "$denial" = \'Printer driver operation failed: Administrator authorization required\'',source)
         self.assertIn('mount -o remount,bind,ro,nosuid,nodev,exec /usr/lib/tuxos/printer-drivers',source)
-        self.assertIn('mount -o remount,bind,ro,nosuid,nodev,exec "$qa_generator"',source)
+        self.assertNotIn('mount -o remount,bind,ro,nosuid,nodev,exec "$qa_generator"',source)
+        self.assertIn('render-dropin.py',source)
         self.assertIn('test -f "$home/qa-printer-failed"',source)
 
 

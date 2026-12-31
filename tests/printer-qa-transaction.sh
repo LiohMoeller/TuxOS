@@ -22,14 +22,16 @@ printer_qa_setup() {
     qa_helper=/usr/lib/tuxos/printer-drivers/manage
     (cd "$qa_source" && sha256sum --strict -c SHA256SUMS)
     test ! -e "$qa_helper"
-    test ! -e /usr/lib/systemd/system-generators/tuxos-printer-drivers
+    test ! -e /usr/lib/systemd/system/cups.service.d/60-tuxos-printer-drivers.conf
+    test ! -e /usr/lib/tuxos/printer-drivers/prepare-coordinator.py
     test ! -e /usr/lib/systemd/system/tuxos-printer-drivers-prepare.service
     test ! -e /usr/share/polkit-1/rules.d/40-tuxos-printer-admin.rules
     python3 -I -c 'import json; assert all(d["status"] not in ("qualified","withdrawn") for d in json.load(open("/usr/lib/tuxos/printer-drivers/catalog.json"))["drivers"])'
     findmnt -T /usr -n -o SOURCE,FSTYPE,OPTIONS >/run/qa-printer-base.before
     mkdir -m 755 "$qa_overlay"
     cmp "$qa_source/ui.py" /usr/lib/tuxos/printer-drivers/ui.py
-    install -m 644 "$qa_source/driverctl.py" "$qa_source/ui.py" "$qa_overlay/"
+    install -m 644 "$qa_source/driverctl.py" "$qa_source/ui.py" "$qa_source/prepare-coordinator.py" "$qa_overlay/"
+    install -m 644 "$qa_source/printer-qa-failure.py" "$qa_overlay/"
     install -m 755 "$qa_source/manage" "$qa_overlay/manage"
     if test "$1" = initial; then
         mkdir -m 700 "$qa_state"
@@ -65,19 +67,9 @@ PY
     rc=0
     "$qa_helper" invalid invalid || rc=$?
     test "$rc" -eq 2
-    mkdir -p /run/systemd/system-generators /run/systemd/system
-    qa_generator=/run/systemd/system-generators/tuxos-printer-drivers
-    install -m 755 "$qa_source/generator" "$qa_generator"
-    # /run can be mounted noexec. Scope the executable exception to this
-    # one test-only generator, and keep nosuid/nodev/ro on that bind.
-    mount --bind "$qa_generator" "$qa_generator"
-    mount -o remount,bind,ro,nosuid,nodev,exec "$qa_generator"
-    printer_qa_check_exec_bind "$qa_generator"
-    test "$(stat -c '%u:%a' "$qa_generator")" = 0:755
-    cmp "$qa_source/generator" "$qa_generator"
-    rc=0
-    "$qa_generator" || rc=$?
-    test "$rc" -eq 1
+    cmp "$qa_source/prepare-coordinator.py" /usr/lib/tuxos/printer-drivers/prepare-coordinator.py
+    mkdir -p /run/systemd/system/cups.service.d
+    python3 -I "$qa_source/render-dropin.py" "$qa_state/catalog.json" /run/systemd/system/cups.service.d/60-tuxos-printer-drivers.conf
     install -m 644 "$qa_source/tuxos-printer-drivers-prepare.service" /run/systemd/system/
     if test "$1" = initial; then
         mkdir /run/qa-printer-policy
@@ -149,6 +141,9 @@ printer_qa_assert_active() {
     cupspid=$(systemctl show cups.service --property=MainPID --value)
     test "$cupspid" -gt 0
     nsenter -t "$cupspid" -m -- test -f "/usr/share/cups/model/$qa_model"
+    expected_ppd=$(sha256sum "$qa_source/printer-qa.ppd" | cut -d' ' -f1)
+    mounted_ppd=$(nsenter -t "$cupspid" -m -- sha256sum "/usr/share/cups/model/$qa_model" | cut -d' ' -f1)
+    test "$mounted_ppd" = "$expected_ppd"
     user_session timeout 120 lpinfo -m >/run/qa-printer-models
     grep -F "$qa_model TuxOS QA Printer Extension" /run/qa-printer-models
     for driver in brlaser hpcups escpr gutenprint; do grep -i -m1 "$driver" /run/qa-printer-models; done
@@ -161,6 +156,111 @@ printer_qa_assert_inactive() {
     user_session timeout 120 lpinfo -m >/run/qa-printer-models
     ! grep -F "$qa_model" /run/qa-printer-models
     for driver in brlaser hpcups escpr gutenprint; do grep -i -m1 "$driver" /run/qa-printer-models; done
+}
+# Each call uses an independent host IPP spool and disposable queue.
+printer_qa_print() {
+    qa_port=$1
+    qa_queue=$2
+    user_session timeout 45 lpadmin -h /run/cups/cups.sock -p "$qa_queue" -E -v "ipp://10.0.2.2:$qa_port/ipp/print" -m everywhere </dev/null
+    user_session lpstat -v "$qa_queue" | grep -F "ipp://10.0.2.2:$qa_port/ipp/print"
+    test -s /usr/share/cups/data/testprint
+    user_session lp -d "$qa_queue" -t "$qa_queue" /usr/share/cups/data/testprint
+    for n in $(seq 1 90); do
+        pending=$(user_session lpstat -o "$qa_queue")
+        test -n "$pending" || break
+        sleep 1
+    done
+    test -z "$pending"
+    user_session lpadmin -h /run/cups/cups.sock -x "$qa_queue" </dev/null
+}
+printer_qa_auto_restart() {
+    test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
+    test -f "$inbox/peripheral-native-mode"
+    # Record actual packaged unit and installed manager, never override Restart.
+    systemd --version | head -1
+    dpkg-query -W cups-daemon systemd
+    cat /usr/lib/systemd/system/cups.service
+    systemctl show cups.service -p FragmentPath -p Restart -p NRestarts -p After -p Requires -p ExecStartPre
+    test "$(systemctl show cups.service -p Restart --value)" = on-failure
+    old_pid=$(systemctl show cups.service -p MainPID --value)
+    old_restarts=$(systemctl show cups.service -p NRestarts --value)
+    test "$old_pid" -gt 0
+    test "$(readlink -f "/proc/$old_pid/exe")" = /usr/sbin/cupsd
+    test -z "$(lpstat -o)"
+    # Hold old inode via a QA-only hard link so inode recycling cannot fake
+    # a fresh raw image after the autonomous restart.
+    runtime=/run/tuxos-printer-drivers
+    ln "$runtime/tuxos-canon-ij.raw" /run/qa-printer-before-restart.raw
+    ln "$runtime/status.json" /run/qa-printer-before-restart.status
+    kill -KILL "$old_pid"
+    new_pid=0
+    for n in $(seq 1 130); do
+        new_pid=$(systemctl show cups.service -p MainPID --value)
+        if test "$new_pid" -gt 0 && test "$new_pid" != "$old_pid" && systemctl is-active --quiet cups.service; then break; fi
+        sleep 1
+    done
+    test "$new_pid" -gt 0
+    test "$new_pid" != "$old_pid"
+    test "$(systemctl show cups.service -p NRestarts --value)" -gt "$old_restarts"
+    test "$(stat -c %d:%i "$runtime/tuxos-canon-ij.raw")" != "$(stat -c %d:%i /run/qa-printer-before-restart.raw)"
+    test "$(stat -c %d:%i "$runtime/status.json")" != "$(stat -c %d:%i /run/qa-printer-before-restart.status)"
+    rm /run/qa-printer-before-restart.raw /run/qa-printer-before-restart.status
+    printer_qa_assert_active
+    printer_qa_print 8633 TuxOSQAAutoRestart
+    echo QA_PERIPHERAL_DRIVER_AUTO_RESTART
+}
+printer_qa_fault() {
+    test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
+    test -f "$inbox/peripheral-native-mode"
+    fault=$1
+    port=$2
+    queue=$3
+    fault_dir=/run/systemd/system/tuxos-printer-drivers-prepare.service.d
+    fault_drop="$fault_dir/99-printer-qa-failure.conf"
+    mkdir -p "$fault_dir"
+    test ! -e "$fault_drop"
+    runtime=/run/tuxos-printer-drivers
+    # Deliberately seed stale exact paths, but never mount these bytes.
+    # Real coordinator must clear them before any preparation attempt.
+    # Atomic replacement preserves the old mounted image inode until CUPS
+    # stops; never truncate the backing file of a running service.
+    printf 'stale QA sentinel' >"$runtime/.qa-stale"
+    mv -f "$runtime/.qa-stale" "$runtime/tuxos-canon-ij.raw"
+    printf 'stale QA status' >"$runtime/.qa-stale"
+    mv -f "$runtime/.qa-stale" "$runtime/status.json"
+    printf '[Service]\nExecStart=\nExecStart=/usr/bin/python3 -I /usr/lib/tuxos/printer-drivers/printer-qa-failure.py %s\n' "$fault" >"$fault_drop"
+    systemctl daemon-reload
+    systemctl restart cups.service
+    printer_qa_assert_inactive
+    test ! -e "$runtime/tuxos-canon-ij.raw"
+    test ! -L "$runtime/tuxos-canon-ij.raw"
+    test ! -e "$runtime/status.json"
+    test ! -L "$runtime/status.json"
+    test -z "$(find "$runtime" -maxdepth 1 -name '.build-*' -print -quit)"
+    journalctl -u tuxos-printer-drivers-prepare.service -b --no-pager -n 30 > /run/qa-printer-fault-journal
+    grep -F "QA_PREPARE_FAULT_$fault" /run/qa-printer-fault-journal
+    if test "$fault" = timeout; then
+        # Must be the actual sandboxed systemd oneshot timing out, not a
+        # synthetic nonzero exit or a host-side wait limit.
+        grep -Ei "start operation timed out|Failed with result ['\"]timeout['\"]" /run/qa-printer-fault-journal
+        ! grep -F "QA timeout control was not terminated" /run/qa-printer-fault-journal
+        builder_state=$(systemctl show tuxos-printer-drivers-prepare.service -p ActiveState --value)
+        case "$builder_state" in inactive|failed) ;; *) exit 1 ;; esac
+    fi
+    printer_qa_print "$port" "$queue"
+    rm "$fault_drop"
+    systemctl daemon-reload
+    echo "QA_PERIPHERAL_DRIVER_FAULT_$fault"
+}
+printer_qa_fault_recovery() {
+    printer_qa_fault missing 8634 TuxOSQAMissing
+    printer_qa_fault partial 8635 TuxOSQAPartial
+    printer_qa_fault failure 8636 TuxOSQAFailure
+    printer_qa_fault timeout 8637 TuxOSQATimeout
+    systemctl restart cups.service
+    printer_qa_assert_active
+    printer_qa_print 8638 TuxOSQARecovered
+    echo QA_PERIPHERAL_DRIVER_FAULT_RECOVERY
 }
 printer_qa_tamper() {
     cache=/var/lib/tuxos/printer-drivers/$VERSION_ID/canon-ij

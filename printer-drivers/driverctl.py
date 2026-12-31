@@ -164,8 +164,9 @@ def host_version(osrelease=OS_RELEASE):
     if "ID=tuxos" not in lines:
         raise DriverError("TuxOS required")
     version = [x.removeprefix("VERSION_ID=") for x in lines if x.startswith("VERSION_ID=")]
-    if len(version) != 1 or not VERSION.fullmatch(version[0]):
-        raise DriverError("Unknown TuxOS image version")
+    image = [x.removeprefix("IMAGE_VERSION=") for x in lines if x.startswith("IMAGE_VERSION=")]
+    if len(version) != 1 or image != version or not VERSION.fullmatch(version[0]):
+        raise DriverError("Unknown or inconsistent TuxOS image version")
     return version[0]
 
 def read_exact(stream, count):
@@ -380,19 +381,22 @@ def compatible_drivers(catalog, version, state=STATE, host=HOST):
 def runtime_image(driver, runtime=RUNTIME):
     return runtime / (extension_name(driver) + ".raw")
 
-def generate(directory, catalog=CATALOG, state=STATE, host=HOST, osrelease=OS_RELEASE, runtime=RUNTIME):
-    version = host_version(osrelease)
-    drivers = compatible_drivers(load_catalog(catalog), version, state, host)
+def static_dropin(catalog):
+    """Build-time configuration from the signed catalog, never /var."""
+    drivers = [qualified(d) for d in catalog.values() if d["status"] == "qualified"]
     if not drivers:
-        return
-    target = directory / "cups.service.d" / "60-tuxos-printer-drivers.conf"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    # Never pass a raw image from mutable root to systemd. Only fresh images
-    # constructed from the signed catalog's pinned bytes in /run are eligible.
-    target.write_text(
-        "[Unit]\nWants=tuxos-printer-drivers-prepare.service\nAfter=tuxos-printer-drivers-prepare.service\n"
-        "[Service]\n" + "".join(f"ExtensionImages=-{runtime_image(d,runtime)}:ro,nosuid,nodev\n" for d in drivers)
+        return ""
+    ids = [d["id"] for d in drivers]
+    if not all(ID.fullmatch(key) for key in ids):
+        raise DriverError("Unsafe qualified driver ID")
+    return (
+        "# Generated at image build from the qualified printer catalog.\n"
+        "[Service]\nTimeoutStartSec=120s\n"
+        "ExecStartPre=+/usr/bin/python3 -I /usr/lib/tuxos/printer-drivers/prepare-coordinator.py "
+        + " ".join(ids) + "\n"
+        + "".join(f"ExtensionImages=-{runtime_image(d)}:ro,nosuid,nodev\n" for d in drivers)
     )
+
 
 def extension_metadata(root, driver, version):
     release = root / "usr/lib/extension-release.d" / ("extension-release." + extension_name(driver))
@@ -559,13 +563,6 @@ def remove(driver):
 def main(args):
     if os.geteuid() != 0:
         raise DriverError("Administrator authorization required")
-    if len(args) == 2 and args[0] == "generate":
-        # Generator absence/mismatch must never prevent ordinary CUPS startup.
-        try:
-            generate(Path(args[1]))
-        except (OSError, ValueError, KeyError, TypeError, DriverError):
-            pass
-        return
     if args == ["prepare"]:
         # Called only by the installed fixed systemd service, never pkexec.
         # A failure must leave ordinary CUPS available (Wants=, not Requires=).

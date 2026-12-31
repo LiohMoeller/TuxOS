@@ -55,8 +55,9 @@ if python3 -c 'import json,sys; sys.exit(not any(d["status"] in ("qualified","wi
     install -Dm644 printer-drivers/admin.rules "$root/usr/share/polkit-1/rules.d/40-tuxos-printer-admin.rules"
 fi
 if python3 -c 'import json,sys; sys.exit(not any(d["status"] == "qualified" for d in json.load(open("printer-drivers/catalog.json"))["drivers"]))'; then
-    install -Dm755 printer-drivers/generator "$root/usr/lib/systemd/system-generators/tuxos-printer-drivers"
+    install -Dm644 printer-drivers/prepare-coordinator.py "$root/usr/lib/tuxos/printer-drivers/prepare-coordinator.py"
     install -Dm644 printer-drivers/tuxos-printer-drivers-prepare.service "$root/usr/lib/systemd/system/tuxos-printer-drivers-prepare.service"
+    python3 -I printer-drivers/render-dropin.py printer-drivers/catalog.json "$root/usr/lib/systemd/system/cups.service.d/60-tuxos-printer-drivers.conf"
 fi
 install -Dm644 config/tuxos-cups-admin-migrate.service "$root/usr/lib/systemd/system/tuxos-cups-admin-migrate.service"
 install -d "$root/usr/lib/systemd/system/cups.service.wants"
