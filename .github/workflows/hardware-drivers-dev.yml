@@ -10,16 +10,25 @@ jobs:
     container: debian:sid
     timeout-minutes: 15
     steps:
+      - name: Prepare Git in the disposable Debian container
+        run: |
+          test "$GITHUB_REPOSITORY" = LiohMoeller/TuxOS
+          test "$GITHUB_REF" = refs/heads/qa/hardware-drivers-dev
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Require exact detached Dev base and limited change scope
         run: |
           test "$GITHUB_REPOSITORY" = LiohMoeller/TuxOS
           test "$GITHUB_REF" = refs/heads/qa/hardware-drivers-dev
-          test "$(git rev-parse HEAD^)" = 66e8bd50dce1a2eef2d48309eb5a67e7b4acb00b
-          git diff --name-only HEAD^ HEAD | while read -r path; do
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = f1e7b4e442f4c5cdcbae9ada915510662f2a960a
+          test "$(git rev-parse HEAD^^)" = 66e8bd50dce1a2eef2d48309eb5a67e7b4acb00b
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/hardware-drivers-dev.yml
+          git diff --name-only HEAD^^ HEAD | while read -r path; do
             case "$path" in hardware-kcm/*|scripts/build|scripts/configure|docs/hardware-drivers-dev.md|.github/workflows/hardware-drivers-dev.yml) ;; *) exit 1 ;; esac
           done
       - name: Install authenticated Debian Sid build and native Plasma dependencies
