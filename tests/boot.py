@@ -733,7 +733,7 @@ with tempfile.TemporaryDirectory() as tmp:
                         time.sleep(2)
                     else:
                         raise RuntimeError("No native installed-administrator printer authorization prompt")
-                    wait_for("PERIPHERAL_DRIVER_REAL_INSTALL",180)
+                    wait_for("PERIPHERAL_DRIVER_REAL_INSTALL",330)
                     wait_for("PERIPHERAL_SCOPED_PRINT",300)
                     # This separate spool started empty, so an old first
                     # test page (even with the same file name) cannot satisfy

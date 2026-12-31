@@ -1,5 +1,17 @@
 # Disposable native peripheral VM only. The test medium is separate from the
 # signed production images and contains exclusively repository-owned QA data.
+# Only the exact disposable bind is executable. Never remount /run or /usr
+# itself and never introduce a production mount/policy override.
+printer_qa_check_exec_bind() {
+    target=$1
+    options=$(findmnt -M "$target" -n -o OPTIONS)
+    printf 'QA printer executable bind %s: %s\n' "$target" "$options"
+    for flag in ro nosuid nodev; do
+        case ",$options," in *,"$flag",*) ;; *) return 1 ;; esac
+    done
+    case ",$options," in *,noexec,*) return 1 ;; esac
+    test "$(stat -c %u "$target")" = 0
+}
 printer_qa_setup() {
     test "$(cat /sys/class/dmi/id/product_name)" = TUXOS-CI
     test -f "$inbox/peripheral-native-mode"
@@ -45,9 +57,27 @@ PY
     fi
     install -m 644 "$qa_state/catalog.json" "$qa_overlay/catalog.json"
     mount --bind "$qa_overlay" /usr/lib/tuxos/printer-drivers
-    mount -o remount,bind,ro /usr/lib/tuxos/printer-drivers
+    mount -o remount,bind,ro,nosuid,nodev,exec /usr/lib/tuxos/printer-drivers
+    printer_qa_check_exec_bind /usr/lib/tuxos/printer-drivers
+    test "$(stat -c '%u:%a' "$qa_helper")" = 0:755
+    cmp "$qa_source/manage" "$qa_helper"
+    cmp "$qa_source/driverctl.py" /usr/lib/tuxos/printer-drivers/driverctl.py
+    rc=0
+    "$qa_helper" invalid invalid || rc=$?
+    test "$rc" -eq 2
     mkdir -p /run/systemd/system-generators /run/systemd/system
-    install -m 755 "$qa_source/generator" /run/systemd/system-generators/tuxos-printer-drivers
+    qa_generator=/run/systemd/system-generators/tuxos-printer-drivers
+    install -m 755 "$qa_source/generator" "$qa_generator"
+    # /run can be mounted noexec. Scope the executable exception to this
+    # one test-only generator, and keep nosuid/nodev/ro on that bind.
+    mount --bind "$qa_generator" "$qa_generator"
+    mount -o remount,bind,ro,nosuid,nodev,exec "$qa_generator"
+    printer_qa_check_exec_bind "$qa_generator"
+    test "$(stat -c '%u:%a' "$qa_generator")" = 0:755
+    cmp "$qa_source/generator" "$qa_generator"
+    rc=0
+    "$qa_generator" || rc=$?
+    test "$rc" -eq 1
     install -m 644 "$qa_source/tuxos-printer-drivers-prepare.service" /run/systemd/system/
     if test "$1" = initial; then
         mkdir /run/qa-printer-policy
@@ -69,27 +99,46 @@ PY
     systemctl restart cups.service
 }
 printer_qa_install() {
-    # Non-authorized caller cannot invoke this privileged operation.
-    if runuser -u nobody -- "$qa_helper" install canon-ij <"$qa_state/framed"; then exit 1; fi
+    # Insist that the real helper executes and rejects the ordinary user;
+    # an OS noexec/permission error must not masquerade as authorization.
+    rc=0
+    denial=$(runuser -u nobody -- "$qa_helper" install canon-ij <"$qa_state/framed" 2>&1) || rc=$?
+    printf '%s\n' "$denial"
+    test "$rc" -eq 1
+    test "$denial" = 'Printer driver operation failed: Administrator authorization required'
     # Real authorization through the same fixed pkexec helper used by the UI.
     # The installed administrator enters their test password via native polkit.
     install -o astronaut -g "$(id -gn astronaut)" -m 600 "$qa_state/framed" "$home/qa-printer-frame"
     user_session systemd-run --user --unit=qa-printer-install --property=Type=exec /bin/sh -c '
         set -eu
-        /usr/bin/pkexec --disable-internal-agent /usr/lib/tuxos/printer-drivers/manage install canon-ij <"$HOME/qa-printer-frame"
-        touch "$HOME/qa-printer-installed"
+        if /usr/bin/pkexec --disable-internal-agent /usr/lib/tuxos/printer-drivers/manage install canon-ij <"$HOME/qa-printer-frame" >"$HOME/qa-printer-output" 2>&1; then
+            touch "$HOME/qa-printer-installed"
+        else
+            rc=$?
+            printf "%s\n" "$rc" >"$HOME/qa-printer-failed"
+            exit "$rc"
+        fi
         rm "$HOME/qa-printer-frame"
     '
     echo QA_PERIPHERAL_DRIVER_AUTH
-    for n in $(seq 1 240); do
-        test ! -f "$home/qa-printer-installed" || break
+    # Fail early on actual pkexec/helper exit and preserve diagnostics in
+    # guest serial before the host's longer bounded wait ends.
+    for n in $(seq 1 300); do
+        if test -f "$home/qa-printer-installed" || test -f "$home/qa-printer-failed"; then break; fi
         sleep 1
     done
-    if ! test -f "$home/qa-printer-installed"; then
-        journalctl _UID="$(id -u astronaut)" --user-unit=qa-printer-install.service --no-pager || :
+    if ! test -f "$home/qa-printer-installed" || test -f "$home/qa-printer-failed"; then
+        echo 'Printer transaction failed or timed out'
+        if test -f "$home/qa-printer-failed"; then printf 'pkexec exit: '; cat "$home/qa-printer-failed"; fi
+        if test -f "$home/qa-printer-output"; then tail -c 16384 "$home/qa-printer-output"; fi
+        user_session systemctl --user status qa-printer-install.service --no-pager || :
+        systemctl status tuxos-printer-drivers-prepare.service cups.service --no-pager || :
+        journalctl _UID="$(id -u astronaut)" _SYSTEMD_USER_UNIT=qa-printer-install.service --no-pager -n 80 || :
+        journalctl -u tuxos-printer-drivers-prepare.service -u cups.service --no-pager -n 100 || :
         exit 1
     fi
-    rm "$home/qa-printer-installed"
+    if test -f "$home/qa-printer-output"; then tail -c 16384 "$home/qa-printer-output"; fi
+    rm -f "$home/qa-printer-installed" "$home/qa-printer-output"
     echo QA_PERIPHERAL_DRIVER_REAL_INSTALL
 }
 printer_qa_assert_active() {

@@ -309,6 +309,35 @@ assert.equal(select(action(id+".extra"),subject("astronaut",true)),undefined);
         self.assertIn('test ! -e /usr/share/polkit-1/rules.d/40-tuxos-printer-admin.rules',qa)
         self.assertIn('"$qa_source/admin.rules"',qa)
 
+    def test_native_qa_executable_bind_requires_narrow_safe_flags(self):
+        # Exercise the guest's actual mount-option validator with an isolated
+        # findmnt/stat harness. No mount or privileged helper is executed.
+        fixture=ROOT/"tests/printer-qa-transaction.sh"
+        code=r"""
+. "$1"
+# Use the environment to supply only the mocked findmnt output and uid.
+findmnt() { printf '%s\n' "$QA_MOUNT_OPTIONS"; }
+stat() { printf '%s\n' "$QA_MOUNT_UID"; }
+printer_qa_check_exec_bind /usr/lib/tuxos/printer-drivers
+"""
+        for options, uid, accepted in (
+            ("ro,nosuid,nodev,relatime", "0", True),
+            ("ro,nosuid,nodev,noexec", "0", False),
+            ("rw,nosuid,nodev", "0", False),
+            ("ro,nodev", "0", False),
+            ("ro,nosuid", "0", False),
+            ("ro,nosuid,nodev", "1000", False),
+        ):
+            result=subprocess.run(["sh","-c",code,"qa",str(fixture)],
+                env={"QA_MOUNT_OPTIONS":options,"QA_MOUNT_UID":uid},capture_output=True)
+            self.assertEqual(result.returncode == 0, accepted, (options,uid))
+        source=fixture.read_text()
+        self.assertIn('test "$denial" = \'Printer driver operation failed: Administrator authorization required\'',source)
+        self.assertIn('mount -o remount,bind,ro,nosuid,nodev,exec /usr/lib/tuxos/printer-drivers',source)
+        self.assertIn('mount -o remount,bind,ro,nosuid,nodev,exec "$qa_generator"',source)
+        self.assertIn('test -f "$home/qa-printer-failed"',source)
+
+
 class IppEvidence(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
