@@ -51,7 +51,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 20
       - name: Check hardware manifest, update recovery evidence and localized release notes
-        run: python3 -m unittest tests.test_hardware_support tests.test_dirty_slot tests.test_release_notes
+        run: python3 -m unittest tests.test_hardware_support tests.test_dirty_slot tests.test_release_notes tests.test_avahi_config
       - uses: actions/download-artifact@v5
         with:
           name: sysupdated

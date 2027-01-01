@@ -242,6 +242,8 @@ PYTHON
         test -s /usr/lib/udev/rules.d/70-printers.rules
         user_session lpstat -r | grep -Fx "scheduler is running"
         systemctl is-active --quiet cups.service
+        systemctl is-active --quiet avahi-daemon.service
+        cmp /usr/share/tuxos/avahi-daemon.conf /etc/avahi/avahi-daemon.conf
         user_session systemd-run --user --unit=qa-sound-kcm --property=Type=exec kcmshell6 kcm_pulseaudio
         for n in $(seq 1 40); do
             if user_session systemctl --user is-active --quiet qa-sound-kcm.service; then break; fi
@@ -318,6 +320,12 @@ PYTHON
         grep -Fxq 'SystemGroup root lpadmin' /etc/cups/cups-files.conf
         rm /var/lib/tuxos/cups-admin-v1
         echo QA_PERIPHERAL_CUPS_OLD_CONFIG_STAGED
+        # Reproduce the missing conffile reported on an installed TuxOS:
+        # /etc survives the real signed OTA. Do not invoke the repair manually
+        # before the next boot; the new signed slot must restore it itself.
+        rm /etc/avahi/avahi-daemon.conf
+        test ! -e /etc/avahi/avahi-daemon.conf
+        echo QA_PERIPHERAL_AVAHI_MISSING_STAGED
         echo QA_PERIPHERAL_NATIVE_DONE
     fi
     if test -e /dev/virtio-ports/org.tuxos.kcm-qa; then
@@ -538,6 +546,36 @@ else
             sha256sum --strict -c /run/qa-cups-migrated.sha256
             cupsd -t
             echo QA_PERIPHERAL_CUPS_OTA_MIGRATION
+            # Check the real boot-time repair before running any manual repair.
+            test -s /etc/avahi/avahi-daemon.conf
+            cmp /usr/share/tuxos/avahi-daemon.conf /etc/avahi/avahi-daemon.conf
+            test "$(stat -c '%u:%g:%a' /etc/avahi/avahi-daemon.conf)" = 0:0:644
+            systemctl is-active --quiet avahi-daemon.service
+            busctl --system call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.freedesktop.Avahi | grep -Fx 'b true'
+            echo QA_PERIPHERAL_AVAHI_OTA_REPAIRED
+            # Real, disposable IPP Everywhere service advertises via DNS-SD
+            # using the restored Avahi daemon. Existing host print test is
+            # independent; this local advertisement is not a physical printer.
+            mkdir -m 700 /run/qa-avahi-spool
+            systemd-run --collect --unit=qa-avahi-printer --property=Type=exec \
+                /usr/sbin/ippeveprinter -p 8633 -k -d /run/qa-avahi-spool \
+                -f application/pdf,image/pwg-raster,image/urf TuxOS-QA-Discovery
+            systemctl is-active --quiet qa-avahi-printer.service
+            timeout 20 ippfind -T 10 _ipp._tcp --name TuxOS-QA-Discovery --print > /run/qa-avahi-ippfind
+            grep -F '8633/ipp/print' /run/qa-avahi-ippfind
+            user_session timeout 40 driverless > /run/qa-avahi-driverless
+            grep -E 'ipps?://TuxOS-QA-Discovery\._ipps?\._tcp\.local/' /run/qa-avahi-driverless
+            timeout 20 ipptool -tv ipp://127.0.0.1:8633/ipp/print /usr/share/cups/ipptool/get-printer-attributes.test
+            systemctl stop qa-avahi-printer.service
+            echo QA_PERIPHERAL_AVAHI_DISCOVERY
+            # The same actual tmpfiles rule must not change a custom conffile.
+            printf '\n# QA custom Avahi configuration\n' >> /etc/avahi/avahi-daemon.conf
+            sha256sum /etc/avahi/avahi-daemon.conf > /run/qa-avahi-custom.sha256
+            systemd-tmpfiles --create tuxos-avahi.conf
+            sha256sum --strict -c /run/qa-avahi-custom.sha256
+            systemctl restart avahi-daemon.service
+            systemctl is-active --quiet avahi-daemon.service
+            echo QA_PERIPHERAL_AVAHI_CUSTOM_PRESERVED
             printf '%s\n' http://127.0.0.1:8080 >/run/tuxos-qa-feed-url
             mount --bind /run/tuxos-qa-feed-url /usr/lib/tuxupdate/feed
             systemctl start tuxupdate-provider.socket
