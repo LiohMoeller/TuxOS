@@ -89,7 +89,7 @@ bash scripts/install-apt-guard "$root"
 # Its activation is shipped under /usr, so persistent /etc does not hide it.
 install -d "$root/usr/lib/etcguard" "$root/usr/lib/systemd/system/sysinit.target.wants"
 mkdir -p work/etcguard-zip
-cp config/etcguard/{conffile_policy,etcguard_manifest,etcguard_apply,etcguard_transaction,etcguard_cli}.py work/etcguard-zip/
+cp config/etcguard/{conffile_policy,etcguard_manifest,etcguard_apply,etcguard_transaction,etcguard_cli,etcguard_boot}.py work/etcguard-zip/
 cp work/etcguard-zip/etcguard_cli.py work/etcguard-zip/__main__.py
 python3 -m zipapp work/etcguard-zip -o "$root/usr/lib/etcguard/etcguard.pyz"
 chmod 0644 "$root/usr/lib/etcguard/etcguard.pyz"

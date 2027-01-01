@@ -18,6 +18,7 @@ import stat
 from conffile_policy import File, Live, plan, valid_path
 from etcguard_apply import apply, observe
 from etcguard_manifest import protected
+from etcguard_boot import replacement_allowed
 
 _MAX_STATE=32*1024*1024
 
@@ -54,7 +55,7 @@ def _load(fd,uid,gid):
         with os.fdopen(f,'rb',closefd=False) as stream:raw=stream.read(_MAX_STATE+1)
         if len(raw)>_MAX_STATE:raise ValueError('journal too large')
         state=json.loads(raw)
-        if not isinstance(state,dict) or set(state)!={'baseline','pending','seen_paths'}:raise ValueError('invalid journal')
+        if not isinstance(state,dict) or set(state) not in ({'baseline','pending','seen_paths'},{'baseline','pending','seen_paths','boot'}):raise ValueError('invalid journal')
         return state
     finally:os.close(f)
 
@@ -87,7 +88,7 @@ def _make_dir(state_dir,uid,gid):
     return fd
 
 
-def migrate(root,state_dir,current,blobs,*,allow_updates=False,uid=0,gid=0,after_apply=None):
+def migrate(root,state_dir,current,blobs,*,allow_updates=False,boot=None,boot_required=False,uid=0,gid=0,after_apply=None):
     """Run migration, injecting after_apply only in a disposable test fixture.
 
     `blobs` supplies only SHA-verified current defaults; rollback uses current
@@ -95,6 +96,9 @@ def migrate(root,state_dir,current,blobs,*,allow_updates=False,uid=0,gid=0,after
     boot-protocol gate: leave false until real A/B rollback proves compatibility.
     """
     cur,decl=validate(current,uid,gid)
+    current_boot=boot.get("current") if boot_required and boot else None
+    def record(baseline,pending,seen,identity):
+        return {"baseline":baseline,"pending":pending,"seen_paths":sorted(seen),"boot":identity}
     def validate_blobs():
         for entry in cur.values():
             if entry.sha256 not in blobs or hashlib.sha256(blobs[entry.sha256]).hexdigest()!=entry.sha256:raise ValueError('missing or corrupt signed default')
@@ -106,20 +110,27 @@ def migrate(root,state_dir,current,blobs,*,allow_updates=False,uid=0,gid=0,after
         state=_load(fd,uid,gid)
         if state is None:
             validate_blobs()
-            _save(fd,{'baseline':current,'pending':None,'seen_paths':sorted(decl)},uid,gid)
+            _save(fd,record(current,None,decl,current_boot),uid,gid)
             return {'status':'bootstrap-preserve','operations':[]}
         prior,pdecl=validate(state['baseline'],uid,gid); pending=state['pending']
+        if boot_required:
+            allow_updates=allow_updates and replacement_allowed(state.get('boot'),state['baseline']['image'],boot)
         if not isinstance(state['seen_paths'],list) or len(state['seen_paths'])>100000 or not all(isinstance(p,str) and valid_path(p) for p in state['seen_paths']):raise ValueError('invalid history')
         seen_paths=set(state['seen_paths']) | pdecl
-        if pending is None and digest(state['baseline'])==digest(current):return {'status':'unchanged','operations':[]}
+        if pending is None and digest(state['baseline'])==digest(current):
+            # Adopt proof on the same signed image if the previous boot did
+            # not have usable ESP metadata. No default payload or /etc scan.
+            if boot_required and current_boot and state.get('boot')!=current_boot:
+                _save(fd,record(current,None,seen_paths,current_boot),uid,gid)
+            return {'status':'unchanged','operations':[]}
         validate_blobs()
         if pending is None:
             live={p:observe(root,p,uid=uid,gid=gid) for p in cur}
             decisions=plan(prior,cur,live,allow_updates=allow_updates,previous_declared=seen_paths)
-            pending={'target':current,'operations':[{'path':d.path,'action':d.action,'status':'planned'} for d in decisions if d.action in {'create','replace'}]}
+            pending={'target':current,'target_boot':current_boot,'operations':[{'path':d.path,'action':d.action,'status':'planned'} for d in decisions if d.action in {'create','replace'}]}
             state['pending']=pending;_save(fd,state,uid,gid)
         else:
-            if set(pending)!={'target','operations'} or not isinstance(pending['operations'],list):raise ValueError('invalid pending journal')
+            if set(pending) not in ({'target','operations'},{'target','target_boot','operations'}) or not isinstance(pending['operations'],list):raise ValueError('invalid pending journal')
             target,tdecl=validate(pending['target'],uid,gid)
             if digest(pending['target'])!=digest(current):
                 if digest(state['baseline'])!=digest(current):raise ValueError('unrelated target during migration')
@@ -130,10 +141,14 @@ def migrate(root,state_dir,current,blobs,*,allow_updates=False,uid=0,gid=0,after
                 for op in pending['operations']:
                     p=op.get('path')
                     if p in cur and p in target and op.get('action')=='replace' and op.get('status')!='planned':
+                        if boot_required and not replacement_allowed(pending.get('target_boot'),pending['target']['image'],boot):
+                            raise ValueError('interrupted rollback boot identity not authorized')
                         result=apply(root,p,'replace',target[p],cur[p],blobs[cur[p].sha256],current['directories'],uid=uid,gid=gid)
                         restored.append((p,result))
-                _save(fd,{'baseline':current,'pending':None,'seen_paths':sorted(seen_paths | tdecl)},uid,gid)
+                _save(fd,record(current,None,seen_paths | tdecl,current_boot),uid,gid)
                 return {'status':'rolled-back-interrupted','operations':restored}
+        if boot_required and pending.get('target_boot') and pending.get('target_boot')!=current_boot:
+            raise ValueError('pending boot identity changed')
         ops=pending['operations']; seen=set();results=[]
         for op in ops:
             if not isinstance(op,dict) or set(op)!={'path','action','status'}:raise ValueError('invalid operation')
@@ -151,7 +166,7 @@ def migrate(root,state_dir,current,blobs,*,allow_updates=False,uid=0,gid=0,after
             result=apply(root,p,action,prior.get(p),cur[p],blobs[cur[p].sha256],current['directories'],uid=uid,gid=gid)
             if after_apply:after_apply(p,result)
             op['status']=result;_save(fd,state,uid,gid);results.append((p,result))
-        _save(fd,{'baseline':current,'pending':None,'seen_paths':sorted(seen_paths | decl)},uid,gid)
+        _save(fd,record(current,None,seen_paths | decl,current_boot),uid,gid)
         return {'status':'migrated','operations':results}
     finally:
         if lock is not None:os.close(lock)

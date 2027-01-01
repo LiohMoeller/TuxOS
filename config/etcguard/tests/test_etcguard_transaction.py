@@ -56,4 +56,59 @@ class TransactionTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.run_m(manifest('c',{p:b'c'}))
     def test_prior_nonmanaged(self):
         self.run_m(manifest('a',{},[q]));self.run_m(manifest('b',{q:b'new'}));self.assertFalse(self.fq.exists())
+
+class NativeGateTests(unittest.TestCase):
+    A='20270101000000';B='20270102000000';C='20270103000000'
+    HA='a'*64;HB='b'*64;HC='c'*64
+    def setUp(self):
+        self.t=tempfile.TemporaryDirectory();self.addCleanup(self.t.cleanup)
+        self.root=Path(self.t.name);(self.root/'etc/demo').mkdir(parents=True)
+        self.state=self.root/'state'
+        self.fp=self.root/p[1:];self.fp.write_bytes(b'old');self.fp.chmod(0o644)
+        self.a=manifest(self.A,{p:b'old'});self.b=manifest(self.B,{p:b'updated',q:b'new'})
+    def run_m(self,m,boot,after=None):
+        return migrate(self.root,self.state,*m,boot=boot,boot_required=True,allow_updates=True,
+                       uid=uid,gid=gid,after_apply=after)
+    def boot(self,slot,other=None):
+        hashes={self.A:self.HA,self.B:self.HB,self.C:self.HC}
+        entries={slot:hashes[slot]}
+        if other:entries[other]=hashes[other]
+        return {'current':{'image':slot,'hash':hashes[slot]},'entries':entries}
+    def test_verified_old_new_rollback(self):
+        self.run_m(self.a,self.boot(self.A))
+        self.run_m(self.b,self.boot(self.B,self.A))
+        self.assertEqual(self.fp.read_bytes(),b'updated')
+        self.assertEqual(self.run_m(self.b,self.boot(self.B,self.A))['status'],'unchanged')
+        self.run_m(self.a,self.boot(self.A,self.B))
+        self.assertEqual(self.fp.read_bytes(),b'old')
+    def test_legacy_rollback_entry(self):
+        self.run_m(self.a,self.boot(self.A))
+        self.run_m(self.b,self.boot(self.B,self.C))
+        self.assertEqual(self.fp.read_bytes(),b'old')
+    def test_unobserved_previous_slot(self):
+        self.run_m(self.a,None)
+        self.run_m(self.b,self.boot(self.B,self.A))
+        self.assertEqual(self.fp.read_bytes(),b'old')
+    def test_same_version_adopts_verified_identity(self):
+        self.run_m(self.a,None)
+        self.assertEqual(self.run_m((self.a[0],{}),self.boot(self.A))['status'],'unchanged')
+        self.run_m(self.b,self.boot(self.B,self.A))
+        self.assertEqual(self.fp.read_bytes(),b'updated')
+    def test_interrupted_rollback_requires_actual_pair(self):
+        self.run_m(self.a,self.boot(self.A))
+        def crash(path,result):
+            if path==p:raise RuntimeError('simulated interruption')
+        with self.assertRaises(RuntimeError): self.run_m(self.b,self.boot(self.B,self.A),crash)
+        self.assertEqual(self.fp.read_bytes(),b'updated')
+        with self.assertRaises(ValueError): self.run_m(self.a,self.boot(self.A,self.C))
+        self.assertEqual(self.fp.read_bytes(),b'updated')
+        self.assertEqual(self.run_m(self.a,self.boot(self.A,self.B))['status'],'rolled-back-interrupted')
+        self.assertEqual(self.fp.read_bytes(),b'old')
+    def test_changed_target_hash_during_resume(self):
+        self.run_m(self.a,self.boot(self.A))
+        def crash(path,result):raise RuntimeError('simulated interruption')
+        with self.assertRaises(RuntimeError):self.run_m(self.b,self.boot(self.B,self.A),crash)
+        altered=self.boot(self.B,self.A)
+        altered['current']['hash']='d'*64;altered['entries'][self.B]='d'*64
+        with self.assertRaises(ValueError):self.run_m(self.b,altered)
 if __name__=='__main__':unittest.main()

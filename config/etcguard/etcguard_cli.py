@@ -2,8 +2,7 @@
 
 Prototype: build path is required and cannot be '/', runtime expects signed
 image defaults, uses protected service-managed state, never changes live files
-unless explicitly invoked by the installed service. Existing stock-default
-replacement remains disabled until dual-slot compatibility is qualified.
+unless explicitly invoked by the installed service. Existing stock-default replacement requires an observed verified A/B pair.
 """
 import argparse
 import hashlib
@@ -15,6 +14,7 @@ import sys
 
 from etcguard_manifest import capture
 from etcguard_transaction import migrate, validate
+from etcguard_boot import collect
 
 
 def _write(p,data,mode):
@@ -56,7 +56,7 @@ def runtime(root,state,source):
     m=json.loads((source/'manifest.json').read_text())
     validate(m,0,0)
     blobs=SignedDefaults(source)
-    result=migrate(root,state,m,blobs,allow_updates=False)
+    result=migrate(root,state,m,blobs,allow_updates=True,boot=collect(m["image"]),boot_required=True)
     counts={}
     for _,status in result['operations']:counts[status]=counts.get(status,0)+1
     print('ETCGUARD_RUNTIME '+result['status']+' '+json.dumps(counts,sort_keys=True))

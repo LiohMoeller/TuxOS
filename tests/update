@@ -327,10 +327,14 @@ import json,sys
 m=json.load(open('/usr/share/etcguard/manifest.json'))
 s=json.load(open('/var/lib/etcguard/state.json'))
 assert m['image']==sys.argv[1] and s['baseline']==m and s['pending'] is None
-assert '/etc/nanorc' in m['entries'] and '/etc/vim/vimrc' in m['entries']
+assert '/etc/nanorc' in m['entries'] and '/etc/vim/vimrc' in m['entries'] and '/etc/inputrc' in m['entries']
+assert s['boot']['image']==sys.argv[1]
+import hashlib
+assert hashlib.sha256(open('/etc/inputrc','rb').read()).hexdigest()==m['entries']['/etc/inputrc']['sha256']
 assert '/etc/tuxos-etcguard-qa/new.conf' not in m['declared']
 BASELINE
         test ! -e /etc/tuxos-etcguard-qa/new.conf
+        sha256sum /etc/inputrc >/var/lib/tuxos/qa-etcguard-stock.sha256
         printf '\n# QA user customization\n' >> /etc/nanorc
         sha256sum /etc/nanorc >/var/lib/tuxos/qa-etcguard-custom.sha256
         test -f /etc/vim/vimrc; rm /etc/vim/vimrc
@@ -571,8 +575,14 @@ s=json.load(open('/var/lib/etcguard/state.json'))
 p='/etc/tuxos-etcguard-qa/new.conf'
 assert m['image']==sys.argv[1] and s['baseline']==m and s['pending'] is None
 assert hashlib.sha256(open(p,'rb').read()).hexdigest()==m['entries'][p]['sha256']
+assert s['boot']['image']==sys.argv[1]
+assert hashlib.sha256(open('/etc/inputrc','rb').read()).hexdigest()==m['entries']['/etc/inputrc']['sha256']
 NEWDEFAULT
             echo QA_ETCGUARD_NEW_DEFAULT
+            grep -Fxq "# TuxOS etcguard QA changed stock default" /etc/inputrc
+            if sha256sum --strict -c /var/lib/tuxos/qa-etcguard-stock.sha256; then exit 1; fi
+            sha256sum /etc/inputrc >/var/lib/tuxos/qa-etcguard-successor-stock.sha256
+            echo QA_ETCGUARD_REPLACED_STOCK
             sha256sum --strict -c /var/lib/tuxos/qa-etcguard-custom.sha256
             test ! -e /etc/vim/vimrc
             echo QA_ETCGUARD_PRESERVED
@@ -643,6 +653,7 @@ NEWDEFAULT
         if test -f "$inbox/peripheral-native-mode"; then
             # The same candidate rebooted for EFI qualification; no migration.
             journalctl -b -u tuxos-etcguard.service --no-pager | grep -F 'ETCGUARD_RUNTIME unchanged'
+            sha256sum --strict -c /var/lib/tuxos/qa-etcguard-successor-stock.sha256
             sha256sum --strict -c /var/lib/tuxos/qa-etcguard-custom.sha256
             test ! -e /etc/vim/vimrc
             echo QA_ETCGUARD_UNCHANGED
@@ -665,11 +676,14 @@ import json,sys
 m=json.load(open('/usr/share/etcguard/manifest.json'))
 s=json.load(open('/var/lib/etcguard/state.json'))
 assert m['image']==sys.argv[1] and s['baseline']==m and s['pending'] is None
+assert s['boot']['image']==sys.argv[1]
 ROLLBACK
             sha256sum --strict -c /var/lib/tuxos/qa-etcguard-custom.sha256
             test ! -e /etc/vim/vimrc
             # Retain added default on rollback; never delete an /etc file.
             grep -Fxq 'tuxos-etcguard-native-test=present' /etc/tuxos-etcguard-qa/new.conf
+            sha256sum --strict -c /var/lib/tuxos/qa-etcguard-stock.sha256
+            echo QA_ETCGUARD_ROLLBACK_STOCK
             echo QA_ETCGUARD_ROLLBACK
         fi
         efi_check current

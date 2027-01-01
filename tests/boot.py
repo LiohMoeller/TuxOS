@@ -1020,6 +1020,7 @@ with tempfile.TemporaryDirectory() as tmp:
             if peripheral_native and attempt==2:
                 wait_for("PERIPHERAL_CUPS_OTA_MIGRATION",60)
                 wait_for("ETCGUARD_NEW_DEFAULT",60)
+                wait_for("ETCGUARD_REPLACED_STOCK",60)
                 wait_for("ETCGUARD_PRESERVED",60)
                 wait_for("PERIPHERAL_AVAHI_OTA_REPAIRED",60)
                 wait_for("PERIPHERAL_AVAHI_DISCOVERY",120)
@@ -1028,6 +1029,7 @@ with tempfile.TemporaryDirectory() as tmp:
             if peripheral_native and result=="UPDATED":
                 wait_for("ETCGUARD_UNCHANGED",60)
             if peripheral_native and result=="ROLLED_BACK":
+                wait_for("ETCGUARD_ROLLBACK_STOCK",60)
                 wait_for("ETCGUARD_ROLLBACK",60)
             wait_for(result,600)
             if kcm_runtime and attempt > 1:

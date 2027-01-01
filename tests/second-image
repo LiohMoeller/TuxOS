@@ -38,25 +38,39 @@ PY
 # this package or its manifest in the public ISO or production OTA.
 qa_pkg=work/etcguard-qa-package
 install -d "$qa_pkg/DEBIAN" "$qa_pkg/etc/tuxos-etcguard-qa"
+# Take over precisely one existing pristine conffile in the disposable QA
+# successor via real dpkg Replaces, preserving its functional contents.
+python3 -I - "$root" <<'CHECK'
+import hashlib,json,sys
+from pathlib import Path
+r=Path(sys.argv[1]); m=json.loads((r/"usr/share/etcguard/manifest.json").read_text())
+p="/etc/inputrc"; assert hashlib.sha256((r/p[1:]).read_bytes()).hexdigest()==m["entries"][p]["sha256"]
+CHECK
+cp -a "$root/var/lib/dpkg" work/etcguard-primary-dpkg
+cp -a "$root/etc/inputrc" work/etcguard-primary-inputrc
+cp -a "$root/etc/inputrc" "$qa_pkg/etc/inputrc"
+printf '\n# TuxOS etcguard QA changed stock default\n' >>"$qa_pkg/etc/inputrc"
 cat >"$qa_pkg/DEBIAN/control" <<'CONTROL'
 Package: tuxos-etcguard-qa-fixture
 Version: 1.0
 Architecture: all
+Replaces: readline-common
 Maintainer: TuxOS QA <qa@invalid.example>
 Description: Disposable native etcguard upgrade fixture
 CONTROL
-printf '/etc/tuxos-etcguard-qa/new.conf\n' >"$qa_pkg/DEBIAN/conffiles"
+printf '/etc/tuxos-etcguard-qa/new.conf\n/etc/inputrc\n' >"$qa_pkg/DEBIAN/conffiles"
 printf 'tuxos-etcguard-native-test=present\n' >"$qa_pkg/etc/tuxos-etcguard-qa/new.conf"
 chmod 0644 "$qa_pkg/etc/tuxos-etcguard-qa/new.conf"
 test ! -e "$root/etc/tuxos-etcguard-qa/new.conf"
 mv "$root/usr/share/etcguard" work/etcguard-primary
 dpkg-deb --root-owner-group --build "$qa_pkg" "$PWD/work/etcguard-qa.deb"
 # This is an offline test image, not the running immutable user installation.
-dpkg --root="$root" --no-triggers -i "$PWD/work/etcguard-qa.deb"
+dpkg --root="$root" --no-triggers --force-confnew -i "$PWD/work/etcguard-qa.deb"
 python3 -I "$root/usr/lib/etcguard/etcguard.pyz" build --image-root "$root" --image-id "$v2"
 python3 -I - "$root/usr/share/etcguard/manifest.json" <<'CHECK'
 import json,sys
 m=json.load(open(sys.argv[1])); assert '/etc/tuxos-etcguard-qa/new.conf' in m['entries']
+old=json.load(open('work/etcguard-primary/manifest.json')); assert m['entries']['/etc/inputrc']['sha256']!=old['entries']['/etc/inputrc']['sha256']
 CHECK
 verity="$dir/tuxos_$v2.verity.raw"
 pack_system "$payload"
@@ -64,6 +78,11 @@ pack_system "$payload"
 # the exact primary squashfs/verity pair was already created above this script.
 dpkg --root="$root" --no-triggers --purge tuxos-etcguard-qa-fixture
 test ! -e "$root/etc/tuxos-etcguard-qa/new.conf"
+# Restore the exact pre-fixture status database and pristine inputrc in the
+# ephemeral build root. Both public squashfs/verity bytes were packed earlier.
+mv "$root/var/lib/dpkg" work/etcguard-successor-dpkg
+mv work/etcguard-primary-dpkg "$root/var/lib/dpkg"
+cp -a work/etcguard-primary-inputrc "$root/etc/inputrc"
 mv "$root/usr/share/etcguard" work/etcguard-qa-successor
 mv work/etcguard-primary "$root/usr/share/etcguard"
 mv work/production-pairs.json "$efi/pairs.json"
