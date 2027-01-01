@@ -40,25 +40,40 @@ qa_pkg=work/etcguard-qa-package
 install -d "$qa_pkg/DEBIAN" "$qa_pkg/etc/tuxos-etcguard-qa"
 # Take over precisely one existing pristine conffile in the disposable QA
 # successor via real dpkg Replaces, preserving its functional contents.
-python3 -I - "$root" <<'CHECK'
+# Select only a known comment-compatible, non-secret, pristine conffile
+# from the *actual* primary manifest; /etc/inputrc is no longer guaranteed
+# to be a pristine Debian conffile in Sid. Keep selection identical to
+# tests/update's baseline check. Never loosen the production capture policy.
+fixture=$(python3 -I - "$root" <<'CHECK'
 import hashlib,json,sys
 from pathlib import Path
-r=Path(sys.argv[1]); m=json.loads((r/"usr/share/etcguard/manifest.json").read_text())
-p="/etc/inputrc"; assert hashlib.sha256((r/p[1:]).read_bytes()).hexdigest()==m["entries"][p]["sha256"]
+r=Path(sys.argv[1]); d=r/"usr/share/etcguard"
+m=json.loads((d/"manifest.json").read_text())
+inventory=json.loads((d/"inventory.json").read_text())
+candidates=("/etc/mke2fs.conf","/etc/e2scrub.conf","/etc/bash.bashrc","/etc/fuse.conf","/etc/gai.conf")
+p=next((p for p in candidates if p in m["entries"]),None)
+assert p is not None, "No qualified stock QA conffile in actual image"
+owners={x["package"] for x in inventory if x["path"]==p and x["classification"]=="pristine-default"}
+assert len(owners)==1, "Ambiguous fixture ownership"
+assert hashlib.sha256((r/p[1:]).read_bytes()).hexdigest()==m["entries"][p]["sha256"]
+print(p,next(iter(owners)))
 CHECK
+)
+read -r stock_path stock_package <<<"$fixture"
+echo "ETCGUARD_QA_STOCK_FIXTURE $stock_path $stock_package"
 cp -a "$root/var/lib/dpkg" work/etcguard-primary-dpkg
-cp -a "$root/etc/inputrc" work/etcguard-primary-inputrc
-cp -a "$root/etc/inputrc" "$qa_pkg/etc/inputrc"
-printf '\n# TuxOS etcguard QA changed stock default\n' >>"$qa_pkg/etc/inputrc"
-cat >"$qa_pkg/DEBIAN/control" <<'CONTROL'
+cp -a "$root$stock_path" work/etcguard-primary-stock
+cp -a "$root$stock_path" "$qa_pkg$stock_path"
+printf '\n# TuxOS etcguard QA changed stock default\n' >>"$qa_pkg$stock_path"
+cat >"$qa_pkg/DEBIAN/control" <<CONTROL
 Package: tuxos-etcguard-qa-fixture
 Version: 1.0
 Architecture: all
-Replaces: readline-common
+Replaces: $stock_package
 Maintainer: TuxOS QA <qa@invalid.example>
 Description: Disposable native etcguard upgrade fixture
 CONTROL
-printf '/etc/tuxos-etcguard-qa/new.conf\n/etc/inputrc\n' >"$qa_pkg/DEBIAN/conffiles"
+printf '/etc/tuxos-etcguard-qa/new.conf\n%s\n' "$stock_path" >"$qa_pkg/DEBIAN/conffiles"
 printf 'tuxos-etcguard-native-test=present\n' >"$qa_pkg/etc/tuxos-etcguard-qa/new.conf"
 chmod 0644 "$qa_pkg/etc/tuxos-etcguard-qa/new.conf"
 test ! -e "$root/etc/tuxos-etcguard-qa/new.conf"
@@ -67,10 +82,10 @@ dpkg-deb --root-owner-group --build "$qa_pkg" "$PWD/work/etcguard-qa.deb"
 # This is an offline test image, not the running immutable user installation.
 dpkg --root="$root" --no-triggers --force-confnew -i "$PWD/work/etcguard-qa.deb"
 python3 -I "$root/usr/lib/etcguard/etcguard.pyz" build --image-root "$root" --image-id "$v2"
-python3 -I - "$root/usr/share/etcguard/manifest.json" <<'CHECK'
+python3 -I - "$root/usr/share/etcguard/manifest.json" "$stock_path" <<'CHECK'
 import json,sys
 m=json.load(open(sys.argv[1])); assert '/etc/tuxos-etcguard-qa/new.conf' in m['entries']
-old=json.load(open('work/etcguard-primary/manifest.json')); assert m['entries']['/etc/inputrc']['sha256']!=old['entries']['/etc/inputrc']['sha256']
+old=json.load(open('work/etcguard-primary/manifest.json')); p=sys.argv[2]; assert m['entries'][p]['sha256']!=old['entries'][p]['sha256']
 CHECK
 verity="$dir/tuxos_$v2.verity.raw"
 pack_system "$payload"
@@ -78,11 +93,11 @@ pack_system "$payload"
 # the exact primary squashfs/verity pair was already created above this script.
 dpkg --root="$root" --no-triggers --purge tuxos-etcguard-qa-fixture
 test ! -e "$root/etc/tuxos-etcguard-qa/new.conf"
-# Restore the exact pre-fixture status database and pristine inputrc in the
+# Restore the exact pre-fixture status database and pristine stock conffile in the
 # ephemeral build root. Both public squashfs/verity bytes were packed earlier.
 mv "$root/var/lib/dpkg" work/etcguard-successor-dpkg
 mv work/etcguard-primary-dpkg "$root/var/lib/dpkg"
-cp -a work/etcguard-primary-inputrc "$root/etc/inputrc"
+cp -a work/etcguard-primary-stock "$root$stock_path"
 mv "$root/usr/share/etcguard" work/etcguard-qa-successor
 mv work/etcguard-primary "$root/usr/share/etcguard"
 mv work/production-pairs.json "$efi/pairs.json"

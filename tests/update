@@ -322,19 +322,25 @@ PYTHON
         echo QA_PERIPHERAL_CUPS_OLD_CONFIG_STAGED
         # Actual boot-time etcguard baseline, not an invented test state.
         systemctl is-active --quiet tuxos-etcguard.service
-        python3 -I - "$IMAGE_VERSION" <<'BASELINE'
+        stock_path=$(python3 -I - "$IMAGE_VERSION" <<'BASELINE'
 import json,sys
 m=json.load(open('/usr/share/etcguard/manifest.json'))
 s=json.load(open('/var/lib/etcguard/state.json'))
 assert m['image']==sys.argv[1] and s['baseline']==m and s['pending'] is None
-assert '/etc/nanorc' in m['entries'] and '/etc/vim/vimrc' in m['entries'] and '/etc/inputrc' in m['entries']
+assert '/etc/nanorc' in m['entries'] and '/etc/vim/vimrc' in m['entries']
 assert s['boot']['image']==sys.argv[1]
 import hashlib
-assert hashlib.sha256(open('/etc/inputrc','rb').read()).hexdigest()==m['entries']['/etc/inputrc']['sha256']
+candidates=("/etc/mke2fs.conf","/etc/e2scrub.conf","/etc/bash.bashrc","/etc/fuse.conf","/etc/gai.conf")
+p=next((p for p in candidates if p in m["entries"]),None)
+assert p is not None, "No qualified stock QA conffile in actual image"
+assert hashlib.sha256(open(p,'rb').read()).hexdigest()==m['entries'][p]['sha256']
+print(p)
 assert '/etc/tuxos-etcguard-qa/new.conf' not in m['declared']
 BASELINE
+)
+        printf '%s\n' "$stock_path" >/var/lib/tuxos/qa-etcguard-stock.path
         test ! -e /etc/tuxos-etcguard-qa/new.conf
-        sha256sum /etc/inputrc >/var/lib/tuxos/qa-etcguard-stock.sha256
+        sha256sum "$stock_path" >/var/lib/tuxos/qa-etcguard-stock.sha256
         printf '\n# QA user customization\n' >> /etc/nanorc
         sha256sum /etc/nanorc >/var/lib/tuxos/qa-etcguard-custom.sha256
         test -f /etc/vim/vimrc; rm /etc/vim/vimrc
@@ -568,7 +574,8 @@ else
             # Boot-time migration must have run before any manual action.
             systemctl is-active --quiet tuxos-etcguard.service
             grep -Fxq 'tuxos-etcguard-native-test=present' /etc/tuxos-etcguard-qa/new.conf
-            python3 -I - "$IMAGE_VERSION" <<'NEWDEFAULT'
+            stock_path=$(cat /var/lib/tuxos/qa-etcguard-stock.path)
+            python3 -I - "$IMAGE_VERSION" "$stock_path" <<'NEWDEFAULT'
 import hashlib,json,sys
 m=json.load(open('/usr/share/etcguard/manifest.json'))
 s=json.load(open('/var/lib/etcguard/state.json'))
@@ -576,12 +583,12 @@ p='/etc/tuxos-etcguard-qa/new.conf'
 assert m['image']==sys.argv[1] and s['baseline']==m and s['pending'] is None
 assert hashlib.sha256(open(p,'rb').read()).hexdigest()==m['entries'][p]['sha256']
 assert s['boot']['image']==sys.argv[1]
-assert hashlib.sha256(open('/etc/inputrc','rb').read()).hexdigest()==m['entries']['/etc/inputrc']['sha256']
+stock=sys.argv[2]; assert hashlib.sha256(open(stock,'rb').read()).hexdigest()==m['entries'][stock]['sha256']
 NEWDEFAULT
             echo QA_ETCGUARD_NEW_DEFAULT
-            grep -Fxq "# TuxOS etcguard QA changed stock default" /etc/inputrc
+            grep -Fxq "# TuxOS etcguard QA changed stock default" "$stock_path"
             if sha256sum --strict -c /var/lib/tuxos/qa-etcguard-stock.sha256; then exit 1; fi
-            sha256sum /etc/inputrc >/var/lib/tuxos/qa-etcguard-successor-stock.sha256
+            sha256sum "$stock_path" >/var/lib/tuxos/qa-etcguard-successor-stock.sha256
             echo QA_ETCGUARD_REPLACED_STOCK
             sha256sum --strict -c /var/lib/tuxos/qa-etcguard-custom.sha256
             test ! -e /etc/vim/vimrc
