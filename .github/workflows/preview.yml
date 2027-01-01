@@ -421,6 +421,7 @@ jobs:
           FP: ${{ needs.desktop.outputs.fingerprint }}
         run: bash tools/publish-iso
 
+  # Only an explicitly marked main push promotes the newly qualified, signed OTA.
   publish-ota:
     needs: [desktop, qualify, publish-iso]
     if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, '[tuxos-ota-release]')
