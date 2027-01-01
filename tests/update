@@ -320,6 +320,21 @@ PYTHON
         grep -Fxq 'SystemGroup root lpadmin' /etc/cups/cups-files.conf
         rm /var/lib/tuxos/cups-admin-v1
         echo QA_PERIPHERAL_CUPS_OLD_CONFIG_STAGED
+        # Actual boot-time etcguard baseline, not an invented test state.
+        systemctl is-active --quiet tuxos-etcguard.service
+        python3 -I - "$IMAGE_VERSION" <<'BASELINE'
+import json,sys
+m=json.load(open('/usr/share/etcguard/manifest.json'))
+s=json.load(open('/var/lib/etcguard/state.json'))
+assert m['image']==sys.argv[1] and s['baseline']==m and s['pending'] is None
+assert '/etc/nanorc' in m['entries'] and '/etc/vim/vimrc' in m['entries']
+assert '/etc/tuxos-etcguard-qa/new.conf' not in m['declared']
+BASELINE
+        test ! -e /etc/tuxos-etcguard-qa/new.conf
+        printf '\n# QA user customization\n' >> /etc/nanorc
+        sha256sum /etc/nanorc >/var/lib/tuxos/qa-etcguard-custom.sha256
+        test -f /etc/vim/vimrc; rm /etc/vim/vimrc
+        echo QA_ETCGUARD_BASELINE
         # Reproduce the missing conffile reported on an installed TuxOS:
         # /etc survives the real signed OTA. Do not invoke the repair manually
         # before the next boot; the new signed slot must restore it itself.
@@ -546,6 +561,21 @@ else
             sha256sum --strict -c /run/qa-cups-migrated.sha256
             cupsd -t
             echo QA_PERIPHERAL_CUPS_OTA_MIGRATION
+            # Boot-time migration must have run before any manual action.
+            systemctl is-active --quiet tuxos-etcguard.service
+            grep -Fxq 'tuxos-etcguard-native-test=present' /etc/tuxos-etcguard-qa/new.conf
+            python3 -I - "$IMAGE_VERSION" <<'NEWDEFAULT'
+import hashlib,json,sys
+m=json.load(open('/usr/share/etcguard/manifest.json'))
+s=json.load(open('/var/lib/etcguard/state.json'))
+p='/etc/tuxos-etcguard-qa/new.conf'
+assert m['image']==sys.argv[1] and s['baseline']==m and s['pending'] is None
+assert hashlib.sha256(open(p,'rb').read()).hexdigest()==m['entries'][p]['sha256']
+NEWDEFAULT
+            echo QA_ETCGUARD_NEW_DEFAULT
+            sha256sum --strict -c /var/lib/tuxos/qa-etcguard-custom.sha256
+            test ! -e /etc/vim/vimrc
+            echo QA_ETCGUARD_PRESERVED
             # Check the real boot-time repair before running any manual repair.
             test -s /etc/avahi/avahi-daemon.conf
             cmp /usr/share/tuxos/avahi-daemon.conf /etc/avahi/avahi-daemon.conf
@@ -610,6 +640,13 @@ else
         cmp /usr/lib/tuxos/efi/grubx64.efi /efi/EFI/BOOT/grubx64.efi
         cmp /usr/lib/tuxos/efi/BOOTX64.EFI /efi/EFI/BOOT/BOOTX64.EFI
         test "$(find /efi/EFI/TuxOS -name grubx64.efi | wc -l)" = 2
+        if test -f "$inbox/peripheral-native-mode"; then
+            # The same candidate rebooted for EFI qualification; no migration.
+            journalctl -b -u tuxos-etcguard.service --no-pager | grep -F 'ETCGUARD_RUNTIME unchanged'
+            sha256sum --strict -c /var/lib/tuxos/qa-etcguard-custom.sha256
+            test ! -e /etc/vim/vimrc
+            echo QA_ETCGUARD_UNCHANGED
+        fi
         echo QA_EFI_MIGRATED
         check_order
         echo QA_UPDATED
@@ -621,6 +658,20 @@ else
         systemctl reboot
     else
         test "$IMAGE_VERSION" = "$previous"
+        if test -f "$inbox/peripheral-native-mode"; then
+            systemctl is-active --quiet tuxos-etcguard.service
+            python3 -I - "$IMAGE_VERSION" <<'ROLLBACK'
+import json,sys
+m=json.load(open('/usr/share/etcguard/manifest.json'))
+s=json.load(open('/var/lib/etcguard/state.json'))
+assert m['image']==sys.argv[1] and s['baseline']==m and s['pending'] is None
+ROLLBACK
+            sha256sum --strict -c /var/lib/tuxos/qa-etcguard-custom.sha256
+            test ! -e /etc/vim/vimrc
+            # Retain added default on rollback; never delete an /etc file.
+            grep -Fxq 'tuxos-etcguard-native-test=present' /etc/tuxos-etcguard-qa/new.conf
+            echo QA_ETCGUARD_ROLLBACK
+        fi
         efi_check current
         cmp /usr/lib/tuxos/efi/grubx64.efi /efi/EFI/BOOT/grubx64.efi
         check_order

@@ -84,3 +84,16 @@ rm "$root/tmp/"{sid.index,audit-packages.py,package-exceptions}
 # Install only after the authenticated Debian package audit; the wrapper
 # belongs to the immutable /usr image and therefore also reaches OTA installs.
 bash scripts/install-apt-guard "$root"
+# etcguard derives a signed per-image manifest from the authenticated offline
+# Debian package database, after TuxOS customizations and package provenance.
+# Its activation is shipped under /usr, so persistent /etc does not hide it.
+install -d "$root/usr/lib/etcguard" "$root/usr/lib/systemd/system/sysinit.target.wants"
+mkdir -p work/etcguard-zip
+cp config/etcguard/{conffile_policy,etcguard_manifest,etcguard_apply,etcguard_transaction,etcguard_cli}.py work/etcguard-zip/
+cp work/etcguard-zip/etcguard_cli.py work/etcguard-zip/__main__.py
+python3 -m zipapp work/etcguard-zip -o "$root/usr/lib/etcguard/etcguard.pyz"
+chmod 0644 "$root/usr/lib/etcguard/etcguard.pyz"
+python3 -I "$root/usr/lib/etcguard/etcguard.pyz" build --image-root "$root" --image-id "$VERSION"
+install -Dm644 config/tuxos-etcguard.service "$root/usr/lib/systemd/system/tuxos-etcguard.service"
+ln -s ../tuxos-etcguard.service "$root/usr/lib/systemd/system/sysinit.target.wants/tuxos-etcguard.service"
+

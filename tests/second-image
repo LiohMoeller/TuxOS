@@ -33,8 +33,39 @@ if old not in data["previous"]:
     data["previous"].append(old)
 path.write_text(json.dumps(data))
 PY
+# Signed QA successor only: a real Debian-format test package declares a new
+# conffile, absent from the already packed primary/public image. Never include
+# this package or its manifest in the public ISO or production OTA.
+qa_pkg=work/etcguard-qa-package
+install -d "$qa_pkg/DEBIAN" "$qa_pkg/etc/tuxos-etcguard-qa"
+cat >"$qa_pkg/DEBIAN/control" <<'CONTROL'
+Package: tuxos-etcguard-qa-fixture
+Version: 1.0
+Architecture: all
+Maintainer: TuxOS QA <qa@invalid.example>
+Description: Disposable native etcguard upgrade fixture
+CONTROL
+printf '/etc/tuxos-etcguard-qa/new.conf\n' >"$qa_pkg/DEBIAN/conffiles"
+printf 'tuxos-etcguard-native-test=present\n' >"$qa_pkg/etc/tuxos-etcguard-qa/new.conf"
+chmod 0644 "$qa_pkg/etc/tuxos-etcguard-qa/new.conf"
+test ! -e "$root/etc/tuxos-etcguard-qa/new.conf"
+mv "$root/usr/share/etcguard" work/etcguard-primary
+dpkg-deb --root-owner-group --build "$qa_pkg" "$PWD/work/etcguard-qa.deb"
+# This is an offline test image, not the running immutable user installation.
+dpkg --root="$root" --no-triggers -i "$PWD/work/etcguard-qa.deb"
+python3 -I "$root/usr/lib/etcguard/etcguard.pyz" build --image-root "$root" --image-id "$v2"
+python3 -I - "$root/usr/share/etcguard/manifest.json" <<'CHECK'
+import json,sys
+m=json.load(open(sys.argv[1])); assert '/etc/tuxos-etcguard-qa/new.conf' in m['entries']
+CHECK
 verity="$dir/tuxos_$v2.verity.raw"
 pack_system "$payload"
+# Restore the primary manifest and remove the fixture from staging, although
+# the exact primary squashfs/verity pair was already created above this script.
+dpkg --root="$root" --no-triggers --purge tuxos-etcguard-qa-fixture
+test ! -e "$root/etc/tuxos-etcguard-qa/new.conf"
+mv "$root/usr/share/etcguard" work/etcguard-qa-successor
+mv work/etcguard-primary "$root/usr/share/etcguard"
 mv work/production-pairs.json "$efi/pairs.json"
 veritysetup format "$payload" "$verity" --root-hash-file=work/next-hash
 digest=$(cat work/next-hash)
