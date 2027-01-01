@@ -723,6 +723,7 @@ with tempfile.TemporaryDirectory() as tmp:
                         raise RuntimeError("Native CUPS test page never reached the actual IPP printer")
                     close_native()
                     wait_for("PERIPHERAL_DRIVER_CATALOG",150)
+                    wait_for("PERIPHERAL_AVAHI_MISSING_STAGED",60)
                     wait_for("PERIPHERAL_NATIVE_DONE",60)
                 if kcm_runtime:
                     wait_for("APP_BACKUP_KCM",120)
@@ -1017,6 +1018,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 verify_update_state("INSTALLED")
             if peripheral_native and attempt==2:
                 wait_for("PERIPHERAL_CUPS_OTA_MIGRATION",60)
+                wait_for("PERIPHERAL_AVAHI_OTA_REPAIRED",60)
+                wait_for("PERIPHERAL_AVAHI_DISCOVERY",120)
+                wait_for("PERIPHERAL_AVAHI_CUSTOM_PRESERVED",30)
                 verify_update_state("CURRENT")
             wait_for(result,600)
             if kcm_runtime and attempt > 1:

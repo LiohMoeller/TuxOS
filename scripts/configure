@@ -17,6 +17,7 @@ done
 test -s "$root/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/kcm_tuxos_users.so"
 bash scripts/disable-legacy-users-kcm "$root"
 install -d "$root"/usr/{lib,share}/tuxos
+install -Dm644 config/tuxos-avahi.conf "$root/usr/lib/tmpfiles.d/tuxos-avahi.conf"
 fetch() {
     curl --proto '=https' --proto-redir '=https' -fLsS --retry 3 "$1" -o "$3"
     echo "$2  $3" | sha256sum -c -
