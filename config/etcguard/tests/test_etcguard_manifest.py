@@ -29,6 +29,25 @@ class ManifestTests(unittest.TestCase):
     def test_empty(self): self.file.write_bytes(b'');self.assertIn(self.path,self.capture(status(self.path,b''))[0]['entries'])
     def test_binary(self): self.file.write_bytes(b'x\x00');self.assertEqual(self.capture(status(self.path,b'x\x00'))[2][0]['classification'],'nontext')
     def test_path_spaces(self): self.assertEqual(conffiles(status('/etc/a b',b'abc'))[0][2],'/etc/a b')
+    def test_dpkg_remove_on_upgrade_newconffile(self):
+        # Reproduced using real dpkg --root with the exact hplip 3.26.4
+        # conffiles declaration. Even an existing file is never a default.
+        text=f'Package: hplip\nStatus: install ok installed\nVersion: 3.26.4+dfsg0-4\nConffiles:\n {self.path} newconffile remove-on-upgrade\n'
+        m,b,i=self.capture(text)
+        self.assertEqual(i[0]['classification'],'remove-on-upgrade')
+        self.assertIn(self.path,m['declared']);self.assertNotIn(self.path,m['entries']);self.assertEqual(b,{})
+    def test_remove_on_upgrade_valid_digest_and_obsolete(self):
+        for flags in (' remove-on-upgrade',' obsolete remove-on-upgrade'):
+            m,b,i=self.capture(status(self.path,b'hello\n',flags))
+            self.assertEqual(i[0]['classification'],'remove-on-upgrade')
+            self.assertIn(self.path,m['declared']);self.assertFalse(m['entries']);self.assertFalse(b)
+    def test_unknown_hash_never_restored(self):
+        text=f'Package: demo\nStatus: install ok installed\nVersion: 1\nConffiles:\n {self.path} newconffile\n'
+        m,b,i=self.capture(text)
+        self.assertEqual(i[0]['classification'],'unknown-hash')
+        self.assertIn(self.path,m['declared']);self.assertFalse(m['entries']);self.assertFalse(b)
+    def test_unknown_flag_rejected(self):
+        with self.assertRaises(ValueError): self.capture(status(self.path,b'hello\n',' future-flag'))
     def test_invalid(self):
         with self.assertRaises(ValueError): self.capture('Package: x\nStatus: install ok installed\nVersion: 1\nConffiles:\n /etc/x invalid\n')
 

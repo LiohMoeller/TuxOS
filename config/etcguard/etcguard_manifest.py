@@ -33,7 +33,7 @@ _SECRET = re.compile(r'(?:^|[./_-])(private|secrets?|passwords?|credentials?|tok
 
 
 def conffiles(status_text):
-    """Parse dpkg's standard status fields, including obsolete conffiles."""
+    """Parse dpkg status, retaining non-active conffiles in inventory."""
     out=[]
     for para in re.split(r'\n[ \t]*\n',status_text):
         if not para.strip(): continue
@@ -50,12 +50,15 @@ def conffiles(status_text):
         if not pkg or not ver: raise ValueError('incomplete installed package')
         for item in fields.get('Conffiles','').splitlines():
             if not item.strip(): continue
-            # Debian appends an optional 'obsolete' qualifier. Paths can
-            # contain spaces; parse from the checksum rather than token 0.
-            m=re.fullmatch(r'\s*(/[^\n]+?)\s+([a-f0-9]{32})(?:\s+(obsolete))?\s*',item)
+            # dpkg's status writer appends obsolete and/or remove-on-upgrade
+            # flags and uses newconffile in place of an absent hash. Such
+            # declarations never authorize restoring a default. Paths can
+            # contain spaces; parse from the hash and known flags.
+            m=re.fullmatch(r'\s*(/[^\n]+?)\s+([a-f0-9]{32}|newconffile)(?:\s+(obsolete))?(?:\s+(remove-on-upgrade))?\s*',item)
             if not m: raise ValueError(f'malformed conffile declaration for {pkg}')
-            path,md5,obsolete=m.groups()
-            out.append((pkg,ver,path,md5,bool(obsolete)))
+            path,md5,obsolete,remove=m.groups()
+            inactive=remove or obsolete or ('unknown-hash' if md5=='newconffile' else None)
+            out.append((pkg,ver,path,md5,inactive))
     return out
 
 
@@ -97,9 +100,9 @@ def capture(root, status_text, *, image_id, expected_uid=0, expected_gid=0):
     """Return manifest, default blobs and non-secret inventory, without writes."""
     if not re.fullmatch(r'[A-Za-z0-9._-]{1,100}',image_id): raise ValueError('invalid image identifier')
     inventory=[]; entries={}; blobs={}; directories={}
-    for pkg,ver,path,md5,obsolete in conffiles(status_text):
+    for pkg,ver,path,md5,inactive in conffiles(status_text):
         row={'package':pkg,'version':ver,'path':path}
-        if obsolete: row['classification']='obsolete'
+        if inactive: row['classification']=inactive
         elif not valid_path(path): row['classification']='out-of-scope'
         elif protected(path): row['classification']='protected'
         else:
