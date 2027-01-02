@@ -28,6 +28,7 @@ def notes(image, tag, commit, run):
 
 ### Neu in dieser Ausgabe
 
+- WireGuard (`wg`, `wg-quick`), OpenConnect und OpenVPN sind enthalten, einschliesslich der VPN-Integration in KDE und NetworkManager. Der SSH-Server ist standardmässig deaktiviert; ein Administrator kann ihn bei Bedarf für die Anmeldung mit SSH-Schlüsseln starten. [SSH-Anleitung]({repo}/blob/{commit}/docs/ssh.md)
 - Mehr offizielle Debian-Firmware für ältere und aktuelle PC- und Laptop-Hardware, darunter WLAN, Netzwerk, Audio und Grafik.
 - Mehr Druckertreiber aus Debian, einschliesslich IPP-over-USB und Modellen von Brother, HP, Epson und weiteren Herstellern. Wo möglich bleibt treiberloses IPP die bevorzugte Lösung. Einzelne Geräte können zusätzliche Hersteller-Firmware oder Plugins benötigen. Zwei ältere Intel-PRO/Wireless- und Hauppauge-TV-Karten-Firmwarepakete mit verpflichtender individueller Lizenzannahme sind bewusst nicht enthalten.
 - Tuxupdate prüft nach einer unterbrochenen Systemaktualisierung, ob die unvollständige Version sicher bereinigt werden kann. Danach versucht es die Aktualisierung erneut. Die laufende Systemversion und persönliche Dateien bleiben erhalten. Die automatische Wiederherstellung wurde mit einer echten unterbrochenen Aktualisierung in einer VM geprüft; sie ersetzt keine Prüfung aller physischen Geräte.
@@ -66,6 +67,7 @@ Secure Boot prüft den Bootloader und den Linux-Kernel. Das separate Startabbild
 
 ### New in this release
 
+- WireGuard (`wg`, `wg-quick`), OpenConnect and OpenVPN are included, with native KDE and NetworkManager integration. The SSH server is disabled by default; an administrator can start it on demand for key-based authentication. [SSH guide]({repo}/blob/{commit}/docs/ssh.md)
 - More official Debian firmware for older and newer PC and laptop hardware, including Wi-Fi, networking, audio and graphics.
 - More Debian printer drivers, including IPP-over-USB and models from Brother, HP, Epson and other manufacturers. Driverless IPP remains preferred where available. Individual devices may require additional manufacturer firmware or plugins. Two older Intel PRO/Wireless and Hauppauge TV capture firmware packages requiring individual license acceptance are deliberately excluded.
 - After an interrupted system update, Tuxupdate checks whether the partial version can safely be cleaned up and retries the update. The running system version and personal files are preserved. Automatic recovery was tested with a genuinely interrupted update in a VM; this does not establish compatibility with every physical device.
@@ -102,6 +104,7 @@ Secure Boot checks the bootloader and Linux kernel. The separate initial filesys
 
 ## Français
 
+- WireGuard (`wg`, `wg-quick`), OpenConnect et OpenVPN sont inclus, avec intégration KDE et NetworkManager. Le serveur SSH est désactivé par défaut ; un administrateur peut le démarrer au besoin pour l’authentification par clé. [Guide SSH]({repo}/blob/{commit}/docs/ssh.md)
 - Davantage de micrologiciels officiels de Debian pour les PC et ordinateurs portables (Wi-Fi, réseau, audio et graphismes).
 - Davantage de pilotes d’imprimantes Debian, dont IPP sur USB et des modèles Brother, HP, Epson et d’autres fabricants. IPP sans pilote reste privilégié lorsqu’il est disponible. Certains appareils peuvent nécessiter un micrologiciel ou un module supplémentaire. Deux anciens micrologiciels Intel PRO/Wireless et Hauppauge pour cartes TV qui exigent une acceptation individuelle de leur licence sont exclus.
 - Après une mise à jour interrompue, Tuxupdate vérifie si la version partielle peut être supprimée en toute sécurité, puis réessaie sans modifier la version en cours ni les fichiers personnels. Cette récupération a été testée dans une machine virtuelle, pas sur tous les appareils physiques.
@@ -110,6 +113,7 @@ Pour une première installation ou un passage depuis l’ancienne version UKI, u
 
 ## Italiano
 
+- WireGuard (`wg`, `wg-quick`), OpenConnect e OpenVPN sono inclusi, con integrazione KDE e NetworkManager. Il server SSH è disattivato per impostazione predefinita; un amministratore può avviarlo per l’autenticazione tramite chiave. [Guida SSH]({repo}/blob/{commit}/docs/ssh.md)
 - Più firmware ufficiali Debian per PC e portatili, inclusi Wi-Fi, rete, audio e grafica.
 - Più driver di stampa Debian, tra cui IPP su USB e modelli Brother, HP, Epson e di altri produttori. IPP senza driver resta la scelta preferita quando disponibile. Alcuni dispositivi possono richiedere firmware o plugin aggiuntivi. Sono esclusi due firmware meno recenti per Intel PRO/Wireless e schede TV Hauppauge che richiedono l’accettazione individuale della licenza.
 - Dopo un aggiornamento interrotto, Tuxupdate verifica se la versione parziale può essere rimossa in sicurezza, quindi riprova senza modificare il sistema in uso né i file personali. Il recupero è stato verificato in una macchina virtuale, non su tutti i dispositivi fisici.
@@ -118,6 +122,7 @@ Per una prima installazione o per passare dalla vecchia versione UKI, usa la [nu
 
 ## Español
 
+- Se incluyen WireGuard (`wg`, `wg-quick`), OpenConnect y OpenVPN, con integración en KDE y NetworkManager. El servidor SSH está desactivado de forma predeterminada; un administrador puede iniciarlo cuando sea necesario para autenticarse con claves. [Guía SSH]({repo}/blob/{commit}/docs/ssh.md)
 - Más firmware oficial de Debian para PC y portátiles, incluido Wi-Fi, redes, audio y gráficos.
 - Más controladores de impresora de Debian, incluido IPP por USB y modelos de Brother, HP, Epson y otros fabricantes. Se sigue prefiriendo IPP sin controladores cuando está disponible. Algunos dispositivos pueden requerir firmware o complementos adicionales. Se excluyen dos paquetes antiguos de firmware Intel PRO/Wireless y de tarjetas TV Hauppauge que requieren la aceptación individual de la licencia.
 - Tras una actualización interrumpida, Tuxupdate comprueba si la versión parcial puede limpiarse de forma segura y vuelve a intentarlo sin modificar el sistema en uso ni los archivos personales. La recuperación se ha comprobado en una máquina virtual, no en todos los dispositivos físicos.
@@ -126,6 +131,7 @@ Para una primera instalación o para pasar de la antigua versión UKI, utiliza l
 
 ## Nederlands
 
+- WireGuard (`wg`, `wg-quick`), OpenConnect en OpenVPN zijn inbegrepen, met integratie in KDE en NetworkManager. De SSH-server is standaard uitgeschakeld; een beheerder kan deze zo nodig starten voor authenticatie met sleutels. [SSH-handleiding]({repo}/blob/{commit}/docs/ssh.md)
 - Meer officiële Debian-firmware voor pc's en laptops, waaronder wifi, netwerk, audio en grafische hardware.
 - Meer Debian-printerstuurprogramma's, waaronder IPP via USB en Brother-, HP-, Epson- en andere modellen. Driverless IPP blijft de voorkeur houden waar beschikbaar. Sommige apparaten vereisen extra firmware of plug-ins. Twee oudere firmwarepakketten voor Intel PRO/Wireless en Hauppauge-tv-kaarten waarvoor individuele licentieacceptatie verplicht is, worden niet meegeleverd.
 - Na een onderbroken update controleert Tuxupdate of de gedeeltelijke versie veilig kan worden opgeruimd en probeert het opnieuw, met behoud van het actieve systeem en persoonlijke bestanden. Dit herstel is getest in een virtuele machine, niet op alle fysieke apparaten.
@@ -134,6 +140,7 @@ Gebruik voor een eerste installatie of overgang van de oudere UKI-versie de [nie
 
 ## Português (Brasil)
 
+- WireGuard (`wg`, `wg-quick`), OpenConnect e OpenVPN estão incluídos, com integração ao KDE e NetworkManager. O servidor SSH é desativado por padrão; um administrador pode iniciá-lo quando necessário para autenticação por chaves. [Guia SSH]({repo}/blob/{commit}/docs/ssh.md)
 - Mais firmware oficial do Debian para PCs e notebooks, incluindo Wi-Fi, rede, áudio e gráficos.
 - Mais drivers de impressoras do Debian, incluindo IPP via USB e modelos Brother, HP, Epson e de outros fabricantes. IPP sem driver continua sendo preferido quando disponível. Alguns dispositivos podem exigir firmware ou plugins adicionais. Dois pacotes de firmware antigos para Intel PRO/Wireless e placas de TV Hauppauge que exigem aceitação individual da licença foram excluídos.
 - Após uma atualização interrompida, o Tuxupdate verifica se a versão parcial pode ser removida com segurança e tenta novamente, preservando o sistema em execução e os arquivos pessoais. A recuperação foi testada em uma máquina virtual, não em todos os dispositivos físicos.
@@ -142,6 +149,7 @@ Para uma primeira instalação ou a migração da versão UKI antiga, use a [nov
 
 ## 日本語
 
+- WireGuard（`wg`、`wg-quick`）、OpenConnect、OpenVPN を含み、KDE と NetworkManager に統合されています。SSH サーバーは初期状態では無効で、管理者が必要に応じて鍵認証用に起動できます。[SSH ガイド]({repo}/blob/{commit}/docs/ssh.md)
 - PC やノートパソコン向けの Debian 公式ファームウェアを拡充しました。Wi-Fi、ネットワーク、オーディオ、グラフィックスなどに対応します。
 - Debian のプリンタードライバーを拡充しました。IPP over USB のほか、Brother、HP、Epson などの機種向けドライバーが含まれます。利用できる場合はドライバーレス IPP を優先します。一部の機器には追加のファームウェアやプラグインが必要な場合があります。個別のライセンス同意が必要な旧 Intel PRO/Wireless および Hauppauge TV カード用の2つのファームウェアパッケージは含まれません。
 - 更新が中断された場合、Tuxupdate は不完全なバージョンを安全に整理できるか確認し、現在のシステムと個人ファイルを保持したまま更新を再試行します。この復旧処理は仮想マシンで検証しましたが、すべての実機での動作を保証するものではありません。

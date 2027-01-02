@@ -97,6 +97,8 @@ There are two ways to keep your computer up to date: **Tuxupdate** takes care of
 
 The [build workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) runs on relevant changes, manually and every Monday.
 
+[SSH for troubleshooting](docs/ssh.md): disabled by default; start manually after local login.
+
 ## Help and licences
 
 We would love to hear about your experience with TuxOS. If something does not work as expected, please [report an issue](https://github.com/LiohMoeller/TuxOS/issues) with the image version and error message so that we can help. Remember to remove any personal data before sharing logs.

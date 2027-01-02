@@ -28,6 +28,8 @@ class ReleaseNotesTests(unittest.TestCase):
                     self.assertIn("IPP", part)
                     self.assertIn("Intel", part)
                     self.assertIn("Hauppauge", part)
+                    for feature in ("WireGuard", "OpenConnect", "OpenVPN", "SSH", "docs/ssh.md"):
+                        self.assertIn(feature, part)
                 self.assertIn("SHA-256", body)
                 self.assertIn("https://github.com/LiohMoeller/TuxOS/actions/runs/123456", body)
 

@@ -6,6 +6,15 @@ for key in Autolock LockOnResume LockOnStart; do
     fi
 done
 echo QA_LIVE_BOOT
+# The live image must never expose SSH or contain a builder's host key.
+if systemctl is-active --quiet ssh.service ||
+   systemctl is-active --quiet ssh.socket ||
+   ss -Hlt 'sport = :22' | grep -q . ||
+   find /etc/ssh -maxdepth 1 -name 'ssh_host_*' | grep -q .; then
+    echo QA_FAIL_LIVE_SSH
+    exit 1
+fi
+echo QA_LIVE_SSH_DEFAULT_OFF
 # Verify the conditional optimization, not a globally masked service.
 if ! test -e /run/tuxos-live-ldconfig-ready ||
    test "$(systemctl show -p ConditionResult --value ldconfig.service)" != no ||

@@ -170,6 +170,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 break
             time.sleep(1)
         else: raise TimeoutError("Plasma readiness probe failed")
+        if "QA_LIVE_SSH_DEFAULT_OFF" not in serial.read_text(errors="replace"):
+            raise RuntimeError("Live SSH default-off check failed")
         if "QA_LIVE_LDCONFIG_CACHE_READY" not in serial.read_text(errors="replace"):
             raise RuntimeError("Verified live loader cache not used")
         if secure_boot and "QA_SECURE_BOOT_ACTIVE" not in serial.read_text(errors="replace"):
@@ -722,6 +724,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     else:
                         raise RuntimeError("Native CUPS test page never reached the actual IPP printer")
                     close_native()
+                    wait_for("SSH_NATIVE_MANUAL",30)
                     wait_for("PERIPHERAL_DRIVER_CATALOG",150)
                     wait_for("ETCGUARD_BASELINE",60)
                     wait_for("PERIPHERAL_AVAHI_MISSING_STAGED",60)
@@ -1022,6 +1025,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 wait_for("ETCGUARD_NEW_DEFAULT",60)
                 wait_for("ETCGUARD_REPLACED_STOCK",60)
                 wait_for("ETCGUARD_PRESERVED",60)
+                wait_for("SSH_OTA_PRESERVED",60)
                 wait_for("PERIPHERAL_AVAHI_OTA_REPAIRED",60)
                 wait_for("PERIPHERAL_AVAHI_DISCOVERY",120)
                 wait_for("PERIPHERAL_AVAHI_CUSTOM_PRESERVED",30)

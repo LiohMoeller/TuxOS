@@ -97,6 +97,8 @@ Für Aktualisierungen gibt es zwei Anlaufstellen: **Tuxupdate** kümmert sich um
 
 Der [Build-Workflow](https://github.com/LiohMoeller/TuxOS/actions/workflows/preview.yml) erstellt Images bei relevanten Änderungen, manuell und jeden Montag.
 
+[SSH für die Fehlersuche](docs/ssh.md): Standardmässig deaktiviert, bei Bedarf nach der lokalen Anmeldung starten.
+
 ## Hilfe und Lizenzen
 
 Wir freuen uns, wenn du TuxOS ausprobierst und deine Erfahrungen mit uns teilst. Falls etwas nicht wie erwartet funktioniert, kannst du [einen Fehler melden](https://github.com/LiohMoeller/TuxOS/issues). Gib bitte die Image-Version und die Fehlermeldung an, damit wir dir möglichst gut weiterhelfen können, und entferne vor dem Teilen persönliche Daten aus den Protokollen.
