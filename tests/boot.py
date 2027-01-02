@@ -1017,6 +1017,11 @@ with tempfile.TemporaryDirectory() as tmp:
             if peripheral_native and attempt==1:
                 verify_update_state("ACQUIRED")
                 verify_update_state("INSTALLED")
+                if os.environ.get("TUXUPDATE_NATIVE_QA") == "1":
+                    wait_for("TUXUPDATE_NATIVE_RESTART_NOTICE",900)
+                    for scenario in ("FOREGROUND","BACKGROUND","DUPLICATE"):
+                        if not re.search(rf"(?m)^TUXUPDATE_NATIVE_{scenario} desktop \d{{14}} PASS$", serial.read_text(errors="replace")):
+                            raise RuntimeError("Missing native desktop Tuxupdate "+scenario+" PASS")
             if peripheral_native and attempt==2:
                 wait_for("PERIPHERAL_CUPS_OTA_MIGRATION",60)
                 wait_for("ETCGUARD_NEW_DEFAULT",60)
@@ -1050,7 +1055,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if disk_bus == "virtio" and "QA_USER_OTA" not in serial.read_text(errors="replace"):
             raise RuntimeError("Missing unprivileged OTA evidence")
         for line in serial.read_text(errors="replace").splitlines():
-            if line.startswith("QA_") or "status:      verified" in line:
+            if line.startswith(("QA_","TUXUPDATE_NATIVE_")) or "status:      verified" in line:
                 print(line)
     finally:
         if locals().get("kcm_channel") is not None:

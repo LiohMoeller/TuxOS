@@ -33,6 +33,31 @@ done
 install -Dm644 branding/icons/256x256/tuxos.png "$root/usr/share/pixmaps/tuxos.png"
 
 fetch https://github.com/LiohMoeller/Tuxupdate/releases/download/v0.1.0-alpha20/tuxupdate_0.1.0.alpha20_amd64.deb b11306bab0441b7397f2722604f8bc50f18984d3e7e24672663f4e0c80c33d5f "$root/tmp/tuxupdate.deb"
+# Explicit candidate only in the disposable native desktop QA build; normal paths retain the release pin and its checksum.
+if [[ -n ${TUXUPDATE_NATIVE_QA_SHA:-} ]]; then
+    [[ ${TUXOS_VM_TEST:-0} == 1 && ${TUXOS_SIGNING_MODE:-qa} == qa ]]
+    test "$TUXUPDATE_NATIVE_QA_SHA" = ec933e529318a153abbd4046d3b2c9bfadc960ee
+    apt-get install -y --no-install-recommends dpkg-dev debhelper qt6-base-dev qt6-l10n-tools qml6-module-org-kde-kirigami qml6-module-qtquick-controls qml6-module-qtquick-layouts
+    qa=$(mktemp -d "$PWD/work/tuxupdate-native-qa.XXXXXXXX")
+    git init "$qa/src"
+    git -C "$qa/src" fetch --depth 1 https://github.com/LiohMoeller/Tuxupdate.git "$TUXUPDATE_NATIVE_QA_SHA"
+    git -C "$qa/src" checkout --detach FETCH_HEAD
+    test "$(git -C "$qa/src" rev-parse HEAD)" = "$TUXUPDATE_NATIVE_QA_SHA"
+    test "$(git -C "$qa/src" rev-parse HEAD^{tree})" = 5bf1c93a15dda35d40b2cfbe0f74c0310790e186
+    (cd "$qa/src" && dpkg-buildpackage -us -uc -b)
+    deb="$qa/tuxupdate_0.1.0~alpha20_amd64.deb"
+    test "$(dpkg-deb -f "$deb" Package)" = tuxupdate
+    test "$(dpkg-deb -f "$deb" Version)" = "0.1.0~alpha20"
+    test "$(dpkg-deb -f "$deb" Architecture)" = amd64
+    dpkg-deb -x "$deb" "$qa/extracted"
+    install -m644 "$deb" "$root/tmp/tuxupdate.deb"
+    cmp "$deb" "$root/tmp/tuxupdate.deb"
+    printf "%s\n" "$TUXUPDATE_NATIVE_QA_SHA" >"$root/usr/lib/tuxos/tuxupdate-native-qa-source"
+    (cd "$qa/extracted" && sha256sum usr/bin/tuxupdate usr/lib/tuxupdate/provider.py | sed 's@  usr/@  /usr/@') >"$root/usr/lib/tuxos/tuxupdate-native-qa.sha256"
+    install -Dm644 tests/native-restart-notice.guest.sh "$root/usr/lib/tuxos/native-restart-notice.guest.sh"
+    sha256sum "$deb"
+    echo "TUXUPDATE_NATIVE_QA_PACKAGE $TUXUPDATE_NATIVE_QA_SHA 5bf1c93a15dda35d40b2cfbe0f74c0310790e186 0.1.0~alpha20 amd64"
+fi
 mkdir -p "$root/usr/lib/sysupdate.d" "$root/var/lib/tuxos/inbox"
 cp ota/*.transfer "$root/usr/lib/sysupdate.d/"
 cp work/update-key.gpg "$root/etc/systemd/import-pubring.pgp"

@@ -494,6 +494,13 @@ BASELINE
             test -f "/efi/loader/entries/tuxos_$expected+3-0.conf"
             # Cold launch must independently show the pending restart.
             probe_update_state INSTALLED
+            if test -f /usr/lib/tuxos/tuxupdate-native-qa-source; then
+                test "$(cat /usr/lib/tuxos/tuxupdate-native-qa-source)" = ec933e529318a153abbd4046d3b2c9bfadc960ee
+                sha256sum -c /usr/lib/tuxos/tuxupdate-native-qa.sha256
+                systemd-inhibit --what=idle:sleep --who='Tuxupdate native QA' --why='Disposable native GUI test' \
+                    /bin/sh /usr/lib/tuxos/native-restart-notice.guest.sh astronaut "$expected" desktop
+                echo QA_TUXUPDATE_NATIVE_RESTART_NOTICE
+            fi
         else
             user_session updatectl --no-ask-password update "host@$expected"
         fi

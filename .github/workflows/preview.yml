@@ -27,7 +27,7 @@ on:
   schedule:
     - cron: '15 4 * * 1'
   push:
-    branches: [main]
+    branches: [main, dev/tuxupdate-native-qa]
     paths-ignore: ['website/**', '.github/workflows/website.yml', '.github/workflows/installer-screenshots.yml', 'README*', 'docs/**', 'installer/**', 'tests/test_*.py', '.github/workflows/installer.yml', '.github/workflows/sysupdated.yml', 'tools/**', 'ota/**', '.github/workflows/transfer.yml']
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -62,7 +62,7 @@ jobs:
         run: echo "utc=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v5
         id: base
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: cache/base.tar
           key: sid-${{ steps.day.outputs.utc }}-${{ hashFiles('mkosi.conf') }}
@@ -71,10 +71,16 @@ jobs:
         run: exit 1
       - name: Build Debian Sid desktop
         if: ${{ !(github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) }}
+        env:
+          TUXUPDATE_NATIVE_QA_SHA: ${{ github.ref == 'refs/heads/dev/tuxupdate-native-qa' && 'ec933e529318a153abbd4046d3b2c9bfadc960ee' || '' }}
         run: |
           df -h .
-          if [ "$GITHUB_EVENT_NAME" = push ]; then mkdir -p cache; fi
-          docker run --rm --privileged -e TUXOS_VM_TEST=1 -v "$PWD:/src" -w /src debian:sid bash scripts/build
+          if [ -n "$TUXUPDATE_NATIVE_QA_SHA" ]; then
+            test "$GITHUB_REPOSITORY" = LiohMoeller/TuxOS
+            test "$GITHUB_REF" = refs/heads/dev/tuxupdate-native-qa
+            test "$GITHUB_EVENT_NAME" = push
+          elif [ "$GITHUB_EVENT_NAME" = push ]; then mkdir -p cache; fi
+          docker run --rm --privileged -e TUXOS_VM_TEST=1 -e TUXUPDATE_NATIVE_QA_SHA -v "$PWD:/src" -w /src debian:sid bash scripts/build
       - name: Build with dedicated TuxOS persistent signing keys
         if: github.repository == 'LiohMoeller/TuxOS' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
@@ -92,7 +98,7 @@ jobs:
           docker run --rm --privileged -e TUXOS_VM_TEST=1 -e TUXOS_SIGNING_MODE=persistent \
             -v "$signing:/run/tuxos-signing:ro" -v "$PWD:/src" -w /src debian:sid bash scripts/build
       - uses: actions/cache/save@v5
-        if: always() && github.event_name == 'push' && steps.base.outputs.cache-hit != 'true' && hashFiles('cache/base.tar') != ''
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.base.outputs.cache-hit != 'true' && hashFiles('cache/base.tar') != ''
         with:
           path: cache/base.tar
           key: ${{ steps.base.outputs.cache-primary-key }}
@@ -148,12 +154,12 @@ jobs:
     name: VM qualification (${{ matrix.case }})
     needs: desktop
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: ${{ github.ref == 'refs/heads/dev/tuxupdate-native-qa' && 90 || 65 }}
     strategy:
       fail-fast: false
       max-parallel: 5
       matrix:
-        case: [public-media, welcome, secure-installed, usb, virtio, sata, nvme, secure-external, secure-after-install, avatar-native, guard-native, legacy-storage, peripheral-native, dirty-slot-native]
+        case: ${{ fromJSON(github.ref == 'refs/heads/dev/tuxupdate-native-qa' && '["peripheral-native"]' || '["public-media","welcome","secure-installed","usb","virtio","sata","nvme","secure-external","secure-after-install","avatar-native","guard-native","legacy-storage","peripheral-native","dirty-slot-native"]') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -285,6 +291,7 @@ jobs:
           mksquashfs work/peripheral-fixture work/peripheral-test.raw -noappend -no-progress -noD -noI -processors 2
           mv work/peripheral-test.raw work/test-update.raw
           rm -rf work/peripheral-fixture
+          if [ "$GITHUB_REF" = refs/heads/dev/tuxupdate-native-qa ]; then export TUXUPDATE_NATIVE_QA=1; fi
           TUXOS_PERIPHERAL_NATIVE=1 TUXOS_SECURE_BOOT=1 TUXOS_QEMU_DISK=virtio TUXOS_EVIDENCE=evidence/peripheral-native python3 tests/boot.py
       - name: Recover a genuine interrupted sysupdate acquisition through Tuxupdate
         if: matrix.case == 'dirty-slot-native'
