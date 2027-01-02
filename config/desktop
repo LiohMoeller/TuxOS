@@ -67,9 +67,11 @@ for file in /etc/ssh/moduli /etc/pam.d/sshd /etc/default/ssh; do
 done
 test -s /usr/share/openssh/sshd_config
 # sshd -G parses effective configuration without needing image host keys.
+# OpenSSH 10.7 prints canonical option names; older versions use lowercase.
+# Match complete option/value lines, not substrings or weaker policy.
 auth=$(sshd -G)
 for setting in 'usepam yes' 'permitrootlogin no' 'passwordauthentication no' 'kbdinteractiveauthentication no' 'pubkeyauthentication yes' 'authenticationmethods publickey'; do
-    grep -Fxq "$setting" <<<"$auth"
+    grep -Fxiq "$setting" <<<"$auth" || { echo "Unexpected effective SSH policy: expected $setting" >&2; exit 1; }
 done
 # Preserve the authenticated Debian conffile inside the signed /usr image.
 # Existing installations keep /etc across OTA changes, and may lack this file.

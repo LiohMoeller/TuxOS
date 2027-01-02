@@ -67,6 +67,34 @@ class SSHDefaultsTests(unittest.TestCase):
         self.assertEqual(os.readlink(dst),"custom")
         self.assertEqual(target.read_bytes(),b"custom")
 
+    def test_effective_policy_dump_case_and_strict_values(self):
+        # Run the exact image-build and native VM policy loops. OpenSSH 10.7
+        # emits canonical keyword case; previous releases emit lowercase.
+        policy = (ROOT/"config/ssh/00-tuxos.conf").read_text().splitlines()
+        dump = self.root/"sshd-dump"
+        for filename in ("config/desktop", "tests/update"):
+            source = (ROOT/filename).read_text().splitlines()
+            start = next(n for n,line in enumerate(source)
+                         if line.lstrip().startswith("for setting in 'usepam yes'"))
+            end = next(n for n in range(start+1,len(source))
+                       if source[n].strip()=="done")
+            guard = "\n".join(source[start:end+1])
+            guard = guard.replace("/run/qa-sshd-config", '"$1"')
+            code = 'auth=$(cat "$1")\n'+guard
+            cases = [(policy, True), ([line.lower() for line in policy], True)]
+            for n,line in enumerate(policy):
+                key,value = line.split()
+                wrong = "no" if value=="yes" else "yes" if value=="no" else "any"
+                cases.append((policy[:n]+[key+" "+wrong]+policy[n+1:],False))
+                cases.append((policy[:n]+policy[n+1:],False))
+                cases.append((policy[:n]+[line+" extra"]+policy[n+1:],False))
+            for lines,expected in cases:
+                with self.subTest(filename=filename,lines=lines,accepted=expected):
+                    dump.write_text("\n".join(lines)+"\n")
+                    result = subprocess.run(["bash","-eu","-c",code,"policy",str(dump)],
+                                            capture_output=True,text=True)
+                    self.assertEqual(result.returncode==0,expected,result.stderr)
+
     def test_default_off_key_only_and_native_gate(self):
         policy = (ROOT/"config/ssh/00-tuxos.conf").read_text().splitlines()
         self.assertEqual(policy, ["UsePAM yes","PermitRootLogin no","PasswordAuthentication no",
