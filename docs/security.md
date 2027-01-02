@@ -16,6 +16,7 @@ explizit gekennzeichnete, virtuelle QA-Medien beschränkt und sind in der
 | Bereich | Aktueller Schutz und verbleibendes Risiko |
 | --- | --- |
 | Persönliche Dokumente, Benutzer-Flatpaks, Browserprofil, KWallet und persönliche SSH-Schlüssel | Liegen bei bestimmungsgemässer Nutzung im Home-Image. Eine aktive oder lediglich gesperrte Sitzung kann das Image weiterhin offen halten. |
+| SSH-Server | Standardmässig ausgeschaltet; nur lokale, bewusste Aktivierung. Standardkonfiguration erlaubt öffentliche Schlüssel, keine Root- oder Passwort-Anmeldung. Individuelle Host-Schlüssel liegen unter /etc/ssh ausserhalb des verschlüsselten Homes. |
 | WLAN und VPN | Bevorzuge persönliche Verbindungen mit KWallet. Systemweite Profile unter /etc/NetworkManager können auf der unverschlüsselten Wurzel liegen. Keine Garantie für alle VPN-Plugins. |
 | Bluetooth | Kopplungsschlüssel unter /var/lib/bluetooth bleiben ausserhalb von Home. |
 | Druck und Scan | CUPS soll abgeschlossene Aufträge und Historie verwerfen. Ausstehende Dateien im Spool und Geräteinformationen können erhalten bleiben. |

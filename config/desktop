@@ -46,7 +46,31 @@ printf 'tmpfs /tmp tmpfs mode=1777,nosuid,nodev 0 0\ntmpfs /var/tmp tmpfs mode=1
 printf '\nPreserveJobHistory No\nPreserveJobFiles No\n' >>/etc/cups/cupsd.conf
 python3 -I /usr/lib/tuxos/cups-admin.py --image-build
 cupsd -t
-systemctl mask apt-daily.timer apt-daily-upgrade.timer packagekit.service packagekit-offline-update.service ssh.service ssh.socket systemd-hibernate.service systemd-sysupdate.timer
+systemctl mask apt-daily.timer apt-daily-upgrade.timer packagekit.service packagekit-offline-update.service systemd-hibernate.service systemd-sysupdate.timer
+# Match Tuxphone: an administrator may start SSH manually after local login;
+# neither the service nor its socket nor the key generator starts at boot.
+test -x /usr/sbin/sshd
+test -x /usr/bin/ssh-keygen
+test -s /usr/lib/sysusers.d/openssh-server.conf
+getent passwd sshd >/dev/null
+systemctl disable ssh.service ssh.socket sshd-keygen.service
+# Use the normal Debian configuration plus the same key-only policy as Tuxphone.
+install -Dm644 /usr/share/tuxos/ssh/00-tuxos.conf /etc/ssh/sshd_config.d/00-tuxos.conf
+# /etc/ssh and /etc/pam.d are intentionally not managed by etcguard. Preserve
+# pristine Debian conffiles in signed /usr for genuinely absent files on OTA.
+for file in /etc/ssh/moduli /etc/pam.d/sshd /etc/default/ssh; do
+    test -f "$file" && test ! -L "$file"
+    expected=$(dpkg-query -W -f='${Conffiles}' openssh-server | awk -v path="$file" '$1==path {print $2}')
+    test -n "$expected"
+    printf '%s  %s\n' "$expected" "$file" | md5sum -c -
+    install -Dm644 "$file" "/usr/share/tuxos/ssh${file#/etc}"
+done
+test -s /usr/share/openssh/sshd_config
+# sshd -G parses effective configuration without needing image host keys.
+auth=$(sshd -G)
+for setting in 'usepam yes' 'permitrootlogin no' 'passwordauthentication no' 'kbdinteractiveauthentication no' 'pubkeyauthentication yes' 'authenticationmethods publickey'; do
+    grep -Fxq "$setting" <<<"$auth"
+done
 # Preserve the authenticated Debian conffile inside the signed /usr image.
 # Existing installations keep /etc across OTA changes, and may lack this file.
 test -f /etc/avahi/avahi-daemon.conf
@@ -58,6 +82,9 @@ install -Dm644 /etc/avahi/avahi-daemon.conf /usr/share/tuxos/avahi-daemon.conf
 systemctl enable plasmalogin.service NetworkManager.service systemd-homed.service avahi-daemon.service avahi-daemon.socket
 systemctl enable systemd-boot-check-no-failures.service
 systemctl mask systemd-boot-update.service systemd-sysupdate-update.timer systemd-sysupdate-reboot.timer
+# VPNs are configured explicitly by the user. Ship the nft CLI without
+# activating the default firewall or an automatic OpenVPN aggregation service.
+systemctl disable nftables.service openvpn.service
 systemctl set-default graphical.target
 rm /usr/lib/x86_64-linux-gnu/qt6/plugins/discover/packagekit-backend.so
 find /usr/lib -iname '*packagekit*notifier*.so' -print -delete
@@ -97,6 +124,7 @@ if [ -d /tmp/tuxos-qa ]; then
 fi
 rm -rf /tmp/installer /tmp/tuxos-qa
 rm -f /etc/ssh/ssh_host_* /var/lib/systemd/random-seed /var/lib/dbus/machine-id
+if compgen -G '/etc/ssh/ssh_host_*' >/dev/null; then exit 1; fi
 : >/etc/machine-id
 ln -s /etc/machine-id /var/lib/dbus/machine-id
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /var/log/*

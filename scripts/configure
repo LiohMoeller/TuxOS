@@ -18,6 +18,13 @@ test -s "$root/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/k
 bash scripts/disable-legacy-users-kcm "$root"
 install -d "$root"/usr/{lib,share}/tuxos
 install -Dm644 config/tuxos-avahi.conf "$root/usr/lib/tmpfiles.d/tuxos-avahi.conf"
+install -Dm644 config/tuxos-vpn.conf "$root/usr/lib/tmpfiles.d/tuxos-vpn.conf"
+# The native service/preset and missing-only rules ship in signed /usr,
+# including on existing installs whose /etc is not replaced by an OTA.
+install -Dm644 config/ssh/00-tuxos.conf "$root/usr/share/tuxos/ssh/00-tuxos.conf"
+install -Dm644 config/ssh/tuxos-ssh.conf "$root/usr/lib/tmpfiles.d/tuxos-ssh.conf"
+install -Dm644 config/ssh/10-tuxos.conf "$root/usr/lib/systemd/system/ssh.service.d/10-tuxos.conf"
+install -Dm644 config/ssh/01-tuxos.preset "$root/usr/lib/systemd/system-preset/01-tuxos.preset"
 fetch() {
     curl --proto '=https' --proto-redir '=https' -fLsS --retry 3 "$1" -o "$3"
     echo "$2  $3" | sha256sum -c -

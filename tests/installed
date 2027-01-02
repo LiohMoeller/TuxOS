@@ -53,6 +53,20 @@ if lsblk -dnro SERIAL | grep -qx TUXOSGUARD; then
     echo QA_USB_MOUNTS_OK
 fi
 findmnt -rn -M /usr -O ro
+# SSH is available as a client and server but must not listen by default.
+test -x /usr/bin/ssh
+test -x /usr/sbin/sshd
+getent passwd sshd >/dev/null
+! systemctl is-active --quiet ssh.service
+! systemctl is-active --quiet ssh.socket
+if ss -Hlt 'sport = :22' | grep -q .; then exit 1; fi
+if [ ! -f /var/lib/tuxos/first-version ]; then
+    test "$(systemctl is-enabled ssh.service)" = disabled
+    test "$(systemctl is-enabled ssh.socket)" = disabled
+    test "$(systemctl is-enabled sshd-keygen.service)" = disabled
+    if find /etc/ssh -maxdepth 1 -name 'ssh_host_*' | grep -q .; then exit 1; fi
+    echo QA_SSH_DEFAULT_OFF
+fi
 # Host hardware diagnostics must work without any container or host package
 # transaction. Only read NVMe identify/list data on the disposable QEMU disk.
 command -v nvme
@@ -64,6 +78,93 @@ if test -b /dev/nvme0n1; then
     python3 -I -c 'import json; assert "QEMU" in json.load(open("/run/qa-nvme-identify.json"))["mn"]'
     echo QA_NVME_HOST_DIAGNOSTICS
 fi
+# Qualify the native VPN tools, KDE VPN plugins and the Debian runtime
+# configuration directories. Do not contact a VPN server or change the VM's
+# real default route. A new network namespace exercises wg-quick's default
+# route and firewall setup; the real NetworkManager imports a local fixture
+# as an in-memory connection only.
+for package in wireguard-tools nftables openconnect openvpn network-manager-openconnect network-manager-openvpn; do
+    test "$(dpkg-query -W -f='${db:Status-Status}' "$package")" = installed
+done
+wg --version
+command -v wg-quick
+nft --version
+openvpn --version
+openconnect --version
+test -d /etc/wireguard
+test "$(stat -c '%a:%u:%g' /etc/wireguard)" = 700:0:0
+test -d /etc/openvpn/client
+test -d /etc/openvpn/server
+getent passwd nm-openconnect
+getent passwd nm-openvpn
+test -d /var/lib/openvpn/chroot
+test "$(systemctl is-enabled nftables.service 2>/dev/null || :)" = disabled
+test "$(systemctl is-enabled openvpn.service 2>/dev/null || :)" = disabled
+if systemctl is-active --quiet nftables.service || systemctl is-active --quiet openvpn.service; then exit 1; fi
+vpn_ui=/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/network/vpn
+test -s "$vpn_ui/plasmanetworkmanagement_openconnect_anyconnect.so"
+test -s "$vpn_ui/plasmanetworkmanagement_openvpnui.so"
+for protocol in openconnect openvpn; do
+    test -x "/usr/libexec/nm-$protocol-service"
+    test -s "/usr/lib/NetworkManager/VPN/nm-$protocol-service.name"
+done
+(
+    umask 077
+    vpn_qa=$(mktemp -d /run/tuxos-vpn-qa.XXXXXX)
+    trap 'rm -rf "$vpn_qa"' EXIT
+    # Model a persistent /etc from an older image, then verify that a custom
+    # config and directory metadata survive the exact installed tmpfiles rule.
+    fixture="$vpn_qa/root"
+    install -d "$fixture/etc" "$fixture/usr/lib/tmpfiles.d"
+    cp /usr/lib/tmpfiles.d/tuxos-vpn.conf "$fixture/usr/lib/tmpfiles.d/"
+    systemd-tmpfiles --create --root="$fixture" tuxos-vpn.conf
+    test "$(stat -c '%a:%u:%g' "$fixture/etc/wireguard")" = 700:0:0
+    test -d "$fixture/etc/openvpn/client"
+    chmod 0750 "$fixture/etc/wireguard"
+    printf 'local placeholder\n' >"$fixture/etc/wireguard/custom.conf"
+    systemd-tmpfiles --create --root="$fixture" tuxos-vpn.conf
+    test "$(stat -c '%a:%u:%g' "$fixture/etc/wireguard")" = 750:0:0
+    grep -Fx 'local placeholder' "$fixture/etc/wireguard/custom.conf"
+    # Ephemeral keys exist only inside the disposable QA VM. Neither key
+    # appears in command arguments or the serial log.
+    {
+        echo '[Interface]'
+        printf 'PrivateKey = %s\n' "$(wg genkey)"
+        echo 'Address = 192.0.2.1/32'
+        echo '[Peer]'
+        printf 'PublicKey = %s\n' "$(wg genkey | wg pubkey)"
+        echo 'AllowedIPs = 0.0.0.0/0'
+    } >"$vpn_qa/qa-wg.conf"
+    unshare --net sh -eu -c '
+        wg-quick up "$1"
+        wg show interfaces | grep -qx qa-wg
+        ip -4 route show table 51820 | grep -Eq "^default dev qa-wg( |$)"
+        nft list tables | grep -Fx "table ip wg-quick-qa-wg"
+        wg-quick down "$1"
+    ' sh "$vpn_qa/qa-wg.conf"
+    # The VPN editor imports files through libnm; a local dummy profile
+    # never gets activated (no network traffic). The installed CA bundle
+    # is used because the current Debian importer requires a CA declaration.
+    cat >"$vpn_qa/qa-openvpn.ovpn" <<'VPN'
+client
+dev tun
+proto udp
+remote 127.0.0.1 1194
+ca /etc/ssl/certs/ca-certificates.crt
+remote-cert-tls server
+auth-user-pass
+VPN
+    nmcli connection import --temporary type openvpn file "$vpn_qa/qa-openvpn.ovpn"
+    test "$(nmcli -g vpn.service-type connection show qa-openvpn)" = org.freedesktop.NetworkManager.openvpn
+    nmcli connection delete qa-openvpn
+    nmcli connection add save no type vpn vpn-type openconnect ifname "*" con-name qa-openconnect connection.autoconnect no vpn.data "gateway=127.0.0.1"
+    test "$(nmcli -g vpn.service-type connection show qa-openconnect)" = org.freedesktop.NetworkManager.openconnect
+    nmcli connection delete qa-openconnect
+    nmcli connection add save no type wireguard ifname qa-nm-wg con-name qa-nm-wg connection.autoconnect no ipv4.method disabled ipv6.method disabled
+    test "$(nmcli -g connection.type connection show qa-nm-wg)" = wireguard
+    nmcli connection delete qa-nm-wg
+)
+echo QA_VPN_HOST_TOOLS
 # Real package inspection remains available, but an accidental package
 # transaction cannot reach Debian's original APT or modify the package state.
 test -x /usr/lib/tuxos/debian-apt/apt
